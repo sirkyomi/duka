@@ -6,19 +6,38 @@
 
 [Quick start](#quick-start) · [Example workflow](#your-first-design) · [Engine reference](skills/duka/references/engine.md) · [Troubleshooting](#troubleshooting) · [Website](website/README.md)
 
-> [Website](https://duka.regbr.de/) · [Download v0.1.0](https://github.com/Sirkyomi/duka/releases/tag/v0.1.0)
+> [Website](https://duka.regbr.de/) · [Download v0.1.1](https://github.com/Sirkyomi/duka/releases/tag/v0.1.1)
 
 ## Quick start
 
 You need a client that can load local skills, run local commands and read and write your project. Image support lets you review screens in chat. The packaged engine includes its runtime.
 
-### 1. Install the two skills
+### 1. Install both skills in your terminal
 
-Copy the complete [duka-init](https://github.com/Sirkyomi/duka/tree/v0.1.0/skills/duka-init) and [duka](https://github.com/Sirkyomi/duka/tree/v0.1.0/skills/duka) folders from `v0.1.0` into the skills location used by your client. Keep the scripts and references inside each folder. Reload skills if necessary.
+From your project root, run this with Git and Node.js 22.20+ (including npm and npx). Select your agent, install in the project and reload the agent if needed.
 
-### 2. Get the engine
+```sh
+npx skills add Sirkyomi/duka@v0.1.1 --skill duka --skill duka-init
+```
 
-Download your archive and the corresponding `.sha256` file from [v0.1.0](https://github.com/Sirkyomi/duka/releases/tag/v0.1.0).
+[Supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) include Codex and Claude Code. If your client is missing or you prefer to skip npx, copy the complete [duka and duka-init folders](https://github.com/Sirkyomi/duka/tree/v0.1.1/skills) to its skills directory. For OpenBot, import each skill with its scripts and references.
+
+### 2. Start in your agent’s chat
+
+```text
+/duka-init
+```
+
+The installer detects your system, downloads the matching engine over HTTPS, verifies its SHA-256 checksum before extraction and tests it. No GitHub login is needed. Use macOS on Intel or Apple silicon, Linux x64 with glibc, or Windows x64. You need tar and either curl with sha256sum or shasum on Unix, or PowerShell on Windows.
+
+The first run creates `.duka/project.json`. Subsequent runs reuse the installed engine and reopen your project. If your agent lacks slash commands, ask it to use the duka-init skill.
+
+**Upgrading from 0.1.0?** Update both skills with the command above. Unset `DUKA_PACKAGES` for automatic downloads or point it at the new release. Keep your project’s `.duka/` folder intact.
+
+<details>
+<summary>Offline installation and manual downloads</summary>
+
+Copy both skill folders from the same release. Download your archive and the corresponding `.sha256` file from [v0.1.1](https://github.com/Sirkyomi/duka/releases/tag/v0.1.1).
 
 | Your machine | Artifact |
 | --- | --- |
@@ -45,26 +64,9 @@ $env:DUKA_PACKAGES = "$HOME\Downloads\duka-package"
 
 For a graphical client, set the variable in its environment and restart it. The installer uses PowerShell and tar on Windows, or sh, tar and sha256sum or shasum on macOS and Linux.
 
-<details>
-<summary>Automatic download using GitHub CLI</summary>
-
-Leave DUKA_PACKAGES unset and make sure the GitHub CLI is authenticated with read access to [Releases](https://github.com/Sirkyomi/duka/releases). The setup skill downloads the matching package, compares its checksum and runs a rendering test. Only use artifacts from a trusted source. A matching checksum alone does not establish who built the archive.
+Use only trusted packages. The checksum catches corruption but cannot identify the publisher. Run `/duka-init` in your agent.
 
 </details>
-
-#### Switching from a preview build
-
-Use both skills from this release. Update `DUKA_PACKAGES` or unset it for automatic installation. The installer uses a version-specific folder. Keep the project’s `.duka/` folder intact and verify your screens after reopening the project.
-
-### 3. Open your project
-
-Run this in your agent's **chat** from the project root.
-
-```text
-/duka-init
-```
-
-The first run installs the engine in your user directory and creates `.duka/project.json`. Running it again reopens the existing project. With a client that has no slash commands, say “Use the duka-init skill in this project.” The design skill can also request setup on first use.
 
 ## Your first design
 
@@ -127,7 +129,7 @@ The importer handles text and vector layers. It does not import server history, 
 | Symptom | What to check |
 | --- | --- |
 | The client ignores the command | Reload both skill folders, then invoke the skill by name. |
-| Release unavailable | Check GitHub access or use the local package from step 2. |
+| Release unavailable | Check GitHub access or use the offline instructions above. |
 | Archive missing or checksum mismatch | Confirm the OS, CPU and folder path. Download a fresh matching pair. Never skip verification. |
 | Project revision conflict | Reload the screen list and reconcile edits before retrying. |
 | A lock remains after an interruption | Verify no engine process is active. Back up the folder and compare pending changes with Git before recovering a stale lock. |
@@ -150,7 +152,7 @@ node /path/to/duka/dist/duka.mjs init
 node /path/to/duka/dist/duka.mjs edit /path/to/duka/examples/dashboard.json
 ```
 
-Open `.duka/previews/overview.png` to see the result. For release maintainers, the approved v0.1.0 tag triggers a draft with the packages. Review them before publication.
+Open `.duka/previews/overview.png` to see the result. For release maintainers, the approved v0.1.1 tag triggers a draft with the packages. Review them before publication.
 
 ## Contributing
 

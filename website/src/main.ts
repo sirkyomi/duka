@@ -193,7 +193,7 @@ document.querySelectorAll<HTMLButtonElement>(".copy").forEach((button) => {
   function showSuccess() {
     button.classList.add("copied");
     label.textContent = "Copied";
-    status.textContent = "Prompt copied.";
+    status.textContent = "Copied to clipboard.";
     reset = window.setTimeout(() => {
       button.classList.remove("copied");
       label.textContent = "Copy";
@@ -215,7 +215,7 @@ document.querySelectorAll<HTMLButtonElement>(".copy").forEach((button) => {
     label.textContent = "Copy";
     const selection = window.getSelection();
     if (!selection) {
-      status.textContent = "Select the prompt above and choose Copy.";
+      status.textContent = "Select the text above and choose Copy.";
       return;
     }
     const range = document.createRange();
