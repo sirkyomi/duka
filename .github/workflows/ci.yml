@@ -1,0 +1,65 @@
+name: Engine
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v0.1.0']
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, windows-2022, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run pack:engine
+      - name: Smoke test offline installer twice
+        if: runner.os != 'Windows'
+        run: |
+          export HOME="$RUNNER_TEMP/duka home" DUKA_PACKAGES="$GITHUB_WORKSPACE/dist"
+          cd "$RUNNER_TEMP"
+          sh "$GITHUB_WORKSPACE/skills/duka-init/install.sh"
+          "$HOME/.local/share/duka/v0.1.0/duka" edit "$GITHUB_WORKSPACE/examples/dashboard.json"
+          sh "$GITHUB_WORKSPACE/skills/duka-init/install.sh"
+          test -s .duka/previews/overview.png
+      - name: Smoke test offline installer twice on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:LOCALAPPDATA = "$env:RUNNER_TEMP/duka home"
+          $env:DUKA_PACKAGES = "$env:GITHUB_WORKSPACE/dist"
+          Set-Location $env:RUNNER_TEMP
+          & "$env:GITHUB_WORKSPACE/skills/duka-init/install.ps1"
+          & "$env:LOCALAPPDATA/duka/v0.1.0/duka.cmd" edit "$env:GITHUB_WORKSPACE/examples/dashboard.json"
+          & "$env:GITHUB_WORKSPACE/skills/duka-init/install.ps1"
+          if (!(Test-Path .duka/previews/overview.png)) { throw 'Missing overview' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duka-${{ runner.os }}-${{ runner.arch }}
+          path: dist/*.tar.gz*
+          if-no-files-found: error
+  release:
+    if: github.ref == 'refs/tags/v0.1.0'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

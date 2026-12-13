@@ -1,0 +1,325 @@
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import {
+  createEmptyDocument,
+  DukaDocumentSchema,
+  DukaTokensSchema,
+  applyOperations,
+} from "@duka/schema";
+import { edit, validate, resolveScreen } from "./document.mjs";
+import { render, sheet } from "./render.mjs";
+import { bytes, read, exists, json, publish, locked } from "./store.mjs";
+
+const [command, file] = process.argv.slice(2);
+const hash = (data) =>
+  createHash("sha256")
+    .update(data.toString().replaceAll("\r\n", "\n"))
+    .digest("hex");
+function slug(value) {
+  if (
+    typeof value !== "string" ||
+    !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(value) ||
+    /^(con|prn|aux|nul|com\d|lpt\d|constructor)$/.test(value)
+  )
+    throw Error("Invalid screen or component key");
+  return value;
+}
+function version(n) {
+  if (!Number.isSafeInteger(n) || n < 1) throw Error("Invalid version");
+  return n;
+}
+const folder = (id, v) => "history/" + slug(id) + "/" + version(v);
+const componentPath = (id) => "components/" + slug(id) + ".duka";
+function snapshot(id, v) {
+  const dir = folder(id, v);
+  const data = bytes(dir + "/design.duka");
+  return {
+    id,
+    version: v,
+    sha256: hash(data),
+    path: ".duka/" + dir,
+    document: validate(JSON.parse(data)),
+    audit: read(dir + "/audit.json"),
+  };
+}
+function initial() {
+  const doc = createEmptyDocument();
+  doc.nodes.root_main.children = ["test"];
+  doc.nodes.test = {
+    type: "frame",
+    id: "test",
+    name: "Test",
+    width: 32,
+    height: 32,
+  };
+  render(validate(doc));
+  if (!exists("project.json")) {
+    if (exists("design-system.json") || exists("screens") || exists("history"))
+      throw Error("Existing project without index");
+    publish(
+      new Map([
+        ["design-system.json", json(doc.tokens)],
+        [
+          "project.json",
+          json({ format: 1, revision: 0, screens: {}, components: {} }),
+        ],
+      ]),
+    );
+  }
+}
+
+async function run(input) {
+  if (command === "init") initial();
+  if (!exists("project.json")) throw Error("Run init first");
+  const project = read("project.json");
+  if (project.format !== 1 || !Number.isSafeInteger(project.revision))
+    throw Error("Unsupported project format");
+  const { screens, components } = project;
+  let tokens = DukaTokensSchema.parse(read("design-system.json"));
+  const { id, base, operations = [], bindings } = input;
+  const files = new Map();
+  const put = (key, value) => files.set(key, json(value));
+  const list = () => ({
+    ...project,
+    changed: [...files.keys()].filter((k) => k.startsWith("screens/")),
+  });
+  if (["init", "list"].includes(command)) return list();
+  if (command === "system") return tokens;
+  if (command === "component-read") return read(componentPath(id));
+  if (["read", "approved", "history", "compare"].includes(command)) {
+    const row = screens[slug(id)];
+    if (!row) throw Error("Unknown screen");
+    if (command === "history") return row.versions;
+    if (command === "compare") {
+      const items = [input.from, input.to].map((v) => ({
+        caption: id + " v" + v,
+        png: bytes(folder(id, v) + "/preview.png"),
+      }));
+      const key =
+        "previews/comparisons/" +
+        id +
+        "-v" +
+        input.from +
+        "-v" +
+        input.to +
+        ".png";
+      publish(new Map([[key, await sheet(items)]]));
+      return { preview: ".duka/" + key };
+    }
+    const approved = command === "approved";
+    if (approved && !row.approved) throw Error("No approved version");
+    const v = approved ? row.approved : (input.version ?? row.latest);
+    const result = snapshot(id, v);
+    if (result.sha256 !== row.versions[v - 1]?.sha256)
+      throw Error("Revision content changed");
+    if (approved) {
+      const receipt = read("approvals/" + id + "/" + v + ".json");
+      if (receipt.sha256 !== result.sha256) throw Error("Approval mismatch");
+    } else Object.assign(result, read(folder(id, v) + "/source.json"));
+    return result;
+  }
+  if (base !== project.revision)
+    throw Error("Project revision conflict. Read list and reconcile.");
+  const component = (name) =>
+    files.has(componentPath(name))
+      ? JSON.parse(files.get(componentPath(name)))
+      : validate(read(componentPath(name)));
+  function save(key, state) {
+    const row = (screens[slug(key)] ??= {
+      latest: 0,
+      approved: null,
+      versions: [],
+    });
+    const resolved = state.frozen
+      ? validate(state.source)
+      : resolveScreen(
+          state.source,
+          state.bindings,
+          component,
+          tokens,
+          state.styles,
+        );
+    const { png, svg, audit } = render(resolved);
+    const v = ++row.latest;
+    const dir = folder(key, v);
+    if (exists(dir)) throw Error("Revision already exists: " + dir);
+    const content = json(resolved);
+    const page = resolved.pages.find(
+      (p) => p.id === resolved.meta.activePageId,
+    );
+    row.name = resolved.nodes[resolved.nodes[page.rootId].children[0]].name;
+    row.bindings = state.bindings;
+    row.frozen = !!state.frozen;
+    row.versions.push({
+      version: v,
+      score: audit.score,
+      sha256: hash(content),
+      date: new Date().toISOString(),
+    });
+    files.set(dir + "/design.duka", content);
+    files.set(dir + "/preview.png", png);
+    files.set(dir + "/design.svg", svg);
+    put(dir + "/source.json", state);
+    put(dir + "/audit.json", audit);
+    files.set("screens/" + key + ".duka", content);
+    files.set("previews/screens/" + key + ".png", png);
+  }
+  const current = (key) =>
+    read(folder(key, screens[key].latest) + "/source.json");
+  switch (command) {
+    case "edit": {
+      const state = screens[slug(id)] ? current(id) : { bindings: {} };
+      if (input.styles !== undefined) state.styles = input.styles;
+      if (bindings !== undefined) state.bindings = bindings;
+      if (input.relink) state.frozen = false;
+      if (state.frozen && (Object.keys(state.bindings).length || state.styles))
+        throw Error("Relink before binding");
+      state.source = edit(state.source, id, operations);
+      save(id, state);
+      break;
+    }
+    case "import": {
+      if (screens[slug(id)]) throw Error("Choose an unused key");
+      // Parse the legacy format now. save() validates the isolated layer tree.
+      const doc = DukaDocumentSchema.parse(input.document);
+      const page = doc.pages.find(
+        (p) => p.id === (input.page ?? doc.meta.activePageId),
+      );
+      if (!page) throw Error("Unknown page");
+      const root = doc.nodes[page.rootId];
+      const target =
+        input.frame ?? (root.children.length === 1 ? root.children[0] : null);
+      if (!root.children.includes(target))
+        throw Error("Select one top-level frame");
+      const nodes = { [root.id]: { ...root, children: [target] } };
+      function copy(key, depth) {
+        if (depth > 100 || key in nodes)
+          throw Error("Invalid layer tree: " + key);
+        nodes[key] = doc.nodes[key];
+        for (const child of nodes[key].children ?? []) copy(child, depth + 1);
+      }
+      copy(target, 1);
+      save(id, {
+        source: {
+          ...doc,
+          meta: { ...doc.meta, activePageId: page.id },
+          pages: [page],
+          nodes,
+        },
+        bindings: {},
+        frozen: true,
+      });
+      break;
+    }
+    case "restore": {
+      const old = snapshot(id, input.version);
+      if (old.sha256 !== screens[id]?.versions[input.version - 1]?.sha256)
+        throw Error("Unknown or altered version");
+      save(id, { source: old.document, bindings: {}, frozen: true });
+      break;
+    }
+    case "component": {
+      const doc = edit(
+        components[slug(id)] ? component(id) : null,
+        id,
+        operations,
+      );
+      doc.tokens = tokens;
+      render(doc);
+      put(componentPath(id), doc);
+      components[id] = (components[id] ?? 0) + 1;
+      for (const [key, row] of Object.entries(screens))
+        if (Object.values(row.bindings).includes(id)) save(key, current(key));
+      break;
+    }
+    case "tokens": {
+      const next = applyOperations({ ...createEmptyDocument(), tokens }, [
+        { op: "set_tokens", tokens: input.tokens, merge: true },
+      ]).document.tokens;
+      const previous = tokens;
+      tokens = next;
+      put("design-system.json", tokens);
+      for (const [key, row] of Object.entries(screens)) {
+        if (row.frozen) continue;
+        const doc = read(folder(key, row.latest) + "/design.duka");
+        const state = current(key);
+        const candidate = resolveScreen(
+          state.source,
+          state.bindings,
+          component,
+          tokens,
+          state.styles,
+        );
+        // A shared edit must not invalidate unrelated approvals.
+        const usesChangedColor = (value) => {
+          if (value && typeof value === "object")
+            return Object.values(value).some(usesChangedColor);
+          if (typeof value !== "string" || !value.startsWith("$")) return false;
+          const name = value.slice(1).replace(/^colors\./, "");
+          return previous.colors[name] !== tokens.colors[name];
+        };
+        if (
+          !isDeepStrictEqual(candidate.nodes, doc.nodes) ||
+          usesChangedColor(doc.nodes)
+        )
+          save(key, state);
+      }
+      break;
+    }
+    case "approve": {
+      const v = version(input.version);
+      const snap = snapshot(id, v);
+      const row = screens[id];
+      if (
+        snap.sha256 !== row?.versions[v - 1]?.sha256 ||
+        input.sha256 !== snap.sha256
+      )
+        throw Error("Review the exact revision first");
+      row.approved = v;
+      put("approvals/" + id + "/" + v + ".json", {
+        id,
+        version: v,
+        sha256: snap.sha256,
+        approvedAt: new Date().toISOString(),
+      });
+      break;
+    }
+    default:
+      throw Error("Unknown command");
+  }
+  const entries = Object.entries(screens);
+  for (let i = 0; i < entries.length; i += 12) {
+    const items = entries.slice(i, i + 12).map(([key, row]) => {
+      const path = folder(key, row.latest) + "/preview.png";
+      const status =
+        row.approved === row.latest
+          ? "approved"
+          : row.approved
+            ? "approved v" + row.approved
+            : "draft";
+      return {
+        caption: key + "  /  v" + row.latest + "  ·  " + status,
+        png: files.get(path) ?? bytes(path),
+      };
+    });
+    files.set(
+      "previews/overview" + (i ? "-" + (i / 12 + 1) : "") + ".png",
+      await sheet(items),
+    );
+  }
+  project.revision++;
+  put("project.json", project);
+  publish(files);
+  return list();
+}
+
+try {
+  const input = file
+    ? JSON.parse(readFileSync(file === "-" ? 0 : file, "utf8"))
+    : {};
+  console.log(json(await locked(() => run(input))));
+} catch (error) {
+  console.error(JSON.stringify({ error: error.message }));
+  process.exitCode = 1;
+}

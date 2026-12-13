@@ -1,0 +1,1944 @@
+{
+  "schemaVersion": "1.0",
+  "meta": {
+    "name": "overview",
+    "createdAt": "2026-12-13T13:12:08.273Z",
+    "updatedAt": "2026-12-13T13:12:08.616Z",
+    "canvasBackground": "#111215",
+    "activePageId": "page_main"
+  },
+  "tokens": {
+    "colors": {
+      "background": "#0B0D12",
+      "surface": "#151922",
+      "primary": "#6366F1",
+      "text": "#F8FAFC",
+      "muted": "#94A3B8",
+      "bg": "#ffffff",
+      "ink": "#101427",
+      "sub": "#586278",
+      "soft": "#f6f7fb",
+      "line": "#e6e9f1",
+      "blue": "#2355ee",
+      "pale": "#e9efff",
+      "green": "#11704e",
+      "mint": "#dbf7eb",
+      "sea": "#9fbafc",
+      "violet": "#8799f6"
+    },
+    "typography": {
+      "heading": {
+        "fontFamily": "Inter",
+        "fontSize": 40,
+        "fontWeight": 700,
+        "lineHeight": 1.15,
+        "letterSpacing": -0.5
+      },
+      "body": {
+        "fontFamily": "Inter",
+        "fontSize": 16,
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": 0
+      }
+    },
+    "radii": {
+      "sm": 6,
+      "md": 12,
+      "lg": 20
+    },
+    "spacing": {
+      "sm": 8,
+      "md": 16,
+      "lg": 24,
+      "xl": 40
+    },
+    "shadows": {}
+  },
+  "pages": [
+    {
+      "id": "page_main",
+      "name": "Page 1",
+      "rootId": "root_main",
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1
+      }
+    }
+  ],
+  "nodes": {
+    "root_main": {
+      "id": "root_main",
+      "name": "Canvas Root",
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": false,
+      "cornerRadius": 0,
+      "layout": {
+        "mode": "none",
+        "gap": 0,
+        "padding": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "alignItems": "start",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "screen"
+      ]
+    },
+    "screen": {
+      "id": "screen",
+      "name": "Overview",
+      "x": 0,
+      "y": 0,
+      "width": 1200,
+      "height": 696,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.bg",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 0,
+      "layout": {
+        "mode": "none",
+        "gap": 0,
+        "padding": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "alignItems": "start",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "nav",
+        "title",
+        "date-border",
+        "date-box",
+        "date",
+        "chevron",
+        "divider",
+        "label",
+        "amount",
+        "pill",
+        "change",
+        "guide-0",
+        "axis-0",
+        "guide-1",
+        "axis-1",
+        "guide-2",
+        "axis-2",
+        "guide-3",
+        "axis-3",
+        "day-0",
+        "day-1",
+        "day-2",
+        "day-3",
+        "day-4",
+        "day-5",
+        "foot-line",
+        "metric-0",
+        "value-0",
+        "metric-1",
+        "value-1",
+        "rule-1",
+        "metric-2",
+        "value-2",
+        "rule-2",
+        "area",
+        "trend",
+        "cursor",
+        "dot",
+        "center",
+        "tooltip",
+        "peak",
+        "spark-0",
+        "spark-1",
+        "spark-2"
+      ]
+    },
+    "nav": {
+      "id": "nav",
+      "name": "nav",
+      "x": 0,
+      "y": 0,
+      "width": 218,
+      "height": 696,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.soft",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 0,
+      "layout": {
+        "mode": "none",
+        "gap": 0,
+        "padding": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "alignItems": "start",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "nav::mark-0",
+        "nav::mark-1",
+        "nav::mark-2",
+        "nav::brand",
+        "nav::selected",
+        "nav::icon-0",
+        "nav::page-0",
+        "nav::icon-1",
+        "nav::page-1",
+        "nav::icon-2",
+        "nav::page-2",
+        "nav::icon-3",
+        "nav::page-3",
+        "nav::icon-4",
+        "nav::page-4",
+        "nav::avatar",
+        "nav::initials",
+        "nav::owner",
+        "nav::role"
+      ]
+    },
+    "title": {
+      "id": "title",
+      "name": "title",
+      "x": 264,
+      "y": 29,
+      "width": 400,
+      "height": 40,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Overview",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 29,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "date-border": {
+      "id": "date-border",
+      "name": "date border",
+      "x": 975,
+      "y": 25,
+      "width": 180,
+      "height": 44,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 10
+    },
+    "date-box": {
+      "id": "date-box",
+      "name": "date box",
+      "x": 976,
+      "y": 26,
+      "width": 178,
+      "height": 42,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.bg",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 10
+    },
+    "date": {
+      "id": "date",
+      "name": "date",
+      "x": 994,
+      "y": 36,
+      "width": 128,
+      "height": 22,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Last 30 days",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 16,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "chevron": {
+      "id": "chevron",
+      "name": "chevron",
+      "x": 1119,
+      "y": 44,
+      "width": 14,
+      "height": 9,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.ink",
+          "width": 2,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "round",
+          "join": "round"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M1 1L7 7L13 1",
+      "fillRule": "nonzero"
+    },
+    "divider": {
+      "id": "divider",
+      "name": "divider",
+      "x": 218,
+      "y": 96,
+      "width": 982,
+      "height": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "label": {
+      "id": "label",
+      "name": "label",
+      "x": 264,
+      "y": 133,
+      "width": 250,
+      "height": 25,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Total revenue",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 18,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "amount": {
+      "id": "amount",
+      "name": "amount",
+      "x": 262,
+      "y": 159,
+      "width": 230,
+      "height": 67,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "$128,430",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 49,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "pill": {
+      "id": "pill",
+      "name": "pill",
+      "x": 507,
+      "y": 181,
+      "width": 96,
+      "height": 31,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.mint",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 16
+    },
+    "change": {
+      "id": "change",
+      "name": "change",
+      "x": 519,
+      "y": 186,
+      "width": 80,
+      "height": 22,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.green",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "↗ 18.6%",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 16,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "guide-0": {
+      "id": "guide-0",
+      "name": "guide 0",
+      "x": 325,
+      "y": 255,
+      "width": 824,
+      "height": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "axis-0": {
+      "id": "axis-0",
+      "name": "axis 0",
+      "x": 264,
+      "y": 245,
+      "width": 55,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "$6k",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "guide-1": {
+      "id": "guide-1",
+      "name": "guide 1",
+      "x": 325,
+      "y": 322,
+      "width": 824,
+      "height": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "axis-1": {
+      "id": "axis-1",
+      "name": "axis 1",
+      "x": 264,
+      "y": 312,
+      "width": 55,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "$4k",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "guide-2": {
+      "id": "guide-2",
+      "name": "guide 2",
+      "x": 325,
+      "y": 389,
+      "width": 824,
+      "height": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "axis-2": {
+      "id": "axis-2",
+      "name": "axis 2",
+      "x": 264,
+      "y": 379,
+      "width": 55,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "$2k",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "guide-3": {
+      "id": "guide-3",
+      "name": "guide 3",
+      "x": 325,
+      "y": 456,
+      "width": 824,
+      "height": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "axis-3": {
+      "id": "axis-3",
+      "name": "axis 3",
+      "x": 264,
+      "y": 446,
+      "width": 55,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "$0",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "day-0": {
+      "id": "day-0",
+      "name": "day 0",
+      "x": 323,
+      "y": 470,
+      "width": 62,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Jun 1",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "day-1": {
+      "id": "day-1",
+      "name": "day 1",
+      "x": 478,
+      "y": 470,
+      "width": 62,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Jun 6",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "day-2": {
+      "id": "day-2",
+      "name": "day 2",
+      "x": 633,
+      "y": 470,
+      "width": 62,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Jun 11",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "day-3": {
+      "id": "day-3",
+      "name": "day 3",
+      "x": 788,
+      "y": 470,
+      "width": 62,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Jun 16",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "day-4": {
+      "id": "day-4",
+      "name": "day 4",
+      "x": 943,
+      "y": 470,
+      "width": 62,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Jun 21",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "day-5": {
+      "id": "day-5",
+      "name": "day 5",
+      "x": 1098,
+      "y": 470,
+      "width": 62,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Jun 26",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "trend": {
+      "id": "trend",
+      "name": "trend",
+      "x": 325,
+      "y": 255,
+      "width": 824,
+      "height": 201,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.blue",
+          "width": 4,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "butt",
+          "join": "miter"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M0 169 C45 169 56 99 100 113 S146 145 184 112 S229 115 256 85 S310 57 341 82 S393 111 432 74 S477 90 524 46 S562 23 601 52 S665 62 706 31 S774 67 824 10",
+      "fillRule": "nonzero"
+    },
+    "foot-line": {
+      "id": "foot-line",
+      "name": "foot line",
+      "x": 265,
+      "y": 526,
+      "width": 884,
+      "height": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "metric-0": {
+      "id": "metric-0",
+      "name": "metric 0",
+      "x": 264,
+      "y": 561,
+      "width": 250,
+      "height": 23,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Transactions",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 17,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "value-0": {
+      "id": "value-0",
+      "name": "value 0",
+      "x": 264,
+      "y": 590,
+      "width": 160,
+      "height": 44,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "1,548",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 32,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "metric-1": {
+      "id": "metric-1",
+      "name": "metric 1",
+      "x": 568,
+      "y": 561,
+      "width": 250,
+      "height": 23,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Average order",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 17,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "value-1": {
+      "id": "value-1",
+      "name": "value 1",
+      "x": 568,
+      "y": 590,
+      "width": 160,
+      "height": 44,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "$82.97",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 32,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "rule-1": {
+      "id": "rule-1",
+      "name": "rule 1",
+      "x": 538,
+      "y": 561,
+      "width": 1,
+      "height": 77,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "metric-2": {
+      "id": "metric-2",
+      "name": "metric 2",
+      "x": 872,
+      "y": 561,
+      "width": 250,
+      "height": 23,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "New customers",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 17,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "value-2": {
+      "id": "value-2",
+      "name": "value 2",
+      "x": 872,
+      "y": 590,
+      "width": 160,
+      "height": 44,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "362",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 32,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "rule-2": {
+      "id": "rule-2",
+      "name": "rule 2",
+      "x": 842,
+      "y": 561,
+      "width": 1,
+      "height": 77,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "area": {
+      "id": "area",
+      "name": "area",
+      "x": 325,
+      "y": 255,
+      "width": 824,
+      "height": 201,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "linear-gradient",
+          "angle": 180,
+          "stops": [
+            {
+              "offset": 0.38,
+              "color": "#7faaff99"
+            },
+            {
+              "offset": 0.62,
+              "color": "#e6efff22"
+            }
+          ],
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "path",
+      "d": "M0 169 C45 169 56 99 100 113 S146 145 184 112 S229 115 256 85 S310 57 341 82 S393 111 432 74 S477 90 524 46 S562 23 601 52 S665 62 706 31 S774 67 824 10 V201H0Z",
+      "fillRule": "nonzero"
+    },
+    "cursor": {
+      "id": "cursor",
+      "name": "cursor",
+      "x": 849,
+      "y": 301,
+      "width": 1,
+      "height": 155,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.blue",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "dot": {
+      "id": "dot",
+      "name": "dot",
+      "x": 840,
+      "y": 292,
+      "width": 19,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.blue",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 10
+    },
+    "center": {
+      "id": "center",
+      "name": "center",
+      "x": 845,
+      "y": 297,
+      "width": 9,
+      "height": 9,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.bg",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 5
+    },
+    "tooltip": {
+      "id": "tooltip",
+      "name": "tooltip",
+      "x": 786,
+      "y": 219,
+      "width": 126,
+      "height": 40,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.pale",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 10
+    },
+    "peak": {
+      "id": "peak",
+      "name": "peak",
+      "x": 807,
+      "y": 227,
+      "width": 103,
+      "height": 25,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "$4,620.00",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 18,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "spark-0": {
+      "id": "spark-0",
+      "name": "spark 0",
+      "x": 425,
+      "y": 595,
+      "width": 100,
+      "height": 36,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.blue",
+          "width": 2.5,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "round",
+          "join": "round"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M0 34L16 20L30 26L42 12L61 19L85 3L97 5",
+      "fillRule": "nonzero"
+    },
+    "spark-1": {
+      "id": "spark-1",
+      "name": "spark 1",
+      "x": 729,
+      "y": 595,
+      "width": 100,
+      "height": 36,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.blue",
+          "width": 2.5,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "round",
+          "join": "round"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M0 30L23 24L35 11L52 20L63 9L86 16L98 1",
+      "fillRule": "nonzero"
+    },
+    "spark-2": {
+      "id": "spark-2",
+      "name": "spark 2",
+      "x": 1033,
+      "y": 595,
+      "width": 100,
+      "height": 36,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.blue",
+          "width": 2.5,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "round",
+          "join": "round"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M0 34L20 26L37 29L54 10L63 14L80 6L97 2",
+      "fillRule": "nonzero"
+    },
+    "nav::mark-0": {
+      "id": "nav::mark-0",
+      "name": "mark 0",
+      "x": 30,
+      "y": 26,
+      "width": 15,
+      "height": 28,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.blue",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "path",
+      "d": "M0 26 L9 3 H16 L7 26 Z",
+      "fillRule": "nonzero"
+    },
+    "nav::mark-1": {
+      "id": "nav::mark-1",
+      "name": "mark 1",
+      "x": 39,
+      "y": 26,
+      "width": 15,
+      "height": 28,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.blue",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "path",
+      "d": "M0 26 L9 3 H16 L7 26 Z",
+      "fillRule": "nonzero"
+    },
+    "nav::mark-2": {
+      "id": "nav::mark-2",
+      "name": "mark 2",
+      "x": 48,
+      "y": 26,
+      "width": 15,
+      "height": 28,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.blue",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "path",
+      "d": "M0 26 L9 3 H16 L7 26 Z",
+      "fillRule": "nonzero"
+    },
+    "nav::brand": {
+      "id": "nav::brand",
+      "name": "brand",
+      "x": 76,
+      "y": 21,
+      "width": 125,
+      "height": 36,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Forma",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 26,
+      "fontWeight": 700,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::selected": {
+      "id": "nav::selected",
+      "name": "selected",
+      "x": 16,
+      "y": 100,
+      "width": 186,
+      "height": 44,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.pale",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 10
+    },
+    "nav::icon-0": {
+      "id": "nav::icon-0",
+      "name": "icon 0",
+      "x": 32,
+      "y": 112,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.blue",
+          "width": 1.8,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "round",
+          "join": "round"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M1 1H8V8H1Z M12 1H19V8H12Z M1 12H8V19H1Z M12 12H19V19H12Z",
+      "fillRule": "nonzero"
+    },
+    "nav::page-0": {
+      "id": "nav::page-0",
+      "name": "page 0",
+      "x": 69,
+      "y": 110,
+      "width": 136,
+      "height": 23,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.blue",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Overview",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 17,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::icon-1": {
+      "id": "nav::icon-1",
+      "name": "icon 1",
+      "x": 32,
+      "y": 166,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.sub",
+          "width": 1.8,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "round",
+          "join": "round"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M2 18V11 M9 18V3 M16 18V7",
+      "fillRule": "nonzero"
+    },
+    "nav::page-1": {
+      "id": "nav::page-1",
+      "name": "page 1",
+      "x": 69,
+      "y": 164,
+      "width": 136,
+      "height": 23,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Analytics",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 17,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::icon-2": {
+      "id": "nav::icon-2",
+      "name": "icon 2",
+      "x": 32,
+      "y": 220,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.sub",
+          "width": 1.8,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "round",
+          "join": "round"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M1 4H19V17H1Z M1 8H19 M5 13H8",
+      "fillRule": "nonzero"
+    },
+    "nav::page-2": {
+      "id": "nav::page-2",
+      "name": "page 2",
+      "x": 69,
+      "y": 218,
+      "width": 136,
+      "height": 23,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Payments",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 17,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::icon-3": {
+      "id": "nav::icon-3",
+      "name": "icon 3",
+      "x": 32,
+      "y": 274,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.sub",
+          "width": 1.8,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "round",
+          "join": "round"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M1 18Q1 12 7 12Q13 12 13 18 M7 2A4 4 0 1 1 6.99 2 M15 5Q20 8 15 11 M16 13Q19 14 19 18",
+      "fillRule": "nonzero"
+    },
+    "nav::page-3": {
+      "id": "nav::page-3",
+      "name": "page 3",
+      "x": 69,
+      "y": 272,
+      "width": 136,
+      "height": 23,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Customers",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 17,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::icon-4": {
+      "id": "nav::icon-4",
+      "name": "icon 4",
+      "x": 32,
+      "y": 328,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.sub",
+          "width": 1.8,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "round",
+          "join": "round"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M2 6H5 M10 6H18 M2 15H11 M16 15H18 M5 4H10V8H5Z M11 13H16V17H11Z",
+      "fillRule": "nonzero"
+    },
+    "nav::page-4": {
+      "id": "nav::page-4",
+      "name": "page 4",
+      "x": 69,
+      "y": 326,
+      "width": 136,
+      "height": 23,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Settings",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 17,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::avatar": {
+      "id": "nav::avatar",
+      "name": "avatar",
+      "x": 24,
+      "y": 625,
+      "width": 40,
+      "height": 40,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.pale",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 20
+    },
+    "nav::initials": {
+      "id": "nav::initials",
+      "name": "initials",
+      "x": 35,
+      "y": 635,
+      "width": 28,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.blue",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "AL",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::owner": {
+      "id": "nav::owner",
+      "name": "owner",
+      "x": 78,
+      "y": 621,
+      "width": 128,
+      "height": 22,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Alex Lee",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 16,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::role": {
+      "id": "nav::role",
+      "name": "role",
+      "x": 78,
+      "y": 645,
+      "width": 136,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Workspace admin",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    }
+  }
+}

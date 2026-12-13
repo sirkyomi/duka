@@ -1,0 +1,17 @@
+---
+import { readFileSync } from 'node:fs'
+const doc=JSON.parse(readFileSync('public/demo/after.duka','utf8'))
+const {trend,amount,peak}=doc.nodes
+---
+<div id="live" hidden>
+ <div><small>Forma / Total revenue</small><strong>{amount.content}</strong></div>
+ <button id="point" aria-pressed="true">Hide highlight</button>
+ <svg viewBox="0 0 824 212" role="img" aria-label="June revenue trend">
+  <defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#4781ff" stop-opacity=".4"/><stop offset="1" stop-color="#4781ff" stop-opacity="0"/></linearGradient></defs>
+  <path d={doc.nodes.area.d} fill="url(#area)"/>
+  <path d={trend.d} stroke={doc.tokens.colors.blue} stroke-width="4" fill="none"/>
+  <g id="highlight"><path d="M524 46V202" stroke="#2355ee"/><circle cx="524" cy="46" r="8" fill="white" stroke="#2355ee" stroke-width="4"/>
+  <text x="524" y="18" text-anchor="middle" fill="#121726" font-size="21">{peak.content}</text></g>
+ </svg>
+ <div class="dates"><span>Jun 1</span><span>Jun 10</span><span>Jun 20</span><span>Jun 30</span></div>
+</div>

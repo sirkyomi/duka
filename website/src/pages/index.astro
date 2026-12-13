@@ -1,0 +1,130 @@
+---
+import '@fontsource-variable/geist'
+import '@fontsource/ibm-plex-mono/latin-500.css'
+import '../style.css'
+import { Copy, Check, MessageSquareText, PenTool, SlidersHorizontal, CircleCheck, ArrowRight, ArrowUpRight, ArrowUp, Download, Play, Pause, MoveHorizontal, ChevronDown, ChevronRight } from '@lucide/astro'
+import Waves from '../Waves.astro'
+import Chart from '../Chart.astro'
+const root=import.meta.env.BASE_URL.replace(/\/$/,'')
+const repo='https://github.com/Sirkyomi/duka'
+const title='duka. — Design first. Code second.'
+const description='Design editable screens with your AI agent, compare revisions and build from the version you approve. Two portable skills and one local engine.'
+const example = '/duka Design a revenue dashboard inspired by Apple.com.'
+const steps = [
+ {name:'Describe', icon:MessageSquareText, body:'Tell your agent what you want to build.'},
+ {name:'Design', icon:PenTool, body:'duka turns your prompt into editable screens.'},
+ {name:'Refine', icon:SlidersHorizontal, body:'Adjust the details and compare versions.'},
+ {name:'Approve', icon:CircleCheck, body:'Choose the version your agent should build.'},
+]
+const platforms=[['macOS · Apple silicon','duka-darwin-arm64.tar.gz'],['macOS · Intel','duka-darwin-x64.tar.gz'],['Windows · x64','duka-win32-x64.tar.gz'],['Linux · x64, glibc','duka-linux-x64.tar.gz']]
+const faq=[
+ ['Which AI agents can I use?','Choose a client that loads local skills, can run commands and can read and write your project. Image support lets you review previews in chat. If slash commands are unavailable, ask the agent to use the skill by name.'],
+ ['What stays on my machine?','The engine renders locally and writes to .duka in your project. Your AI client can still send prompts and files to its provider. Check its privacy settings and inspect your Git changes before sharing.'],
+ ['What does it cost to run?','The local engine needs no separate model key or hosted rendering subscription. Your agent and model provider may charge for their services.'],
+ ['Can I change my mind after approval?','Yes. A new edit creates a draft. The last approved version remains available with its resolved components and tokens until you explicitly select another one. Approval records guide the agent, but cannot block other tools from editing code.'],
+ ['Can I bring an existing project?','Yes. Initialize in its root. Existing application files stay in place. For older .duka files, back up the originals and import each top-level frame separately. Image layers and previous server approval history are not imported.'],
+ ['Do I need Node.js or a running server?','The packaged engine includes a runtime and runs on demand. No desktop editor or background service is required. Building the engine from source requires Node.js and npm.']
+]
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>{title}</title><meta name="description" content={description}/><meta name="theme-color" content="#07080b"/>
+<link rel="icon" href={root+'/favicon.svg'}/><link rel="canonical" href={new URL(root+'/',Astro.site)}/>
+<meta property="og:type" content="website"/><meta property="og:title" content={title}/><meta property="og:description" content={description}/>
+<meta property="og:image" content={new URL(root+'/cover.png',Astro.site)}/><meta name="twitter:card" content="summary_large_image"/>
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+<svg style="display:none" aria-hidden="true"><symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.06c-3.06.66-3.7-1.3-3.7-1.3-.5-1.28-1.22-1.62-1.22-1.62-1-.68.08-.67.08-.67 1.1.08 1.69 1.14 1.69 1.14.98 1.68 2.57 1.2 3.2.92.1-.71.38-1.2.7-1.47-2.44-.28-5-1.22-5-5.44 0-1.2.43-2.18 1.14-2.95-.12-.28-.5-1.4.1-2.9 0 0 .92-.3 3.03 1.12a10.5 10.5 0 0 1 5.51 0c2.11-1.42 3.03-1.12 3.03-1.12.6 1.5.22 2.62.11 2.9.71.77 1.13 1.75 1.13 2.95 0 4.23-2.57 5.15-5.01 5.43.4.34.75 1.01.75 2.05v3.02c0 .3.2.64.76.53A11 11 0 0 0 12 1"/></symbol></svg>
+<header><div class="wrap bar">
+ <a href="#top" class="logo">duka<span>.</span></a>
+ <button id="menu" aria-controls="nav" aria-expanded="false">Menu</button>
+ <nav id="nav"><a href="#workflow">How it works</a><a href="#features">Features</a><a href="#install">Installation</a><a href="#faq">FAQ</a></nav>
+ <a href={repo} class="git"><svg aria-hidden="true"><use href="#git"/></svg>GitHub <ArrowUpRight size={16} aria-hidden="true"/></a>
+</div></header>
+<main id="main">
+<section class="hero">
+ <div class="sky"><Waves/></div>
+ <div class="intro">
+  <h1>Design first.<br/><span>Code second.</span></h1>
+  <p>Turn a prompt into editable screens with your AI agent.<br class="wide"/> Refine the details. Build the version you approve.</p>
+  <div class="actions"><a href="#install" class="cta">Get started <ArrowRight size={19}/></a><button id="play"><Play size={16}/>Watch demo</button></div>
+ </div>
+ <div class="studio" id="demo">
+  <div class="toolbar"><div class="lights"><i></i><i></i><i></i></div><div class="prompt"><b>/duka</b> <span id="request">Smooth the line and highlight June 20</span></div><button id="demo-control" aria-label="Pause demo" hidden><Pause size={18}/><Play size={18}/></button></div>
+  <div class="screen">
+   <img id="final" src={root+'/demo/after.png'} alt="Forma revenue dashboard with a blue trend line and a highlighted value of $4,620" width="1200" height="696" fetchpriority="high"/>
+   <img id="draft" src={root+'/demo/before.png'} alt="" width="1200" height="696"/>
+   <img id="payments" src={root+'/demo/payments.png'} alt="" width="1200" height="696"/>
+   <div id="handoff"><span><CircleCheck size={16} aria-hidden="true"/> Overview v2 approved</span><strong>Build from this version.</strong><button id="try">Try the coded chart <ArrowRight size={16} aria-hidden="true"/></button><a href={root+'/demo/after.duka'} download>Download the design <Download size={16} aria-hidden="true"/></a></div>
+   <Chart/>
+  </div>
+  <div class="stages">{['Design','Refine','Review','Build'].map((s,i)=><button data-stage={i} aria-pressed={i===1}><span>0{i+1}</span> {s}</button>)}</div>
+ </div>
+ <p class="note">Demo with fictional data</p>
+</section>
+<section class="wrap block" id="workflow">
+ <h2>From idea to interface.</h2>
+ <ol class="workflow">
+  {steps.map(({name,icon:Icon,body},i) => (
+   <li style={{'--delay': i * 2 + 's'}}>
+    <span class="station"><Icon size={26} aria-hidden="true"/></span>
+    {i < steps.length - 1 && <span class="track" aria-hidden="true"><ChevronRight size={16}/></span>}
+    <div><h3>{name}</h3><p>{body}</p></div>
+   </li>
+  ))}
+ </ol>
+ <button id="flow-control" aria-label="Pause workflow" hidden><Pause size={17}/><Play size={17}/></button>
+</section>
+<section class="contrast" id="features"><div class="wrap block">
+ <h2>See what changed.</h2>
+ <p>Drag the divider to compare two real duka. exports.</p>
+ <div class="compare">
+  <img loading="lazy" src={root+'/demo/before.png'} width="1200" height="696" alt="First draft with a gray line chart"/>
+  <img loading="lazy" src={root+'/demo/after.png'} width="1200" height="696" alt="Revised dashboard with a smoothed blue area chart, highlighted value and sparklines"/>
+  <div class="handle"><span><MoveHorizontal size={22} aria-hidden="true"/></span></div><input type="range" min="0" max="100" value="48" aria-label="Reveal original version"/>
+ </div>
+ <div class="captions"><a download href={root+'/demo/before.duka'}><Download size={16} aria-hidden="true"/> Original · v1</a><a download href={root+'/demo/after.duka'}><Download size={16} aria-hidden="true"/> Refined · v2</a></div>
+ <div class="features">{[
+  ['Shared components','Reuse the sidebar across screens. Editing it updates the linked screens and preserves older versions.'],
+  ['Editable layers','Adjust text, spacing and vector shapes independently. Export a PNG preview or an SVG.'],
+  ['Design checks','Review contrast, clipping and layout warnings before choosing a version.'],
+  ['Local project files','Keep designs and approvals alongside the code. Reopen them with another compatible agent.']
+ ].map(([name,body])=><article><h3>{name}</h3><p>{body}</p></article>)}</div>
+</div></section>
+<section id="install" class="wrap block">
+ <h2>Start in your project.</h2>
+ <p>Version 0.1.0</p>
+ <ol class="setup">
+  <li><h3>Add both skills</h3><p>Install the complete <a href={repo+'/tree/v0.1.0/skills'}>duka and duka-init folders <ArrowUpRight size={16} aria-hidden="true"/></a> from <code>v0.1.0</code> in your agent’s skills directory. Allow local commands and project file access.</p></li>
+  <li><h3>Choose your engine package</h3>
+   <label for="platform">Operating system</label><select id="platform">{platforms.map(([name,artifact])=><option value={artifact}>{name}</option>)}</select>
+   <p>Download <strong id="artifact">{platforms[0][1]}</strong> and its <code>.sha256</code> file from <a href={repo+'/releases/tag/v0.1.0'}>Release v0.1.0 <ArrowUpRight size={16} aria-hidden="true"/></a>. Keep the archive and checksum together.</p>
+   <p>Set <code>DUKA_PACKAGES</code> to the absolute path of that folder in the agent’s environment. Restart the client if needed.</p>
+   <details><summary>Switching from a preview build?<ChevronDown size={20} aria-hidden="true"/></summary><p>Update both skills and point <code>DUKA_PACKAGES</code> at the new folder. Keep your project’s <code>.duka/</code> folder intact. Run <code>/duka-init</code> and check your screens.</p></details>
+   <details><summary>Automatic download with GitHub CLI<ChevronDown size={20} aria-hidden="true"/></summary><p>With authenticated GitHub CLI access, the installer can fetch the pinned package directly from <a href={repo+'/releases'}>Releases <ArrowUpRight size={16} aria-hidden="true"/></a> when DUKA_PACKAGES is unset.</p></details>
+  </li>
+  <li><h3>Initialize and design</h3><p>Open the project root in your client. Run each prompt in chat.</p>
+  {['/duka-init',example].map((cmd,i) => (
+   <div class="prompt-example">
+    <div class="snippet">
+     <code id={'example-'+i}>{cmd}</code>
+     <button class="copy" aria-describedby={'example-'+i} hidden>
+      <span class="copy-icons" aria-hidden="true"><Copy size={16}/><Check size={16}/></span>
+      <span class="copy-label">Copy</span>
+     </button>
+    </div>
+    <div class="copy-status" role="status"></div>
+   </div>
+  ))}
+  </li>
+ </ol>
+</section>
+<section id="faq" class="wrap block"><h2>Good to know.</h2>
+ {faq.map(([q,a])=><details><summary>{q}<ChevronDown size={20} aria-hidden="true"/></summary><p>{a}</p></details>)}
+</section></main>
+<footer><div class="wrap bar"><a href="#top" class="logo">duka<span>.</span></a><a href={repo+'#readme'}>Documentation <ArrowUpRight size={16} aria-hidden="true"/></a><a href={repo}>GitHub <ArrowUpRight size={16} aria-hidden="true"/></a><a href="#top">Back to top <ArrowUp size={16} aria-hidden="true"/></a></div></footer>
+<script src="../main.ts"></script>
+</body></html>

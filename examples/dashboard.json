@@ -1,0 +1,36 @@
+{
+  "base": 0,
+  "id": "dashboard",
+  "operations": [
+    {
+      "op": "insert",
+      "parentId": "root_main",
+      "node": {
+        "type": "frame",
+        "id": "screen",
+        "name": "Dashboard",
+        "width": 900,
+        "height": 540,
+        "fills": [{ "type": "solid", "color": "#f5f5f7" }]
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "type": "text",
+        "id": "title",
+        "name": "Heading",
+        "content": "Your projects",
+        "fontFamily": "IBM Plex Sans",
+        "fontWeight": 600,
+        "fontSize": 46,
+        "width": 710,
+        "height": 70,
+        "x": 64,
+        "y": 56,
+        "fills": [{ "type": "solid", "color": "#1d1d1f" }]
+      }
+    }
+  ]
+}

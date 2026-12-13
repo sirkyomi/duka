@@ -1,0 +1,25 @@
+{
+  "name": "duka",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "engine/schema"
+  ],
+  "scripts": {
+    "build": "npm run build -w @duka/schema && tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 engine/renderer.ts && esbuild engine/main.mjs --bundle --platform=node --format=esm --external:@napi-rs/canvas --outfile=dist/duka.mjs",
+    "test": "npm run build && npm test -w @duka/schema && node --test tests/engine.test.mjs",
+    "pack:engine": "node engine/pack.mjs"
+  },
+  "dependencies": {
+    "@duka/schema": "*",
+    "@fontsource/ibm-plex-mono": "5.3.1",
+    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@napi-rs/canvas": "1.2.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.0"
+  }
+}

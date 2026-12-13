@@ -1,0 +1,1914 @@
+{
+  "schemaVersion": "1.0",
+  "meta": {
+    "name": "payments",
+    "createdAt": "2026-12-13T13:12:08.927Z",
+    "updatedAt": "2026-12-13T13:12:08.938Z",
+    "canvasBackground": "#111215",
+    "activePageId": "page_main"
+  },
+  "tokens": {
+    "colors": {
+      "background": "#0B0D12",
+      "surface": "#151922",
+      "primary": "#6366F1",
+      "text": "#F8FAFC",
+      "muted": "#94A3B8",
+      "bg": "#ffffff",
+      "ink": "#101427",
+      "sub": "#586278",
+      "soft": "#f6f7fb",
+      "line": "#e6e9f1",
+      "blue": "#2355ee",
+      "pale": "#e9efff",
+      "green": "#11704e",
+      "mint": "#dbf7eb",
+      "sea": "#9fbafc",
+      "violet": "#8799f6"
+    },
+    "typography": {
+      "heading": {
+        "fontFamily": "Inter",
+        "fontSize": 40,
+        "fontWeight": 700,
+        "lineHeight": 1.15,
+        "letterSpacing": -0.5
+      },
+      "body": {
+        "fontFamily": "Inter",
+        "fontSize": 16,
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": 0
+      }
+    },
+    "radii": {
+      "sm": 6,
+      "md": 12,
+      "lg": 20
+    },
+    "spacing": {
+      "sm": 8,
+      "md": 16,
+      "lg": 24,
+      "xl": 40
+    },
+    "shadows": {}
+  },
+  "pages": [
+    {
+      "id": "page_main",
+      "name": "Page 1",
+      "rootId": "root_main",
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1
+      }
+    }
+  ],
+  "nodes": {
+    "root_main": {
+      "id": "root_main",
+      "name": "Canvas Root",
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": false,
+      "cornerRadius": 0,
+      "layout": {
+        "mode": "none",
+        "gap": 0,
+        "padding": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "alignItems": "start",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "screen"
+      ]
+    },
+    "screen": {
+      "id": "screen",
+      "name": "Payments",
+      "x": 0,
+      "y": 0,
+      "width": 1200,
+      "height": 696,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.bg",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 0,
+      "layout": {
+        "mode": "none",
+        "gap": 0,
+        "padding": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "alignItems": "start",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "nav",
+        "title",
+        "head-0",
+        "head-1",
+        "head-2",
+        "head-3",
+        "line-0",
+        "name-0",
+        "invoice-0",
+        "amount-0",
+        "status-bg-0",
+        "status-0",
+        "line-1",
+        "name-1",
+        "invoice-1",
+        "amount-1",
+        "status-bg-1",
+        "status-1",
+        "line-2",
+        "name-2",
+        "invoice-2",
+        "amount-2",
+        "status-bg-2",
+        "status-2",
+        "line-3",
+        "name-3",
+        "invoice-3",
+        "amount-3",
+        "status-bg-3",
+        "status-3",
+        "line-4",
+        "name-4",
+        "invoice-4",
+        "amount-4",
+        "status-bg-4",
+        "status-4",
+        "line-5",
+        "name-5",
+        "invoice-5",
+        "amount-5",
+        "status-bg-5",
+        "status-5"
+      ]
+    },
+    "nav": {
+      "id": "nav",
+      "name": "nav",
+      "x": 0,
+      "y": 0,
+      "width": 218,
+      "height": 696,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.soft",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 0,
+      "layout": {
+        "mode": "none",
+        "gap": 0,
+        "padding": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "alignItems": "start",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "nav::mark-0",
+        "nav::mark-1",
+        "nav::mark-2",
+        "nav::brand",
+        "nav::selected",
+        "nav::icon-0",
+        "nav::page-0",
+        "nav::icon-1",
+        "nav::page-1",
+        "nav::icon-2",
+        "nav::page-2",
+        "nav::icon-3",
+        "nav::page-3",
+        "nav::icon-4",
+        "nav::page-4",
+        "nav::avatar",
+        "nav::initials",
+        "nav::owner",
+        "nav::role"
+      ]
+    },
+    "title": {
+      "id": "title",
+      "name": "title",
+      "x": 264,
+      "y": 29,
+      "width": 560,
+      "height": 40,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Overview   /   Recent payments",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 29,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "head-0": {
+      "id": "head-0",
+      "name": "head 0",
+      "x": 265,
+      "y": 118,
+      "width": 180,
+      "height": 22,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Customer",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 16,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "head-1": {
+      "id": "head-1",
+      "name": "head 1",
+      "x": 487,
+      "y": 118,
+      "width": 180,
+      "height": 22,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Invoice",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 16,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "head-2": {
+      "id": "head-2",
+      "name": "head 2",
+      "x": 709,
+      "y": 118,
+      "width": 180,
+      "height": 22,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Amount",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 16,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "head-3": {
+      "id": "head-3",
+      "name": "head 3",
+      "x": 931,
+      "y": 118,
+      "width": 180,
+      "height": 22,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Status",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 16,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "line-0": {
+      "id": "line-0",
+      "name": "line 0",
+      "x": 265,
+      "y": 157,
+      "width": 880,
+      "height": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "name-0": {
+      "id": "name-0",
+      "name": "name 0",
+      "x": 265,
+      "y": 178,
+      "width": 218,
+      "height": 26,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Atlas Studio",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 19,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "invoice-0": {
+      "id": "invoice-0",
+      "name": "invoice 0",
+      "x": 487,
+      "y": 178,
+      "width": 180,
+      "height": 25,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "INV-3090",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 18,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "amount-0": {
+      "id": "amount-0",
+      "name": "amount 0",
+      "x": 709,
+      "y": 178,
+      "width": 190,
+      "height": 26,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "$1,240.00",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 19,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "status-bg-0": {
+      "id": "status-bg-0",
+      "name": "status bg 0",
+      "x": 931,
+      "y": 174,
+      "width": 90,
+      "height": 36,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.mint",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 18
+    },
+    "status-0": {
+      "id": "status-0",
+      "name": "status 0",
+      "x": 957,
+      "y": 180,
+      "width": 82,
+      "height": 22,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.green",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Paid",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 16,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "line-1": {
+      "id": "line-1",
+      "name": "line 1",
+      "x": 265,
+      "y": 239,
+      "width": 880,
+      "height": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "name-1": {
+      "id": "name-1",
+      "name": "name 1",
+      "x": 265,
+      "y": 260,
+      "width": 218,
+      "height": 26,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Northstar",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 19,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "invoice-1": {
+      "id": "invoice-1",
+      "name": "invoice 1",
+      "x": 487,
+      "y": 260,
+      "width": 180,
+      "height": 25,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "INV-3089",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 18,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "amount-1": {
+      "id": "amount-1",
+      "name": "amount 1",
+      "x": 709,
+      "y": 260,
+      "width": 190,
+      "height": 26,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "$680.00",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 19,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "status-bg-1": {
+      "id": "status-bg-1",
+      "name": "status bg 1",
+      "x": 931,
+      "y": 256,
+      "width": 90,
+      "height": 36,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.mint",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 18
+    },
+    "status-1": {
+      "id": "status-1",
+      "name": "status 1",
+      "x": 957,
+      "y": 262,
+      "width": 82,
+      "height": 22,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.green",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Paid",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 16,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "line-2": {
+      "id": "line-2",
+      "name": "line 2",
+      "x": 265,
+      "y": 321,
+      "width": 880,
+      "height": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "name-2": {
+      "id": "name-2",
+      "name": "name 2",
+      "x": 265,
+      "y": 342,
+      "width": 218,
+      "height": 26,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Peak Works",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 19,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "invoice-2": {
+      "id": "invoice-2",
+      "name": "invoice 2",
+      "x": 487,
+      "y": 342,
+      "width": 180,
+      "height": 25,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "INV-3088",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 18,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "amount-2": {
+      "id": "amount-2",
+      "name": "amount 2",
+      "x": 709,
+      "y": 342,
+      "width": 190,
+      "height": 26,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "$950.00",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 19,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "status-bg-2": {
+      "id": "status-bg-2",
+      "name": "status bg 2",
+      "x": 931,
+      "y": 338,
+      "width": 90,
+      "height": 36,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.pale",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 18
+    },
+    "status-2": {
+      "id": "status-2",
+      "name": "status 2",
+      "x": 946,
+      "y": 344,
+      "width": 82,
+      "height": 22,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.blue",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Pending",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 16,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "line-3": {
+      "id": "line-3",
+      "name": "line 3",
+      "x": 265,
+      "y": 403,
+      "width": 880,
+      "height": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "name-3": {
+      "id": "name-3",
+      "name": "name 3",
+      "x": 265,
+      "y": 424,
+      "width": 218,
+      "height": 26,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Linea",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 19,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "invoice-3": {
+      "id": "invoice-3",
+      "name": "invoice 3",
+      "x": 487,
+      "y": 424,
+      "width": 180,
+      "height": 25,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "INV-3087",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 18,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "amount-3": {
+      "id": "amount-3",
+      "name": "amount 3",
+      "x": 709,
+      "y": 424,
+      "width": 190,
+      "height": 26,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "$1,200.00",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 19,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "status-bg-3": {
+      "id": "status-bg-3",
+      "name": "status bg 3",
+      "x": 931,
+      "y": 420,
+      "width": 90,
+      "height": 36,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.mint",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 18
+    },
+    "status-3": {
+      "id": "status-3",
+      "name": "status 3",
+      "x": 957,
+      "y": 426,
+      "width": 82,
+      "height": 22,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.green",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Paid",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 16,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "line-4": {
+      "id": "line-4",
+      "name": "line 4",
+      "x": 265,
+      "y": 485,
+      "width": 880,
+      "height": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "name-4": {
+      "id": "name-4",
+      "name": "name 4",
+      "x": 265,
+      "y": 506,
+      "width": 218,
+      "height": 26,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Spaces",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 19,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "invoice-4": {
+      "id": "invoice-4",
+      "name": "invoice 4",
+      "x": 487,
+      "y": 506,
+      "width": 180,
+      "height": 25,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "INV-3086",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 18,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "amount-4": {
+      "id": "amount-4",
+      "name": "amount 4",
+      "x": 709,
+      "y": 506,
+      "width": 190,
+      "height": 26,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "$550.00",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 19,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "status-bg-4": {
+      "id": "status-bg-4",
+      "name": "status bg 4",
+      "x": 931,
+      "y": 502,
+      "width": 90,
+      "height": 36,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.mint",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 18
+    },
+    "status-4": {
+      "id": "status-4",
+      "name": "status 4",
+      "x": 957,
+      "y": 508,
+      "width": 82,
+      "height": 22,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.green",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Paid",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 16,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "line-5": {
+      "id": "line-5",
+      "name": "line 5",
+      "x": 265,
+      "y": 567,
+      "width": 880,
+      "height": 1,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.line",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 0
+    },
+    "name-5": {
+      "id": "name-5",
+      "name": "name 5",
+      "x": 265,
+      "y": 588,
+      "width": 218,
+      "height": 26,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Oliver Park",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 19,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "invoice-5": {
+      "id": "invoice-5",
+      "name": "invoice 5",
+      "x": 487,
+      "y": 588,
+      "width": 180,
+      "height": 25,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "INV-3085",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 18,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "amount-5": {
+      "id": "amount-5",
+      "name": "amount 5",
+      "x": 709,
+      "y": 588,
+      "width": 190,
+      "height": 26,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "$320.00",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 19,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "status-bg-5": {
+      "id": "status-bg-5",
+      "name": "status bg 5",
+      "x": 931,
+      "y": 584,
+      "width": 90,
+      "height": 36,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.mint",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 18
+    },
+    "status-5": {
+      "id": "status-5",
+      "name": "status 5",
+      "x": 957,
+      "y": 590,
+      "width": 82,
+      "height": 22,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.green",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Paid",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 16,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::mark-0": {
+      "id": "nav::mark-0",
+      "name": "mark 0",
+      "x": 30,
+      "y": 26,
+      "width": 15,
+      "height": 28,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.blue",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "path",
+      "d": "M0 26 L9 3 H16 L7 26 Z",
+      "fillRule": "nonzero"
+    },
+    "nav::mark-1": {
+      "id": "nav::mark-1",
+      "name": "mark 1",
+      "x": 39,
+      "y": 26,
+      "width": 15,
+      "height": 28,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.blue",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "path",
+      "d": "M0 26 L9 3 H16 L7 26 Z",
+      "fillRule": "nonzero"
+    },
+    "nav::mark-2": {
+      "id": "nav::mark-2",
+      "name": "mark 2",
+      "x": 48,
+      "y": 26,
+      "width": 15,
+      "height": 28,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.blue",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "path",
+      "d": "M0 26 L9 3 H16 L7 26 Z",
+      "fillRule": "nonzero"
+    },
+    "nav::brand": {
+      "id": "nav::brand",
+      "name": "brand",
+      "x": 76,
+      "y": 21,
+      "width": 125,
+      "height": 36,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Forma",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 26,
+      "fontWeight": 700,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::selected": {
+      "id": "nav::selected",
+      "name": "selected",
+      "x": 16,
+      "y": 100,
+      "width": 186,
+      "height": 44,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.pale",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 10
+    },
+    "nav::icon-0": {
+      "id": "nav::icon-0",
+      "name": "icon 0",
+      "x": 32,
+      "y": 112,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.blue",
+          "width": 1.8,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "round",
+          "join": "round"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M1 1H8V8H1Z M12 1H19V8H12Z M1 12H8V19H1Z M12 12H19V19H12Z",
+      "fillRule": "nonzero"
+    },
+    "nav::page-0": {
+      "id": "nav::page-0",
+      "name": "page 0",
+      "x": 69,
+      "y": 110,
+      "width": 136,
+      "height": 23,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.blue",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Overview",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 17,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::icon-1": {
+      "id": "nav::icon-1",
+      "name": "icon 1",
+      "x": 32,
+      "y": 166,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.sub",
+          "width": 1.8,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "round",
+          "join": "round"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M2 18V11 M9 18V3 M16 18V7",
+      "fillRule": "nonzero"
+    },
+    "nav::page-1": {
+      "id": "nav::page-1",
+      "name": "page 1",
+      "x": 69,
+      "y": 164,
+      "width": 136,
+      "height": 23,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Analytics",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 17,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::icon-2": {
+      "id": "nav::icon-2",
+      "name": "icon 2",
+      "x": 32,
+      "y": 220,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.sub",
+          "width": 1.8,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "round",
+          "join": "round"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M1 4H19V17H1Z M1 8H19 M5 13H8",
+      "fillRule": "nonzero"
+    },
+    "nav::page-2": {
+      "id": "nav::page-2",
+      "name": "page 2",
+      "x": 69,
+      "y": 218,
+      "width": 136,
+      "height": 23,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Payments",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 17,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::icon-3": {
+      "id": "nav::icon-3",
+      "name": "icon 3",
+      "x": 32,
+      "y": 274,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.sub",
+          "width": 1.8,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "round",
+          "join": "round"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M1 18Q1 12 7 12Q13 12 13 18 M7 2A4 4 0 1 1 6.99 2 M15 5Q20 8 15 11 M16 13Q19 14 19 18",
+      "fillRule": "nonzero"
+    },
+    "nav::page-3": {
+      "id": "nav::page-3",
+      "name": "page 3",
+      "x": 69,
+      "y": 272,
+      "width": 136,
+      "height": 23,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Customers",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 17,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::icon-4": {
+      "id": "nav::icon-4",
+      "name": "icon 4",
+      "x": 32,
+      "y": 328,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [
+        {
+          "color": "$colors.sub",
+          "width": 1.8,
+          "opacity": 1,
+          "align": "inside",
+          "cap": "round",
+          "join": "round"
+        }
+      ],
+      "effects": [],
+      "type": "path",
+      "d": "M2 6H5 M10 6H18 M2 15H11 M16 15H18 M5 4H10V8H5Z M11 13H16V17H11Z",
+      "fillRule": "nonzero"
+    },
+    "nav::page-4": {
+      "id": "nav::page-4",
+      "name": "page 4",
+      "x": 69,
+      "y": 326,
+      "width": 136,
+      "height": 23,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Settings",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 17,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::avatar": {
+      "id": "nav::avatar",
+      "name": "avatar",
+      "x": 24,
+      "y": 625,
+      "width": 40,
+      "height": 40,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.pale",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "rect",
+      "cornerRadius": 20
+    },
+    "nav::initials": {
+      "id": "nav::initials",
+      "name": "initials",
+      "x": 35,
+      "y": 635,
+      "width": 28,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.blue",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "AL",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::owner": {
+      "id": "nav::owner",
+      "name": "owner",
+      "x": 78,
+      "y": 621,
+      "width": 128,
+      "height": 22,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.ink",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Alex Lee",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 16,
+      "fontWeight": 600,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "nav::role": {
+      "id": "nav::role",
+      "name": "role",
+      "x": 78,
+      "y": 645,
+      "width": 136,
+      "height": 19,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.sub",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Workspace admin",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 14,
+      "fontWeight": 500,
+      "lineHeight": 1.2,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    }
+  }
+}

@@ -1,0 +1,449 @@
+import {
+  resolveColorToken,
+  type CornerRadius,
+  type DukaDocument,
+  type DukaNode,
+  type DukaTokens,
+  type Fill,
+  type NodeId,
+  type Viewport,
+} from "@duka/schema";
+import type { LayoutBox as WorldBounds } from "@duka/schema";
+const makeBounds = (x: number, y: number, width: number, height: number) => ({
+  x,
+  y,
+  width,
+  height,
+  minX: x,
+  minY: y,
+  maxX: x + width,
+  maxY: y + height,
+});
+export function resolveColor(color: string, tokens: DukaTokens): string {
+  return resolveColorToken(color, tokens);
+}
+
+function normalizeCornerRadius(
+  radius: CornerRadius | undefined,
+): [number, number, number, number] {
+  if (radius === undefined) return [0, 0, 0, 0];
+  if (typeof radius === "number") return [radius, radius, radius, radius];
+  return radius;
+}
+
+function traceRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radii: [number, number, number, number],
+): void {
+  const maxR = Math.min(w / 2, h / 2);
+  const [tl, tr, br, bl] = radii.map((r) => Math.max(0, Math.min(r, maxR)));
+  ctx.beginPath();
+  ctx.moveTo(x + tl, y);
+  ctx.lineTo(x + w - tr, y);
+  if (tr > 0) ctx.quadraticCurveTo(x + w, y, x + w, y + tr);
+  ctx.lineTo(x + w, y + h - br);
+  if (br > 0) ctx.quadraticCurveTo(x + w, y + h, x + w - br, y + h);
+  ctx.lineTo(x + bl, y + h);
+  if (bl > 0) ctx.quadraticCurveTo(x, y + h, x, y + h - bl);
+  ctx.lineTo(x, y + tl);
+  if (tl > 0) ctx.quadraticCurveTo(x, y, x + tl, y);
+  ctx.closePath();
+}
+
+function createFillStyle(
+  ctx: CanvasRenderingContext2D,
+  fill: Fill,
+  tokens: DukaTokens,
+  bounds: WorldBounds,
+): string | CanvasGradient {
+  if (fill.type === "solid") {
+    return resolveColor(fill.color, tokens);
+  }
+  if (fill.type === "linear-gradient") {
+    const rad = ((fill.angle - 90) * Math.PI) / 180;
+    const cx = bounds.x + bounds.width / 2;
+    const cy = bounds.y + bounds.height / 2;
+    const halfDiag = Math.hypot(bounds.width, bounds.height) / 2;
+    const grad = ctx.createLinearGradient(
+      cx - Math.cos(rad) * halfDiag,
+      cy - Math.sin(rad) * halfDiag,
+      cx + Math.cos(rad) * halfDiag,
+      cy + Math.sin(rad) * halfDiag,
+    );
+    for (const stop of fill.stops) {
+      grad.addColorStop(stop.offset, resolveColor(stop.color, tokens));
+    }
+    return grad;
+  }
+  const cx = bounds.x + bounds.width / 2;
+  const cy = bounds.y + bounds.height / 2;
+  const r = Math.max(bounds.width, bounds.height) / 2;
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, r));
+  for (const stop of fill.stops) {
+    grad.addColorStop(stop.offset, resolveColor(stop.color, tokens));
+  }
+  return grad;
+}
+
+function applyEffects(
+  ctx: CanvasRenderingContext2D,
+  node: DukaNode,
+  tokens: DukaTokens,
+): void {
+  for (const effect of node.effects) {
+    if (!effect.visible) continue;
+    if (effect.type === "drop-shadow") {
+      ctx.shadowColor = resolveColor(effect.color, tokens);
+      ctx.shadowOffsetX = effect.offsetX;
+      ctx.shadowOffsetY = effect.offsetY;
+      ctx.shadowBlur = effect.blur;
+    } else if (effect.type === "layer-blur") {
+      ctx.filter = `blur(${effect.radius}px)`;
+    }
+  }
+}
+
+export function wrapTextLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  wrap: boolean,
+): string[] {
+  const paragraphs = text.split("\n");
+  if (!wrap || maxWidth <= 0) return paragraphs;
+
+  const lines: string[] = [];
+  for (const para of paragraphs) {
+    const words = para.split(" ");
+    let current = "";
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width > maxWidth && current) {
+        lines.push(current);
+        current = word;
+      } else {
+        current = candidate;
+      }
+    }
+    lines.push(current);
+  }
+  return lines;
+}
+
+function drawNode(
+  ctx: CanvasRenderingContext2D,
+  doc: DukaDocument,
+  nodeId: NodeId,
+  boundsMap: Map<NodeId, WorldBounds>,
+  viewport: Viewport,
+  isTopLevel: boolean,
+  visited: Set<NodeId>,
+  captionColor = "#adb8b7",
+): void {
+  if (visited.has(nodeId)) return;
+  visited.add(nodeId);
+
+  const node = doc.nodes[nodeId];
+  if (!node || !node.visible) return;
+  const bounds = boundsMap.get(nodeId);
+  if (!bounds) return;
+
+  ctx.save();
+  ctx.globalAlpha *= node.opacity;
+
+  if (node.rotation !== 0) {
+    const cx = bounds.x + bounds.width / 2;
+    const cy = bounds.y + bounds.height / 2;
+    ctx.translate(cx, cy);
+    ctx.rotate((node.rotation * Math.PI) / 180);
+    ctx.translate(-cx, -cy);
+  }
+
+  applyEffects(ctx, node, doc.tokens);
+
+  switch (node.type) {
+    case "frame": {
+      const radii = normalizeCornerRadius(node.cornerRadius);
+      traceRoundedRect(
+        ctx,
+        bounds.x,
+        bounds.y,
+        bounds.width,
+        bounds.height,
+        radii,
+      );
+      for (const fill of node.fills) {
+        ctx.save();
+        ctx.globalAlpha *= fill.opacity;
+        ctx.fillStyle = createFillStyle(ctx, fill, doc.tokens, bounds);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.shadowColor = "transparent";
+      ctx.filter = "none";
+      for (const stroke of node.strokes) {
+        if (stroke.width <= 0) continue;
+        ctx.save();
+        ctx.globalAlpha *= stroke.opacity;
+        ctx.strokeStyle = resolveColor(stroke.color, doc.tokens);
+        ctx.lineWidth = stroke.width;
+        if (stroke.dashPattern) ctx.setLineDash(stroke.dashPattern);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (isTopLevel) {
+        ctx.save();
+        ctx.fillStyle = captionColor;
+        ctx.font = `500 ${Math.max(10, 12 / viewport.zoom)}px IBM Plex Sans, sans-serif`;
+        ctx.textBaseline = "bottom";
+        ctx.fillText(node.name, bounds.x, bounds.y - 6 / viewport.zoom);
+        ctx.restore();
+      }
+
+      if (node.clipContent) {
+        ctx.save();
+        traceRoundedRect(
+          ctx,
+          bounds.x,
+          bounds.y,
+          bounds.width,
+          bounds.height,
+          radii,
+        );
+        ctx.clip();
+        for (const childId of node.children) {
+          drawNode(ctx, doc, childId, boundsMap, viewport, false, visited);
+        }
+        ctx.restore();
+      } else {
+        for (const childId of node.children) {
+          drawNode(ctx, doc, childId, boundsMap, viewport, false, visited);
+        }
+      }
+      break;
+    }
+
+    case "group": {
+      for (const childId of node.children) {
+        drawNode(ctx, doc, childId, boundsMap, viewport, false, visited);
+      }
+      break;
+    }
+
+    case "rect": {
+      const radii = normalizeCornerRadius(node.cornerRadius);
+      traceRoundedRect(
+        ctx,
+        bounds.x,
+        bounds.y,
+        bounds.width,
+        bounds.height,
+        radii,
+      );
+      for (const fill of node.fills) {
+        ctx.save();
+        ctx.globalAlpha *= fill.opacity;
+        ctx.fillStyle = createFillStyle(ctx, fill, doc.tokens, bounds);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.shadowColor = "transparent";
+      ctx.filter = "none";
+      for (const stroke of node.strokes) {
+        if (stroke.width <= 0) continue;
+        ctx.save();
+        ctx.globalAlpha *= stroke.opacity;
+        ctx.strokeStyle = resolveColor(stroke.color, doc.tokens);
+        ctx.lineWidth = stroke.width;
+        if (stroke.dashPattern) ctx.setLineDash(stroke.dashPattern);
+        ctx.stroke();
+        ctx.restore();
+      }
+      break;
+    }
+
+    case "ellipse": {
+      ctx.beginPath();
+      ctx.ellipse(
+        bounds.x + bounds.width / 2,
+        bounds.y + bounds.height / 2,
+        Math.max(0.5, bounds.width / 2),
+        Math.max(0.5, bounds.height / 2),
+        0,
+        0,
+        Math.PI * 2,
+      );
+      for (const fill of node.fills) {
+        ctx.save();
+        ctx.globalAlpha *= fill.opacity;
+        ctx.fillStyle = createFillStyle(ctx, fill, doc.tokens, bounds);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.shadowColor = "transparent";
+      ctx.filter = "none";
+      for (const stroke of node.strokes) {
+        if (stroke.width <= 0) continue;
+        ctx.save();
+        ctx.globalAlpha *= stroke.opacity;
+        ctx.strokeStyle = resolveColor(stroke.color, doc.tokens);
+        ctx.lineWidth = stroke.width;
+        ctx.stroke();
+        ctx.restore();
+      }
+      break;
+    }
+
+    case "polygon": {
+      const cx = bounds.x + bounds.width / 2;
+      const cy = bounds.y + bounds.height / 2;
+      const rx = bounds.width / 2;
+      const ry = bounds.height / 2;
+      const sides = Math.max(3, node.sides);
+      ctx.beginPath();
+      for (let i = 0; i < sides; i++) {
+        const angle = (i * 2 * Math.PI) / sides - Math.PI / 2;
+        const px = cx + rx * Math.cos(angle);
+        const py = cy + ry * Math.sin(angle);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      for (const fill of node.fills) {
+        ctx.save();
+        ctx.globalAlpha *= fill.opacity;
+        ctx.fillStyle = createFillStyle(ctx, fill, doc.tokens, bounds);
+        ctx.fill();
+        ctx.restore();
+      }
+      for (const stroke of node.strokes) {
+        if (stroke.width <= 0) continue;
+        ctx.save();
+        ctx.globalAlpha *= stroke.opacity;
+        ctx.strokeStyle = resolveColor(stroke.color, doc.tokens);
+        ctx.lineWidth = stroke.width;
+        ctx.stroke();
+        ctx.restore();
+      }
+      break;
+    }
+
+    case "line": {
+      const x1 = node.x2 >= 0 ? bounds.x : bounds.maxX;
+      const y1 = node.y2 >= 0 ? bounds.y : bounds.maxY;
+      const x2 = x1 + node.x2;
+      const y2 = y1 + node.y2;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      const strokes =
+        node.strokes.length > 0
+          ? node.strokes
+          : [
+              {
+                color: "#E4E4E7",
+                width: 2,
+                opacity: 1,
+                cap: "round" as const,
+                join: "round" as const,
+              },
+            ];
+      for (const stroke of strokes) {
+        ctx.save();
+        ctx.globalAlpha *= stroke.opacity;
+        ctx.strokeStyle = resolveColor(stroke.color, doc.tokens);
+        ctx.lineWidth = Math.max(1, stroke.width);
+        ctx.lineCap = stroke.cap;
+        ctx.lineJoin = stroke.join;
+        if ("dashPattern" in stroke && stroke.dashPattern) {
+          ctx.setLineDash(stroke.dashPattern);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+      break;
+    }
+
+    case "path": {
+      if (node.d.trim()) {
+        ctx.save();
+        ctx.translate(bounds.x, bounds.y);
+        const localBounds = makeBounds(0, 0, bounds.width, bounds.height);
+        const p2d = new Path2D(node.d);
+        for (const fill of node.fills) {
+          ctx.save();
+          ctx.globalAlpha *= fill.opacity;
+          ctx.fillStyle = createFillStyle(ctx, fill, doc.tokens, localBounds);
+          ctx.fill(p2d, node.fillRule);
+          ctx.restore();
+        }
+        for (const stroke of node.strokes) {
+          if (stroke.width <= 0) continue;
+          ctx.save();
+          ctx.globalAlpha *= stroke.opacity;
+          ctx.strokeStyle = resolveColor(stroke.color, doc.tokens);
+          ctx.lineWidth = stroke.width;
+          ctx.lineCap = stroke.cap;
+          ctx.lineJoin = stroke.join;
+          ctx.stroke(p2d);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+      break;
+    }
+
+    case "text": {
+      const fillColor =
+        node.fills[0]?.type === "solid"
+          ? resolveColor(node.fills[0].color, doc.tokens)
+          : "#F8FAFC";
+      ctx.fillStyle = fillColor;
+      ctx.font = `${node.fontWeight} ${node.fontSize}px ${node.fontFamily}, Inter, sans-serif`;
+      ctx.textBaseline = "top";
+      ctx.textAlign = node.textAlign === "justify" ? "left" : node.textAlign;
+
+      const lines = wrapTextLines(
+        ctx,
+        node.content,
+        bounds.width,
+        node.textSizing === "fixed" || bounds.width > 0,
+      );
+      const lineStep = node.fontSize * node.lineHeight;
+      let textX = bounds.x;
+      if (node.textAlign === "center") textX = bounds.x + bounds.width / 2;
+      else if (node.textAlign === "right") textX = bounds.maxX;
+
+      for (let i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], textX, bounds.y + i * lineStep);
+      }
+      break;
+    }
+  }
+
+  ctx.restore();
+}
+
+export function renderNodeToContext(
+  ctx: CanvasRenderingContext2D,
+  doc: DukaDocument,
+  nodeId: NodeId,
+  boundsMap: Map<NodeId, WorldBounds>,
+  scale: number,
+): void {
+  const visited = new Set<NodeId>();
+  drawNode(
+    ctx,
+    doc,
+    nodeId,
+    boundsMap,
+    { x: 0, y: 0, zoom: scale },
+    false,
+    visited,
+  );
+}

@@ -1,0 +1,1656 @@
+{
+  "schemaVersion": "1.0",
+  "meta": {
+    "name": "duka. Canvas workspace",
+    "createdAt": "2026-12-13T06:08:53.104Z",
+    "updatedAt": "2026-12-13T06:08:53.117Z",
+    "canvasBackground": "#111215",
+    "activePageId": "page_main"
+  },
+  "tokens": {
+    "colors": {
+      "shell": "#2b2d3d",
+      "bg": "#15161e",
+      "surface": "#20212c",
+      "border": "#414352",
+      "textPrimary": "#f1f4f3",
+      "textMuted": "#b8bccd",
+      "accent": "#64d8c6",
+      "accentForeground": "#102523"
+    },
+    "typography": {
+      "brand": {
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 20,
+        "fontWeight": 600,
+        "lineHeight": 1.35,
+        "letterSpacing": 0
+      },
+      "label": {
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 13,
+        "fontWeight": 500,
+        "lineHeight": 1.35,
+        "letterSpacing": 0
+      },
+      "value": {
+        "fontFamily": "IBM Plex Mono",
+        "fontSize": 12,
+        "fontWeight": 400,
+        "lineHeight": 1.35,
+        "letterSpacing": 0
+      }
+    },
+    "radii": {
+      "control": 6,
+      "dock": 12
+    },
+    "spacing": {
+      "inset": 4,
+      "gap": 8,
+      "panel": 12,
+      "row": 32
+    },
+    "shadows": {}
+  },
+  "pages": [
+    {
+      "id": "page_main",
+      "name": "Page 1",
+      "rootId": "root_main",
+      "viewport": {
+        "x": 32,
+        "y": 32,
+        "zoom": 0.75
+      }
+    }
+  ],
+  "nodes": {
+    "root_main": {
+      "id": "root_main",
+      "name": "Canvas Root",
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": false,
+      "cornerRadius": 0,
+      "layout": {
+        "mode": "none",
+        "gap": 0,
+        "padding": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "alignItems": "start",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "Shell"
+      ]
+    },
+    "Shell": {
+      "id": "Shell",
+      "name": "Shell",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 900,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 0,
+      "layout": {
+        "mode": "vertical",
+        "gap": 0,
+        "padding": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "alignItems": "start",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "TopBar",
+        "Workspace",
+        "Status"
+      ]
+    },
+    "TopBar": {
+      "id": "TopBar",
+      "name": "TopBar",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 48,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 0,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 16,
+        "padding": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_2",
+        "File",
+        "label_5",
+        "label_6"
+      ]
+    },
+    "label_2": {
+      "id": "label_2",
+      "name": "label_2",
+      "x": 0,
+      "y": 0,
+      "width": 72,
+      "height": 28,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "duka.",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 20,
+      "fontWeight": 600,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "File": {
+      "id": "File",
+      "name": "File",
+      "x": 0,
+      "y": 0,
+      "width": 176,
+      "height": 32,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.surface",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 6,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 0,
+        "padding": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_4"
+      ]
+    },
+    "label_4": {
+      "id": "label_4",
+      "name": "label_4",
+      "x": 0,
+      "y": 0,
+      "width": 150,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Forma.duka     ▾",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 13,
+      "fontWeight": 500,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "label_5": {
+      "id": "label_5",
+      "name": "label_5",
+      "x": 0,
+      "y": 0,
+      "width": 944,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textMuted",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Undo      Redo",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 13,
+      "fontWeight": 500,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "label_6": {
+      "id": "label_6",
+      "name": "label_6",
+      "x": 0,
+      "y": 0,
+      "width": 180,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "MCP       Export       Theme",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 13,
+      "fontWeight": 500,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "Workspace": {
+      "id": "Workspace",
+      "name": "Workspace",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 816,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 0,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 0,
+        "padding": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "Tools",
+        "Canvas",
+        "Panels"
+      ]
+    },
+    "Tools": {
+      "id": "Tools",
+      "name": "Tools",
+      "x": 0,
+      "y": 0,
+      "width": 44,
+      "height": 816,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 0,
+      "layout": {
+        "mode": "vertical",
+        "gap": 8,
+        "padding": [
+          6,
+          6,
+          6,
+          6
+        ],
+        "alignItems": "start",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "ToolL",
+        "ToolV",
+        "ToolF",
+        "ToolR",
+        "ToolO",
+        "Tool—",
+        "ToolP",
+        "ToolT",
+        "ToolH"
+      ]
+    },
+    "ToolL": {
+      "id": "ToolL",
+      "name": "ToolL",
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 6,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 0,
+        "padding": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_10"
+      ]
+    },
+    "label_10": {
+      "id": "label_10",
+      "name": "label_10",
+      "x": 0,
+      "y": 0,
+      "width": 10,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "L",
+      "fontFamily": "IBM Plex Mono",
+      "fontSize": 12,
+      "fontWeight": 400,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "ToolV": {
+      "id": "ToolV",
+      "name": "ToolV",
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.accent",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 6,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 0,
+        "padding": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_12"
+      ]
+    },
+    "label_12": {
+      "id": "label_12",
+      "name": "label_12",
+      "x": 0,
+      "y": 0,
+      "width": 10,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.accentForeground",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "V",
+      "fontFamily": "IBM Plex Mono",
+      "fontSize": 12,
+      "fontWeight": 400,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "ToolF": {
+      "id": "ToolF",
+      "name": "ToolF",
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 6,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 0,
+        "padding": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_14"
+      ]
+    },
+    "label_14": {
+      "id": "label_14",
+      "name": "label_14",
+      "x": 0,
+      "y": 0,
+      "width": 10,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "F",
+      "fontFamily": "IBM Plex Mono",
+      "fontSize": 12,
+      "fontWeight": 400,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "ToolR": {
+      "id": "ToolR",
+      "name": "ToolR",
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 6,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 0,
+        "padding": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_16"
+      ]
+    },
+    "label_16": {
+      "id": "label_16",
+      "name": "label_16",
+      "x": 0,
+      "y": 0,
+      "width": 10,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "R",
+      "fontFamily": "IBM Plex Mono",
+      "fontSize": 12,
+      "fontWeight": 400,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "ToolO": {
+      "id": "ToolO",
+      "name": "ToolO",
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 6,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 0,
+        "padding": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_18"
+      ]
+    },
+    "label_18": {
+      "id": "label_18",
+      "name": "label_18",
+      "x": 0,
+      "y": 0,
+      "width": 10,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "O",
+      "fontFamily": "IBM Plex Mono",
+      "fontSize": 12,
+      "fontWeight": 400,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "Tool—": {
+      "id": "Tool—",
+      "name": "Tool—",
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 6,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 0,
+        "padding": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_20"
+      ]
+    },
+    "label_20": {
+      "id": "label_20",
+      "name": "label_20",
+      "x": 0,
+      "y": 0,
+      "width": 10,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "—",
+      "fontFamily": "IBM Plex Mono",
+      "fontSize": 12,
+      "fontWeight": 400,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "ToolP": {
+      "id": "ToolP",
+      "name": "ToolP",
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 6,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 0,
+        "padding": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_22"
+      ]
+    },
+    "label_22": {
+      "id": "label_22",
+      "name": "label_22",
+      "x": 0,
+      "y": 0,
+      "width": 10,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "P",
+      "fontFamily": "IBM Plex Mono",
+      "fontSize": 12,
+      "fontWeight": 400,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "ToolT": {
+      "id": "ToolT",
+      "name": "ToolT",
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 6,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 0,
+        "padding": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_24"
+      ]
+    },
+    "label_24": {
+      "id": "label_24",
+      "name": "label_24",
+      "x": 0,
+      "y": 0,
+      "width": 10,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "T",
+      "fontFamily": "IBM Plex Mono",
+      "fontSize": 12,
+      "fontWeight": 400,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "ToolH": {
+      "id": "ToolH",
+      "name": "ToolH",
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 6,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 0,
+        "padding": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_26"
+      ]
+    },
+    "label_26": {
+      "id": "label_26",
+      "name": "label_26",
+      "x": 0,
+      "y": 0,
+      "width": 10,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "H",
+      "fontFamily": "IBM Plex Mono",
+      "fontSize": 12,
+      "fontWeight": 400,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "Canvas": {
+      "id": "Canvas",
+      "name": "Canvas",
+      "x": 0,
+      "y": 0,
+      "width": 1352,
+      "height": 816,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.bg",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 12,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 32,
+        "padding": [
+          96,
+          96,
+          96,
+          96
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "Desktop",
+        "Mobile"
+      ]
+    },
+    "Desktop": {
+      "id": "Desktop",
+      "name": "Desktop",
+      "x": 0,
+      "y": 0,
+      "width": 816,
+      "height": 512,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.surface",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 6,
+      "layout": {
+        "mode": "vertical",
+        "gap": 96,
+        "padding": [
+          40,
+          40,
+          40,
+          40
+        ],
+        "alignItems": "start",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_29",
+        "label_30",
+        "label_31"
+      ]
+    },
+    "label_29": {
+      "id": "label_29",
+      "name": "label_29",
+      "x": 0,
+      "y": 0,
+      "width": 220,
+      "height": 28,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Forma",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 20,
+      "fontWeight": 600,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "label_30": {
+      "id": "label_30",
+      "name": "label_30",
+      "x": 0,
+      "y": 0,
+      "width": 300,
+      "height": 28,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Still life",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 20,
+      "fontWeight": 600,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "label_31": {
+      "id": "label_31",
+      "name": "label_31",
+      "x": 0,
+      "y": 0,
+      "width": 220,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Explore collection",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 13,
+      "fontWeight": 500,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "Mobile": {
+      "id": "Mobile",
+      "name": "Mobile",
+      "x": 0,
+      "y": 0,
+      "width": 280,
+      "height": 512,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.surface",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 6,
+      "layout": {
+        "mode": "vertical",
+        "gap": 80,
+        "padding": [
+          24,
+          24,
+          24,
+          24
+        ],
+        "alignItems": "start",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_33",
+        "label_34",
+        "label_35"
+      ]
+    },
+    "label_33": {
+      "id": "label_33",
+      "name": "label_33",
+      "x": 0,
+      "y": 0,
+      "width": 200,
+      "height": 28,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Forma",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 20,
+      "fontWeight": 600,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "label_34": {
+      "id": "label_34",
+      "name": "label_34",
+      "x": 0,
+      "y": 0,
+      "width": 200,
+      "height": 28,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Still life",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 20,
+      "fontWeight": 600,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "label_35": {
+      "id": "label_35",
+      "name": "label_35",
+      "x": 0,
+      "y": 0,
+      "width": 200,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Explore collection",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 13,
+      "fontWeight": 500,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "Panels": {
+      "id": "Panels",
+      "name": "Panels",
+      "x": 0,
+      "y": 0,
+      "width": 44,
+      "height": 816,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 0,
+      "layout": {
+        "mode": "vertical",
+        "gap": 8,
+        "padding": [
+          6,
+          6,
+          6,
+          6
+        ],
+        "alignItems": "start",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "ControlI",
+        "ControlA"
+      ]
+    },
+    "ControlI": {
+      "id": "ControlI",
+      "name": "ControlI",
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 6,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 0,
+        "padding": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_38"
+      ]
+    },
+    "label_38": {
+      "id": "label_38",
+      "name": "label_38",
+      "x": 0,
+      "y": 0,
+      "width": 10,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "I",
+      "fontFamily": "IBM Plex Mono",
+      "fontSize": 12,
+      "fontWeight": 400,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "ControlA": {
+      "id": "ControlA",
+      "name": "ControlA",
+      "x": 0,
+      "y": 0,
+      "width": 32,
+      "height": 32,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 6,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 0,
+        "padding": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_40"
+      ]
+    },
+    "label_40": {
+      "id": "label_40",
+      "name": "label_40",
+      "x": 0,
+      "y": 0,
+      "width": 10,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "A",
+      "fontFamily": "IBM Plex Mono",
+      "fontSize": 12,
+      "fontWeight": 400,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "Status": {
+      "id": "Status",
+      "name": "Status",
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 36,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.shell",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "frame",
+      "clipContent": true,
+      "cornerRadius": 0,
+      "layout": {
+        "mode": "horizontal",
+        "gap": 8,
+        "padding": [
+          8,
+          8,
+          8,
+          8
+        ],
+        "alignItems": "center",
+        "justifyContent": "start",
+        "wrap": false
+      },
+      "children": [
+        "label_42",
+        "label_43"
+      ]
+    },
+    "label_42": {
+      "id": "label_42",
+      "name": "label_42",
+      "x": 0,
+      "y": 0,
+      "width": 1256,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "Page 1",
+      "fontFamily": "IBM Plex Sans",
+      "fontSize": 13,
+      "fontWeight": 500,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    },
+    "label_43": {
+      "id": "label_43",
+      "name": "label_43",
+      "x": 0,
+      "y": 0,
+      "width": 152,
+      "height": 20,
+      "rotation": 0,
+      "opacity": 1,
+      "visible": true,
+      "locked": false,
+      "fills": [
+        {
+          "type": "solid",
+          "color": "$colors.textPrimary",
+          "opacity": 1
+        }
+      ],
+      "strokes": [],
+      "effects": [],
+      "type": "text",
+      "content": "−   70%   +    Fit",
+      "fontFamily": "IBM Plex Mono",
+      "fontSize": 12,
+      "fontWeight": 400,
+      "lineHeight": 1.35,
+      "letterSpacing": 0,
+      "textAlign": "left",
+      "textSizing": "auto"
+    }
+  }
+}
