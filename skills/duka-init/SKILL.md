@@ -7,6 +7,6 @@ Run from the intended project root. Find the installer relative to this skill's 
 
 - Linux (glibc) or macOS: run `sh "<skill-directory>/install.sh"`.
 - Windows: invoke `install.ps1` from this skill with PowerShell.
-- These scripts reuse v0.1.0, or fetch the matching GitHub Release using an authenticated GitHub CLI with repository read access. For offline use set DUKA_PACKAGES to an absolute trusted directory containing the matching archive and checksum. Never request credentials in chat. Stop on integrity or permission failures.
+- These scripts reuse v0.1.1, or fetch the matching GitHub Release over HTTPS without a GitHub login and verify the SHA-256 checksum before extraction. For offline use set DUKA_PACKAGES to an absolute trusted directory containing the matching archive and checksum. Never request credentials in chat. Stop on integrity or permission failures.
 - Confirm successful output with format 1, revision, components and screens. Report existing drafts and approvals concisely. Reinitialization preserves designs. Do not import unrelated documents automatically.
 - If a design prompt was included, continue with the duka skill immediately. Otherwise give a short example such as /duka Design a project overview inspired by Apple.com.

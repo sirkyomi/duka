@@ -433,18 +433,27 @@ code {
 }
 .handle {
   position: absolute;
-  inset: 0 auto 0 var(--cut);
+  inset: 0;
+  pointer-events: none;
+  --grip: 46px;
+}
+.handle::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 clamp(0px, var(--cut) - 1px, 100% - 2px);
   width: 2px;
   background: #2c62f6;
 }
 .handle span {
   position: absolute;
+  --edge: calc(var(--grip) / 2 + 6px);
+  left: clamp(var(--edge), var(--cut), 100% - var(--edge));
   top: 50%;
   transform: translate(-50%, -50%);
   background: #2258eb;
   border-radius: 50%;
-  width: 46px;
-  height: 46px;
+  width: var(--grip);
+  height: var(--grip);
   display: grid;
   place-items: center;
   text-align: center;
@@ -459,6 +468,7 @@ code {
   margin: 0;
   opacity: 0;
   cursor: ew-resize;
+  touch-action: pan-y;
 }
 .compare:focus-within {
   outline: 3px solid #2c62f6;
@@ -690,10 +700,9 @@ footer .logo {
   .compare {
     border-radius: 7px;
   }
-  .handle span {
-    width: 34px;
-    line-height: 34px;
-  }
+  .handle { --grip: 44px; }
+  .setup li:first-child .snippet { flex-direction: column; align-items: stretch; }
+  .setup li:first-child .copy { align-self: flex-end; }
   .features {
     grid-template-columns: 1fr;
   }

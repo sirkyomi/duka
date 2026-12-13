@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
-$version = 'v0.1.0'
+$version = 'v0.1.1'
 $arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
-if ($arch -notin 'x64','arm64') { throw 'Unsupported CPU' }
+if ($arch -ne 'x64') { throw 'Windows requires x64' }
 $asset = "duka-win32-$arch.tar.gz"
 $root = Join-Path $env:LOCALAPPDATA 'duka'
 $target = Join-Path $root $version
@@ -14,8 +14,10 @@ if (!(Test-Path $exe)) {
     if ($env:DUKA_PACKAGES) {
       foreach ($file in $asset,"$asset.sha256") { Copy-Item -LiteralPath (Join-Path $env:DUKA_PACKAGES $file) -Destination $tmp }
     } else {
-      gh release download $version --repo Sirkyomi/duka --pattern "$asset*" --dir $tmp
-      if ($LASTEXITCODE) { throw 'Release unavailable' }
+      $url = "https://github.com/Sirkyomi/duka/releases/download/$version"
+      foreach ($file in "$asset.sha256", $asset) {
+        Invoke-WebRequest -UseBasicParsing -Uri "$url/$file" -OutFile (Join-Path $tmp $file)
+      }
     }
     $archive = Join-Path $tmp $asset
     $expected = ((Get-Content "$archive.sha256" -Raw) -split '\s+')[0]
