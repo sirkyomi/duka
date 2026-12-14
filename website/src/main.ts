@@ -34,7 +34,7 @@ function reset() {
   el("live").hidden = true;
   tour?.kill();
   tour = undefined;
-  control("demo", true);
+  control(true);
   gsap.killTweensOf([...layers, "#request"]);
   gsap.set(layers, { clearProps: "all" });
   gsap.set("#request", { clearProps: "all" });
@@ -65,7 +65,7 @@ function play(scroll = false) {
   });
   if (scroll && motion.matches) focusVisible(el("demo-control"));
   reset();
-  control("demo", false);
+  control(false);
   const tl = (tour = gsap.timeline({ repeat: -1, defaults: { ease: "power2.inOut" } }));
   function type(i: number) {
     const value = { n: 0 };
@@ -114,30 +114,24 @@ function play(scroll = false) {
     .set("#handoff", { pointerEvents: "none" })
     .to(["#handoff", "#final", "#request"], { autoAlpha: 0, duration: 0.65 });
 }
-function control(kind: "demo" | "flow", paused: boolean) {
-  const button = el(kind + "-control");
+function control(paused: boolean) {
+  const button = el("demo-control");
   button.classList.toggle("paused", paused);
-  button.title = (paused ? "Play " : "Pause ") + (kind === "flow" ? "workflow" : "demo");
+  button.title = paused ? "Play demo" : "Pause demo";
   button.setAttribute("aria-label", button.title);
 }
 function pauseDemo() {
   tour?.pause();
-  control("demo", true);
+  control(true);
 }
 el("play").onclick = () => play(true);
 el("demo-control").onclick = () => {
   if (!tour) return play();
   if (!tour.paused()) return pauseDemo();
   tour.resume();
-  control("demo", false);
+  control(false);
 };
 el("handoff").addEventListener("focusin", pauseDemo);
-el("flow-control").onclick = () => {
-  const workflow = el("workflow");
-  workflow.classList.add("started");
-  control("flow", workflow.classList.toggle("paused"));
-};
-
 const visible = new IntersectionObserver(([entry]) => {
   if (entry.isIntersecting && !motion.matches) {
     play();
@@ -146,10 +140,7 @@ const visible = new IntersectionObserver(([entry]) => {
 });
 function setupMotion() {
   visible.disconnect();
-  el("demo-control").hidden = el("flow-control").hidden = false;
-  el("workflow").classList.remove("started");
-  el("workflow").classList.toggle("paused", motion.matches);
-  control("flow", motion.matches);
+  el("demo-control").hidden = false;
   stage(1);
   if (!motion.matches) visible.observe(el("demo"));
 }

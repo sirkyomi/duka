@@ -2,21 +2,16 @@
 import '@fontsource-variable/geist'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import '../style.css'
-import { Copy, Check, MessageSquareText, PenTool, SlidersHorizontal, CircleCheck, ArrowRight, ArrowUpRight, ArrowUp, Download, Play, Pause, MoveHorizontal, ChevronDown, ChevronRight } from '@lucide/astro'
+import { Copy, Check, CircleCheck, ArrowRight, ArrowUpRight, ArrowUp, Download, Play, Pause, MoveHorizontal, ChevronDown } from '@lucide/astro'
+import Today from '../Today.astro'
 import Waves from '../Waves.astro'
 import Chart from '../Chart.astro'
 const root=import.meta.env.BASE_URL.replace(/\/$/,'')
 const repo='https://github.com/Sirkyomi/duka'
 const title='duka. — Design first. Code second.'
 const description='Design editable screens with your AI agent, compare revisions and build from the version you approve. Two portable skills and one local engine.'
-const install = 'npx skills add Sirkyomi/duka@v0.1.1 --skill duka --skill duka-init'
+const install = 'npx skills@latest add Sirkyomi/duka@v0.1.1 --skill duka --skill duka-init'
 const example = '/duka Design a revenue dashboard inspired by Apple.com.'
-const steps = [
- {name:'Describe', icon:MessageSquareText, body:'Tell your agent what you want to build.'},
- {name:'Design', icon:PenTool, body:'duka turns your prompt into editable screens.'},
- {name:'Refine', icon:SlidersHorizontal, body:'Adjust the details and compare versions.'},
- {name:'Approve', icon:CircleCheck, body:'Choose the version your agent should build.'},
-]
 const platforms=[['macOS · Apple silicon','duka-darwin-arm64.tar.gz'],['macOS · Intel','duka-darwin-x64.tar.gz'],['Windows · x64','duka-win32-x64.tar.gz'],['Linux · x64, glibc','duka-linux-x64.tar.gz']]
 const faq=[
  ['Which AI agents can I use?','Choose a client that loads local skills, can run commands and can read and write your project. Image support lets you review previews in chat. If slash commands are unavailable, ask the agent to use the skill by name.'],
@@ -42,7 +37,7 @@ const faq=[
 <header><div class="wrap bar">
  <a href="#top" class="logo">duka<span>.</span></a>
  <button id="menu" aria-controls="nav" aria-expanded="false">Menu</button>
- <nav id="nav"><a href="#workflow">How it works</a><a href="#features">Features</a><a href="#install">Installation</a><a href="#faq">FAQ</a></nav>
+ <nav id="nav"><a href="#examples">Examples</a><a href="#features">Features</a><a href="#install">Installation</a><a href="#faq">FAQ</a></nav>
  <a href={repo} class="git"><svg aria-hidden="true"><use href="#git"/></svg>GitHub <ArrowUpRight size={16} aria-hidden="true"/></a>
 </div></header>
 <main id="main">
@@ -66,29 +61,35 @@ const faq=[
  </div>
  <p class="note">Demo with fictional data</p>
 </section>
-<section class="wrap block" id="workflow">
- <h2>From idea to interface.</h2>
- <ol class="workflow">
-  {steps.map(({name,icon:Icon,body},i) => (
-   <li style={{'--delay': i * 2 + 's'}}>
-    <span class="station"><Icon size={26} aria-hidden="true"/></span>
-    {i < steps.length - 1 && <span class="track" aria-hidden="true"><ChevronRight size={16}/></span>}
-    <div><h3>{name}</h3><p>{body}</p></div>
-   </li>
-  ))}
- </ol>
- <button id="flow-control" aria-label="Pause workflow" hidden><Pause size={17}/><Play size={17}/></button>
-</section>
-<section class="contrast" id="features"><div class="wrap block">
- <h2>See what changed.</h2>
- <p>Drag the divider to compare two real duka. exports.</p>
+<section class="contrast" id="examples"><div class="wrap block">
+ <h2 id="workflow">See what duka can make.</h2>
+ <div class="showcase">
+ <Today />
+ <div class="forma">
+ <h3>Forma · Web dashboard</h3>
+ <p>Drag the divider to compare the original chart with the refined design.</p>
  <div class="compare">
   <img loading="lazy" src={root+'/demo/before.png'} width="1200" height="696" alt="First draft with a gray line chart"/>
   <img loading="lazy" src={root+'/demo/after.png'} width="1200" height="696" alt="Revised dashboard with a smoothed blue area chart, highlighted value and sparklines"/>
   <div class="handle"><span><MoveHorizontal size={22} aria-hidden="true"/></span></div><input type="range" min="0" max="100" value="48" aria-label="Reveal original version"/>
  </div>
  <div class="captions"><a download href={root+'/demo/before.duka'}><Download size={16} aria-hidden="true"/> Original · v1</a><a download href={root+'/demo/after.duka'}><Download size={16} aria-hidden="true"/> Refined · v2</a></div>
- <div class="features">{[
+ <div class="demo-prompt">
+  <h3>Try it yourself.</h3>
+  <p>Start with this prompt in your agent, or add a task in the Android demo. Changes reset on reload.</p>
+  <div class="prompt-example">
+   <div class="snippet">
+    <code id="today-prompt">/duka Design a Material 3 Expressive Android task list called Today. Use warm peach, berry and golden yellow. Show a flower-shaped progress ring, grouped tasks, a status filter and an Add task button.</code>
+    <button class="copy" aria-describedby="today-prompt" hidden>
+     <span class="copy-icons" aria-hidden="true"><Copy size={16}/><Check size={16}/></span><span class="copy-label">Copy</span>
+    </button>
+   </div>
+   <div class="copy-status" role="status"></div>
+  </div>
+ </div>
+ </div>
+ </div>
+ <div class="features" id="features">{[
   ['Shared components','Reuse the sidebar across screens. Editing it updates the linked screens and preserves older versions.'],
   ['Editable layers','Adjust text, spacing and vector shapes independently. Export a PNG preview or an SVG.'],
   ['Design checks','Review contrast, clipping and layout warnings before choosing a version.'],

@@ -4,7 +4,7 @@
 
 **Design screens with your AI agent and build from the version you approve.** Describe an interface, look at the previews and ask for changes in the same conversation. Each screen stays editable in your project, even when you switch agents.
 
-[Quick start](#quick-start) · [Example workflow](#your-first-design) · [Engine reference](skills/duka/references/engine.md) · [Troubleshooting](#troubleshooting) · [Website](website/README.md)
+[Quick start](#quick-start) · [Example workflow](#your-first-design) · [Engine reference](skills/duka/references/engine.md) · [Troubleshooting](#troubleshooting) · [Live demos](https://duka.regbr.de/#examples)
 
 > [Website](https://duka.regbr.de/) · [Download v0.1.1](https://github.com/Sirkyomi/duka/releases/tag/v0.1.1)
 
@@ -17,7 +17,7 @@ You need a client that can load local skills, run local commands and read and wr
 From your project root, run this with Git and Node.js 22.20+ (including npm and npx). Select your agent, install in the project and reload the agent if needed.
 
 ```sh
-npx skills add Sirkyomi/duka@v0.1.1 --skill duka --skill duka-init
+npx skills@latest add Sirkyomi/duka@v0.1.1 --skill duka --skill duka-init
 ```
 
 [Supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) include Codex and Claude Code. If your client is missing or you prefer to skip npx, copy the complete [duka and duka-init folders](https://github.com/Sirkyomi/duka/tree/v0.1.1/skills) to its skills directory. For OpenBot, import each skill with its scripts and references.
@@ -101,6 +101,12 @@ Send one prompt at a time. Names, data and version numbers in this example are i
 ```
 
 The agent reads the saved layout, components and tokens for that version. It implements the screen in your project's stack and compares the result with the approved preview. A later draft does not replace the approved version. Approval is a workflow record, not a permission barrier for other tools.
+
+## Today · Android task list
+
+[Try the interactive web demo](https://duka.regbr.de/#examples) · [Editable duka design](website/public/demo/today.duka) · [Preview](website/public/demo/today.png)
+
+Add a task, check it off, then filter by status. The progress ring updates as you work. Changes stay in this tab until you reset or reload. The downloadable design contains the original five tasks.
 
 ## How it works
 
