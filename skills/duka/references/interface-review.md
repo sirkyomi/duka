@@ -17,7 +17,18 @@ Run a disciplined review pass before presenting any design as complete.
 4. **Typography & Copy (`warning`)**: Confirm a clear size hierarchy (`>= 1.5x`), intentional font pairing (not plain `Inter` everywhere), and zero placeholder/buzzword copy.
 5. **UI Micro-Polish (`info`)**: Confirm concentric radii (`childRadius <= parentRadius`), `<= 4` distinct radius values, and balanced visual weight.
 
+## Alignment check
+
+Use the individual screen PNG at its native size. The overview is too small for this check. Compare the resolved layer positions with the visible edges of the rendered letters. The engine draws text from the top of its box. Increasing the box height alone does not center it.
+
+1. **Columns.** Compare the first, middle and last rows and scan the rest for outliers. Reuse the same left edge for each label column and the same start for its values. Right-align counts, times and amounts to a shared right edge. Reserve the icon slot even when an icon is absent. Check section headings against their content inset.
+2. **Rows.** Align neighboring text by baseline, including labels and values in different fonts. Center checkboxes, status dots and icons on the visible first line they describe. For a two-line task, align the checkbox to the title and the project dot to its own subtitle. Keep these anchors when titles wrap.
+3. **Controls.** Give peer buttons a shared height and vertical center. Check top and bottom padding around the visible lettering in each button, badge, search field and shortcut key. Center the icon, gap and label as one group for centered actions. Keep leading field text on its common inset. Include borders when comparing filled and outlined buttons.
+4. **Correct and verify.** Measure the offset before moving a layer. For example, a 40 px button with 8 px above the visible label and 16 px below needs the label moved down 4 px. Apply a repeated correction to its shared component or row rule, respecting the requested scope. Recheck the longest label, accented characters, wrapped rows and selected states at each requested width.
+
 ## Sign-Off Gate
+
+- Resolve visibly uneven columns, baselines and control padding before sign-off. The automated score alone cannot verify optical alignment.
 
 - Run the audit on the active document or target frame.
 - Fix all `error` findings and high-impact `warning` findings.
