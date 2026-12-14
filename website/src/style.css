@@ -314,8 +314,7 @@ p {
   background: #e6e9f1;
 }
 .screen img,
-.compare img,
-#handoff {
+.compare img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -323,46 +322,39 @@ p {
   display: block;
 }
 #draft,
-#payments,
-#handoff {
+#payments {
   opacity: 0;
 }
-#handoff {
-  background: #06102cdb;
-  color: white;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 18px;
-  pointer-events: none;
-  visibility: hidden;
-}
-#handoff strong {
-  font-size: clamp(20px, 4vw, 48px);
-  letter-spacing: -0.05em;
-}
-#handoff a {
-  border-bottom: 1px solid;
-  color: #c6d9ff;
-}
 .stages {
+  position: relative;
   height: 66px;
   justify-content: center;
   gap: 5%;
 }
 .stages button {
   padding: 10px 0;
+  min-height: 44px;
+  white-space: nowrap;
+  transition: color 300ms ease;
   font-size: 14px;
   color: #a6afc0;
 }
 .stages span {
   margin-right: 4px;
 }
+#indicator {
+  position: absolute;
+  left: 0;
+  top: calc(50% + 13px);
+  height: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  background: #639aff;
+}
+#indicator[style] {
+  transition: transform 300ms cubic-bezier(.2,0,0,1), width 300ms ease;
+}
 .stages [aria-pressed="true"] {
-  text-decoration: underline 2px var(--accent);
-  text-underline-offset: 6px;
-  text-decoration-skip-ink: none;
   color: white;
 }
 @media (hover: hover) {
@@ -375,6 +367,7 @@ p {
 }
 .note {
   margin: 24px 12px 0;
+  padding-bottom: 64px;
   font-size: 0.8125rem;
   position: relative;
 }
@@ -646,6 +639,7 @@ footer .logo {
   .features {
     gap: 32px;
   }
+  .note { padding-bottom: 40px; }
   .hero {
     padding-top: 60px;
   }
@@ -687,14 +681,12 @@ footer .logo {
     font-size: 14px;
     gap: 8px;
   }
-  .stages span {
-    display: none;
-  }
+  .stages span { font-size: 11px; margin-right: 0; }
   .stages button {
     font-size: 13px;
   }
   .stages {
-    gap: 7%;
+    gap: 4%;
   }
   .screen,
   .compare {
@@ -741,10 +733,6 @@ footer .logo {
   .setup h3 {
     margin-left: 38px;
   }
-  #handoff {
-    font-size: 12px;
-    gap: 10px;
-  }
 }
 @media (max-width: 360px) {
   .actions {
@@ -774,8 +762,9 @@ footer .logo {
   font-weight: 550;
 }
 #live:not([hidden]) {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  border-radius: 12px;
+  margin-top: 16px;
   background: #fff;
   color: #161a30;
   text-align: left;
@@ -814,11 +803,12 @@ footer .logo {
     top: 9%;
   }
   #try {
+    min-height: 44px;
     padding: 6px 12px;
   }
 }
 
-a svg, #try svg, #handoff span svg { vertical-align: middle; }
+a svg, #try svg { vertical-align: middle; }
 summary svg { flex: none; color: var(--accent); }
 details[open] > summary svg { transform: rotate(180deg); }
 #demo-control {
@@ -935,7 +925,8 @@ details[open] > summary svg { color: #a4c4ff; }
 }
 .forma { grid-area: 1 / 1; min-width: 0; }
 .forma .compare { margin-top: 24px; }
-.forma .captions { margin-bottom: 48px; }
+.forma .captions { margin-bottom: 24px; }
+.demo-prompt { margin-top: 48px; }
 .demo-prompt .snippet { margin-top: 18px; color: white; align-items: flex-end; flex-direction: column; }
 .demo-prompt code { align-self: stretch; }
 .demo-prompt .copy-status { color: #23356c; }

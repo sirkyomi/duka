@@ -2,7 +2,7 @@
 import '@fontsource-variable/geist'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import '../style.css'
-import { Copy, Check, CircleCheck, ArrowRight, ArrowUpRight, ArrowUp, Download, Play, Pause, MoveHorizontal, ChevronDown } from '@lucide/astro'
+import { Copy, Check, ArrowRight, ArrowUpRight, ArrowUp, Download, Play, Pause, MoveHorizontal, ChevronDown } from '@lucide/astro'
 import Today from '../Today.astro'
 import Waves from '../Waves.astro'
 import Chart from '../Chart.astro'
@@ -54,10 +54,8 @@ const faq=[
    <img id="final" src={root+'/demo/after.png'} alt="Forma revenue dashboard with a blue trend line and a highlighted value of $4,620" width="1200" height="696" fetchpriority="high"/>
    <img id="draft" src={root+'/demo/before.png'} alt="" width="1200" height="696"/>
    <img id="payments" src={root+'/demo/payments.png'} alt="" width="1200" height="696"/>
-   <div id="handoff"><span><CircleCheck size={16} aria-hidden="true"/> Overview v2 approved</span><strong>Build from this version.</strong><button id="try">Try the coded chart <ArrowRight size={16} aria-hidden="true"/></button><a href={root+'/demo/after.duka'} download>Download the design <Download size={16} aria-hidden="true"/></a></div>
-   <Chart/>
   </div>
-  <div class="stages">{['Design','Refine','Review','Build'].map((s,i)=><button data-stage={i} aria-pressed={i===1}><span>0{i+1}</span> {s}</button>)}</div>
+  <div class="stages">{['Design','Refine','Review'].map((s,i)=><button data-stage={i} aria-pressed={i===1}><span>0{i+1}</span> {s}</button>)}<i aria-hidden="true" id="indicator"></i></div>
  </div>
  <p class="note">Demo with fictional data</p>
 </section>
@@ -74,6 +72,8 @@ const faq=[
   <div class="handle"><span><MoveHorizontal size={22} aria-hidden="true"/></span></div><input type="range" min="0" max="100" value="48" aria-label="Reveal original version"/>
  </div>
  <div class="captions"><a download href={root+'/demo/before.duka'}><Download size={16} aria-hidden="true"/> Original · v1</a><a download href={root+'/demo/after.duka'}><Download size={16} aria-hidden="true"/> Refined · v2</a></div>
+ <button id="try" aria-expanded="false" aria-controls="live">Try the coded chart</button>
+ <Chart/>
  <div class="demo-prompt">
   <h3>Try it yourself.</h3>
   <p>Start with this prompt in your agent, or add a task in the Android demo. Changes reset on reload.</p>
