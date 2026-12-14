@@ -18,20 +18,28 @@ const prompts = [
   "Design a revenue dashboard for Forma",
   "Smooth the line and highlight June 20",
   "Show the overview and recent payments",
-  "Build from overview v2",
 ];
 const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let tour: gsap.core.Timeline | undefined;
-const layers = ["#final", "#draft", "#payments", "#handoff"];
+const layers = ["#final", "#draft", "#payments"];
 const screen = document.querySelector<HTMLElement>(".screen")!;
 screen.setAttribute("role", "group");
+const indicator = el("indicator");
+function positionIndicator() {
+  const active = buttons.find(button => button.getAttribute("aria-pressed") === "true")!;
+  indicator.style.transform = `translateX(${active.offsetLeft}px)`;
+  indicator.style.width = active.offsetWidth + "px";
+}
+const stageSize = new ResizeObserver(positionIndicator);
+buttons.forEach(button => stageSize.observe(button));
+stageSize.observe(indicator.parentElement!);
 function select(i: number) {
   buttons.forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
+  positionIndicator();
   screen.setAttribute("aria-label", prompts[i]);
   el("request").textContent = prompts[i];
 }
 function reset() {
-  el("live").hidden = true;
   tour?.kill();
   tour = undefined;
   control(true);
@@ -53,9 +61,8 @@ function stage(i: number) {
     });
     gsap.set("#final", { scale: 0.61, xPercent: -18, yPercent: -10 });
   }
-  if (i === 3) gsap.set("#handoff", { autoAlpha: 1, pointerEvents: "auto" });
   if (!motion.matches)
-    gsap.from(layers[[1, 0, 2, 3][i]], { opacity: 0, duration: 0.32 });
+    gsap.from(layers[[1, 0, 2][i]], { opacity: 0, duration: 0.32 });
 }
 buttons.forEach((button, i) => (button.onclick = () => stage(i)));
 function play(scroll = false) {
@@ -106,13 +113,10 @@ function play(scroll = false) {
       "<",
     )
     .to({}, { duration: 1.2 });
-  type(3);
   tl.to("#payments", { xPercent: 100, opacity: 0, duration: 0.6 })
     .to("#final", { scale: 1, xPercent: 0, yPercent: 0, duration: 0.6 }, "<")
-    .to("#handoff", { autoAlpha: 1, pointerEvents: "auto", duration: 0.6 })
-    .to({}, { duration: 3.5 })
-    .set("#handoff", { pointerEvents: "none" })
-    .to(["#handoff", "#final", "#request"], { autoAlpha: 0, duration: 0.65 });
+    .to({}, { duration: 1.8 })
+    .to(["#final", "#request"], { autoAlpha: 0, duration: 0.55 });
 }
 function control(paused: boolean) {
   const button = el("demo-control");
@@ -131,7 +135,6 @@ el("demo-control").onclick = () => {
   tour.resume();
   control(false);
 };
-el("handoff").addEventListener("focusin", pauseDemo);
 const visible = new IntersectionObserver(([entry]) => {
   if (entry.isIntersecting && !motion.matches) {
     play();
@@ -170,7 +173,7 @@ document.addEventListener("keydown", (event) => {
     toggle(false);
     focusVisible(menu);
   } else if (!el("live").hidden) {
-    stage(3);
+    toggleChart(false);
     focusVisible(el("try"));
   }
 });
@@ -268,14 +271,16 @@ mm.add("(prefers-reduced-motion: no-preference)", () => {
       });
     });
 });
-el("try").onclick = () => {
-  reset();
-  el("live").hidden = false;
-  gsap.set("#handoff", { autoAlpha: 0, pointerEvents: "none" });
+function toggleChart(open: boolean) {
+  el("live").hidden = !open;
+  el("try").setAttribute("aria-expanded", String(open));
+  el("try").textContent = open ? "Close chart" : "Try the coded chart";
+  if (!open) return;
   focusVisible(el("point"));
   if (!motion.matches)
-    gsap.fromTo("#live", { opacity: 0 }, { opacity: 1, duration: 0.35 });
-};
+    gsap.fromTo("#live", { opacity: 0 }, { opacity: 1, duration: 0.35, overwrite: true });
+}
+el("try").onclick = () => toggleChart(el("live").hidden);
 el("point").onclick = () => {
   const active = el("point").getAttribute("aria-pressed") !== "true";
   el("point").setAttribute("aria-pressed", String(active));
