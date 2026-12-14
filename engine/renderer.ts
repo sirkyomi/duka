@@ -405,7 +405,8 @@ function drawNode(
           : "#F8FAFC";
       ctx.fillStyle = fillColor;
       ctx.font = `${node.fontWeight} ${node.fontSize}px ${node.fontFamily}, Inter, sans-serif`;
-      ctx.textBaseline = "top";
+      // SVG places its first tspan one em below y on the alphabetic baseline.
+      ctx.textBaseline = "alphabetic";
       ctx.textAlign = node.textAlign === "justify" ? "left" : node.textAlign;
 
       const lines = wrapTextLines(
@@ -420,7 +421,7 @@ function drawNode(
       else if (node.textAlign === "right") textX = bounds.maxX;
 
       for (let i = 0; i < lines.length; i++) {
-        ctx.fillText(lines[i], textX, bounds.y + i * lineStep);
+        ctx.fillText(lines[i], textX, bounds.y + node.fontSize + i * lineStep);
       }
       break;
     }

@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$version = 'v0.1.2'
+$version = 'v0.1.3'
 $arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
 if ($arch -ne 'x64') { throw 'Windows requires x64' }
 $asset = "duka-win32-$arch.tar.gz"
