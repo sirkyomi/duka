@@ -6,7 +6,7 @@
 
 [Quick start](#quick-start) · [Example workflow](#your-first-design) · [Engine reference](skills/duka/references/engine.md) · [Troubleshooting](#troubleshooting) · [Live demos](https://duka.regbr.de/#examples)
 
-> [Website](https://duka.regbr.de/) · [Download v0.1.2](https://github.com/Sirkyomi/duka/releases/tag/v0.1.2)
+> [Website](https://duka.regbr.de/) · [Download v0.1.3](https://github.com/Sirkyomi/duka/releases/tag/v0.1.3)
 
 ## Quick start
 
@@ -17,12 +17,12 @@ You need a client that can load local skills, run local commands and read and wr
 From your project root, run this with Git and Node.js 22.20+ (including npm and npx). Select your agent, install in the project and reload the agent if needed.
 
 ```sh
-npx skills@latest add Sirkyomi/duka@v0.1.2 --skill duka --skill duka-init
+npx skills@latest add Sirkyomi/duka@v0.1.3 --skill duka --skill duka-init
 ```
 
-Upgrading? Run the same command in the original installation scope, update both skills together, reload your agent and run `/duka-init`. Existing project screens stay in place. Ask your agent to review an existing screen to apply the new alignment checks.
+Upgrading? Run the same command in the original installation scope, update both skills together, reload your agent and run `/duka-init`. Existing project screens stay in place. Version 0.1.3 aligns PNG text baselines with SVG. Saved previews stay unchanged. To refresh one, ask your agent to render the latest screen as a new revision without moving layers. Check any manual offsets added for older previews.
 
-[Supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) include Codex and Claude Code. If your client is missing or you prefer to skip npx, copy the complete [duka and duka-init folders](https://github.com/Sirkyomi/duka/tree/v0.1.2/skills) to its skills directory. For OpenBot, import each skill with its scripts and references.
+[Supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) include Codex and Claude Code. If your client is missing or you prefer to skip npx, copy the complete [duka and duka-init folders](https://github.com/Sirkyomi/duka/tree/v0.1.3/skills) to its skills directory. For OpenBot, import each skill with its scripts and references.
 
 ### 2. Start in your agent’s chat
 
@@ -39,7 +39,7 @@ The first run creates `.duka/project.json`. Subsequent runs reuse the installed 
 <details>
 <summary>Offline installation and manual downloads</summary>
 
-Copy both skill folders from the same release. Download your archive and the corresponding `.sha256` file from [v0.1.2](https://github.com/Sirkyomi/duka/releases/tag/v0.1.2).
+Copy both skill folders from the same release. Download your archive and the corresponding `.sha256` file from [v0.1.3](https://github.com/Sirkyomi/duka/releases/tag/v0.1.3).
 
 | Your machine | Artifact |
 | --- | --- |
@@ -160,7 +160,7 @@ node /path/to/duka/dist/duka.mjs init
 node /path/to/duka/dist/duka.mjs edit /path/to/duka/examples/dashboard.json
 ```
 
-Open `.duka/previews/overview.png` to see the result. For release maintainers, the approved v0.1.2 tag triggers a draft with the packages. Review them before publication.
+Open `.duka/previews/overview.png` to see the result. For release maintainers, the approved v0.1.3 tag triggers a draft with the packages. Review them before publication.
 
 ## Contributing
 

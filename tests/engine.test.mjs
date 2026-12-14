@@ -193,3 +193,68 @@ test("failed preview write rolls back new directories and permits retry", (t) =>
   assert.equal(run("history", { id: sample.id }).length, 1);
   assert.ok(existsSync(join(dir, "history", sample.id, "1", "preview.png")));
 });
+
+test("PNG text follows SVG baselines for labels and explicit line breaks", async (t) => {
+  const { createCanvas, GlobalFonts, loadImage } = await import("@napi-rs/canvas");
+  const { fileURLToPath } = await import("node:url");
+  const { run, dir } = workspace(t);
+  const labels = [
+    ["sans", 600, 15, "center", "Aufgabe anlegen"],
+    ["mono", 400, 12, "right", "12:30"],
+    ["sans", 700, 24, "left", "Überfällig\nPrüfung"],
+    ["mono", 500, 18, "left", "Heute\nMorgen"],
+  ].map(([face, fontWeight, fontSize, textAlign, content], i) => {
+    const fontFamily = face === "sans" ? "IBM Plex Sans" : "IBM Plex Mono";
+    const pkg = "ibm-plex-" + face;
+    const url = import.meta.resolve(
+      `@fontsource/${pkg}/files/${pkg}-latin-${fontWeight}-normal.woff`,
+    );
+    assert.ok(GlobalFonts.registerFromPath(fileURLToPath(url), fontFamily));
+    return {
+      type: "text", id: "label" + i, name: "Label " + i,
+      x: 10, y: 10 + i * 100, width: 360, height: 85,
+      fontFamily, fontWeight, fontSize, textAlign, content, lineHeight: 1.5,
+      fills: [{ type: "solid", color: "#000000" }],
+    };
+  });
+  run("edit", {
+    id: "labels", base: 0,
+    operations: [
+      sample.operations[0],
+      ...labels.map(node => ({ op: "insert", parentId: "screen", node })),
+    ],
+  });
+  const path = join(dir, "history/labels/1");
+  const svg = readFileSync(join(path, "design.svg"), "utf8");
+  const png = await loadImage(join(path, "preview.png"));
+  const actual = createCanvas(png.width, png.height).getContext("2d");
+  actual.drawImage(png, 0, 0);
+  const expected = createCanvas(png.width, png.height).getContext("2d");
+  expected.fillStyle = "white";
+  expected.fillRect(0, 0, png.width, png.height);
+  expected.fillStyle = "black";
+  expected.textBaseline = "alphabetic";
+  // Compare occupied pixel rows, independent of small antialiasing differences.
+  function rows(ctx, y) {
+    const pixels = ctx.getImageData(0, y, 400, 100).data;
+    const ink = new Set();
+    for (let i = 0; i < pixels.length; i += 4)
+      if (pixels[i] < 128) ink.add(Math.floor(i / 1600));
+    return [...ink];
+  }
+  for (const [i, node] of labels.entries()) {
+    const text = svg.split(`<text id="${node.id}"`)[1].split("</text>")[0];
+    const spans = [...text.matchAll(/<tspan x="([^"]+)" dy="([^"]+)">([^<]+)<\/tspan>/g)];
+    assert.equal(spans.length, node.content.split("\n").length);
+    expected.font = `${node.fontWeight} ${node.fontSize}px ${node.fontFamily}, Inter, sans-serif`;
+    expected.textAlign = node.textAlign;
+    let baseline = Number(text.match(/ y="([^"]+)"/)[1]);
+    for (const [, x, dy, line] of spans) {
+      baseline += Number(dy);
+      expected.fillText(line, Number(x), baseline);
+    }
+    const reference = rows(expected, i * 100);
+    assert.ok(reference.length);
+    assert.deepEqual(rows(actual, i * 100), reference, node.content);
+  }
+});
