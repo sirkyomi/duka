@@ -10,7 +10,7 @@ const root=import.meta.env.BASE_URL.replace(/\/$/,'')
 const repo='https://github.com/Sirkyomi/duka'
 const title='duka. Design first. Code second.'
 const description='Design editable screens with your AI agent, compare revisions and build from the version you approve. Two portable skills and one local engine.'
-const install = 'npx skills@latest add Sirkyomi/duka@v0.1.3 --skill duka --skill duka-init'
+const install = 'npx skills@latest add Sirkyomi/duka --skill duka --skill duka-init -g'
 const example = '/duka Design a revenue dashboard inspired by Apple.com.'
 const platforms=[['macOS · Apple silicon','duka-darwin-arm64.tar.gz'],['macOS · Intel','duka-darwin-x64.tar.gz'],['Windows · x64','duka-win32-x64.tar.gz'],['Linux · x64, glibc','duka-linux-x64.tar.gz']]
 const faq=[
@@ -98,11 +98,11 @@ const faq=[
 </div></section>
 <section id="install" class="wrap block">
  <h2>Start in your project.</h2>
- <p>Version 0.1.3 · macOS, Windows x64 and Linux x64 (glibc)</p>
+ <p>Engine 0.1.3 · macOS, Windows x64 and Linux x64 (glibc)</p>
  <ol class="setup">
   {[
-   ['Install both skills', 'Run this in your project terminal with Git and Node.js 22.20+. Choose your agent and reload it if needed.', install],
-   ['Start in your agent', 'Send this in chat. duka detects your system, downloads the engine and checks its SHA-256 checksum before installing. No GitHub login required.', '/duka-init'],
+   ['Install both skills globally', 'Use Git and Node.js 22.20+ in your terminal. Choose your agent and restart it. The skills follow the main branch.', install],
+   ['Open your project', 'Send this in your agent’s chat. duka detects your system, downloads the engine and checks its SHA-256 checksum before installing. No GitHub login required.', '/duka-init'],
    ['Describe your first screen', 'Try this prompt in the same chat, or use your own.', example],
   ].map(([heading, body, cmd],i) => (
   <li><h3>{heading}</h3><p>{body}</p>
@@ -116,6 +116,21 @@ const faq=[
     </div>
     <div class="copy-status" role="status"></div>
    </div>
+   {i === 0 && <details id="updates">
+    <summary>Update existing skills<ChevronDown size={20} aria-hidden="true"/></summary>
+    <p>Previously installed with a version tag? Run the install command above once to switch. For future updates, run this in your terminal to update all global skills.</p>
+    <div class="prompt-example">
+     <div class="snippet">
+      <code id="update-command">npx skills update -g</code>
+      <button class="copy" aria-describedby="update-command" hidden>
+       <span class="copy-icons" aria-hidden="true"><Copy size={16}/><Check size={16}/></span>
+       <span class="copy-label">Copy</span>
+      </button>
+     </div>
+     <div class="copy-status" role="status"></div>
+    </div>
+    <p>Restart your agent and run <code>/duka-init</code> in your project to load the matching engine. Global updates skip project copies. <a href={repo+'/blob/main/docs/installation.md'}>Installation and update guide</a></p>
+   </details>}
    {i === 0 && <details><summary>Manual or offline setup<ChevronDown size={20} aria-hidden="true"/></summary>
     <p>Without npx, copy both <a href={repo+'/tree/v0.1.3/skills'}>skill folders</a> into your agent’s skills directory. Keep the scripts and references.</p>
     <p>For offline use, download the archive below and its <code>.sha256</code> file from <a href={repo+'/releases/tag/v0.1.3'}>Release v0.1.3</a>.</p>
