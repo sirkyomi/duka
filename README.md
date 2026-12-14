@@ -12,19 +12,19 @@
 
 You need a client that can load local skills, run local commands and read and write your project. Image support lets you review screens in chat. The packaged engine includes its runtime.
 
-### 1. Install both skills in your terminal
+### 1. Install both skills globally
 
-From your project root, run this with Git and Node.js 22.20+ (including npm and npx). Select your agent, install in the project and reload the agent if needed.
+Use Git and Node.js 22.20+ with npm and npx. Run this in your terminal, choose your agent and restart it.
 
 ```sh
-npx skills@latest add Sirkyomi/duka@v0.1.3 --skill duka --skill duka-init
+npx skills@latest add Sirkyomi/duka --skill duka --skill duka-init -g
 ```
 
-Upgrading? Run the same command in the original installation scope, update both skills together, reload your agent and run `/duka-init`. Existing project screens stay in place. Version 0.1.3 aligns PNG text baselines with SVG. Saved previews stay unchanged. To refresh one, ask your agent to render the latest screen as a new revision without moving layers. Check any manual offsets added for older previews.
+The skills follow `main` and specify a released engine version. If you previously installed globally with a version tag, run the command above once to switch. [Switching from a project installation or a pinned version](docs/installation.md#switch-from-an-older-installation).
 
 [Supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) include Codex and Claude Code. If your client is missing or you prefer to skip npx, copy the complete [duka and duka-init folders](https://github.com/Sirkyomi/duka/tree/v0.1.3/skills) to its skills directory. For OpenBot, import each skill with its scripts and references.
 
-### 2. Start in your agent’s chat
+### 2. Open your project and send this in the agent chat
 
 ```text
 /duka-init
@@ -34,7 +34,15 @@ The installer detects your system, downloads the matching engine over HTTPS, ver
 
 The first run creates `.duka/project.json`. Subsequent runs reuse the installed engine and reopen your project. If your agent lacks slash commands, ask it to use the duka-init skill.
 
-**Upgrading from 0.1.0?** Update both skills with the command above. Unset `DUKA_PACKAGES` for automatic downloads or point it at the new release. Keep your project’s `.duka/` folder intact.
+**Updating later?** Run this in your terminal to update all global skills, including those from other sources.
+
+```sh
+npx skills update -g
+```
+
+Restart your agent and run `/duka-init` in the project to load the matching engine. For duka alone, repeat step 1 instead. See the [installation and update guide](docs/installation.md) for project-only updates and offline setup.
+
+Version 0.1.3 aligns PNG text baselines with SVG. Saved previews stay unchanged. To refresh one, ask your agent to render the latest screen as a new revision without moving layers. Check any manual offsets added for older previews.
 
 <details>
 <summary>Offline installation and manual downloads</summary>
