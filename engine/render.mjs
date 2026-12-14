@@ -1,4 +1,10 @@
-import { createCanvas, GlobalFonts, Path2D, loadImage } from "@napi-rs/canvas";
+import {
+  createCanvas,
+  GlobalFonts,
+  Path2D,
+  loadImage,
+  SvgExportFlag,
+} from "@napi-rs/canvas";
 import { fileURLToPath } from "node:url";
 import {
   solvePageLayout,
@@ -30,7 +36,7 @@ for (const face of ["sans", "mono"]) {
   }
 }
 
-export function render(doc) {
+function drawFrame(doc, flag) {
   const root =
     doc.nodes[doc.pages.find((p) => p.id === doc.meta.activePageId).rootId];
   const [id] = root.children;
@@ -49,10 +55,32 @@ export function render(doc) {
     )
   )
     throw Error("Visible frame must be 1–4096 px per side");
-  const canvas = createCanvas(Math.ceil(box.width), Math.ceil(box.height));
+  const canvas = createCanvas(
+    Math.ceil(box.width),
+    Math.ceil(box.height),
+    flag,
+  );
   const ctx = canvas.getContext("2d");
   ctx.translate(-box.x, -box.y);
   renderNodeToContext(ctx, doc, id, layout, 1);
+  return { canvas, ctx, id, layout };
+}
+
+// Reuse the PNG drawing commands, including text wrapping, clipping and
+// clamped quadratic corners. Outlines avoid font substitution in SVG images.
+export function overviewView(doc) {
+  const { canvas, id } = drawFrame(doc, SvgExportFlag.ConvertTextToPaths);
+  const { width, height } = canvas;
+  // Skia emits intrinsic dimensions only. A viewBox scales the drawing too.
+  const svg = canvas
+    .getContent()
+    .toString()
+    .replace("<svg ", `<svg viewBox="0 0 ${width} ${height}" `);
+  return { name: doc.nodes[id].name, width, height, svg };
+}
+
+export function render(doc) {
+  const { canvas, ctx, id, layout } = drawFrame(doc);
   return {
     png: canvas.toBuffer("image/png"),
     svg: exportNodeToSvg(doc, id),

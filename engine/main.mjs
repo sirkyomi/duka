@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { basename } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
   createEmptyDocument,
@@ -8,7 +9,8 @@ import {
   applyOperations,
 } from "@duka/schema";
 import { edit, validate, resolveScreen } from "./document.mjs";
-import { render, sheet } from "./render.mjs";
+import { overview } from "./overview.mjs";
+import { render, sheet, overviewView } from "./render.mjs";
 import { bytes, read, exists, json, publish, locked } from "./store.mjs";
 
 const [command, file] = process.argv.slice(2);
@@ -289,24 +291,18 @@ async function run(input) {
       throw Error("Unknown command");
   }
   const entries = Object.entries(screens);
-  for (let i = 0; i < entries.length; i += 12) {
-    const items = entries.slice(i, i + 12).map(([key, row]) => {
-      const path = folder(key, row.latest) + "/preview.png";
-      const status =
-        row.approved === row.latest
-          ? "approved"
-          : row.approved
-            ? "approved v" + row.approved
-            : "draft";
-      return {
-        caption: key + "  /  v" + row.latest + "  ·  " + status,
-        png: files.get(path) ?? bytes(path),
-      };
+  if (entries.length) {
+    // Use staged revisions for this write and immutable snapshots for the rest,
+    // including projects created before the HTML export.
+    const views = entries.map(([key, row]) => {
+      const path = folder(key, row.latest) + "/design.duka";
+      const data = files.get(path) ?? bytes(path);
+      if (hash(data) !== row.versions[row.latest - 1]?.sha256)
+        throw Error("Revision content changed");
+      return overviewView(validate(JSON.parse(data)));
     });
-    files.set(
-      "previews/overview" + (i ? "-" + (i / 12 + 1) : "") + ".png",
-      await sheet(items),
-    );
+    const name = project.name || basename(process.cwd()) || "duka";
+    files.set("previews/overview.html", overview(name, views));
   }
   project.revision++;
   put("project.json", project);

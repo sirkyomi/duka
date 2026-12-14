@@ -7,12 +7,13 @@
     "engine/schema"
   ],
   "scripts": {
-    "build": "npm run build -w @duka/schema && tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 engine/renderer.ts && esbuild engine/main.mjs --bundle --platform=node --format=esm --external:@napi-rs/canvas --outfile=dist/duka.mjs",
+    "build": "npm run build -w @duka/schema && tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 engine/renderer.ts && esbuild engine/main.mjs --bundle --tsconfig=tsconfig.base.json --platform=node --format=esm --external:@napi-rs/canvas --loader:.html=text --loader:.txt=text --loader:.woff2=base64 --outfile=dist/duka.mjs",
     "test": "npm run build && npm test -w @duka/schema && node --test tests/engine.test.mjs",
     "pack:engine": "node engine/pack.mjs"
   },
   "dependencies": {
     "@duka/schema": "*",
+    "@fontsource-variable/geist": "5.3.1",
     "@fontsource/ibm-plex-mono": "5.3.1",
     "@fontsource/ibm-plex-sans": "5.3.1",
     "@napi-rs/canvas": "1.2.1"

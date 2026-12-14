@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>{{project}} · Project overview</title>
+<style>
+@font-face{font-family:Geist;src:url(data:font/woff2;base64,{{geist}}) format("woff2");font-weight:100 900}
+@font-face{font-family:Mono;src:url(data:font/woff2;base64,{{mono}}) format("woff2")}
+  :root {
+    color-scheme: dark;
+    --canvas:#06070a; --paper:#10151f; --line:#353e50; --ink:#fafbff;
+    --quiet:#bbc0cb; --blue:#70a2ff; --tint:#172447; --mat:#0b101a;
+  }
+  * { box-sizing:border-box }
+  body { margin:0; overflow-x:clip; background:var(--canvas); color:var(--ink); font:16px/1.45 Geist,system-ui,sans-serif }
+  [hidden] { display:none!important }
+  :focus-visible { outline:2px solid var(--blue); outline-offset:3px }
+  button { color:inherit; font:inherit; cursor:pointer }
+  h1, .card-heading strong { overflow-wrap:anywhere }
+  header { border-bottom:1px solid var(--line) }
+  .shell { margin-inline:auto; width:min(calc(100% - 128px),1072px) }
+  header .shell { display:flex; align-items:center; justify-content:space-between; height:63px }
+  .brand { font-size:30px; font-weight:700; letter-spacing:-1.2px }
+  .brand-dot { display:inline-block; background:var(--blue); width:4px; height:4px }
+  .meta { color:var(--quiet); font:600 13px/1.45 Mono,monospace }
+  main { padding-bottom:22px }
+
+  #overview { position:relative; isolation:isolate; --waves:url("data:image/svg+xml;base64,{{desktop}}") }
+  #overview::before {
+    content:""; position:absolute; top:0; left:50%; transform:translateX(-50%);
+    width:100vw; height:170px; z-index:-1;
+    background: linear-gradient(to bottom,transparent 72%,var(--canvas)),
+      var(--waves) center / 100% 100% no-repeat,
+      radial-gradient(ellipse at 50% 20px,var(--tint) 0%,transparent 72%);
+  }
+  .project-intro { text-align:center; min-height:176px; padding:26px 0 20px }
+  .project-label { margin:0; color:var(--quiet); font:600 14px/1.45 Mono,monospace }
+  .project-intro h1 { margin:14px 0 0; font-size:65px; line-height:.94; font-weight:600; letter-spacing:-3.4px }
+  .count { margin:0; color:var(--quiet); font-size:14px }
+  .row { display:flex; gap:16px }
+  .row + .row { margin-top:16px }
+  .card {
+    display:flex; flex-direction:column; min-width:0; padding:0 7px 7px;
+    background:var(--paper); border:1px solid var(--line); border-radius:8px; text-align:left;
+  }
+  .card:hover { border-color:var(--blue) }
+  /* Inner widths of the 700px and 356px cards, excluding padding and borders. */
+  .landscape { flex:684 1 0 }
+  .portrait { flex:340 1 0 }
+  .landscape:only-child { max-width:700px }
+  .portrait:only-child { max-width:356px }
+  .card-heading {
+    width:100%; min-height:61px; flex:auto; display:flex; align-items:center;
+    justify-content:space-between; padding:7px 8px; gap:12px;
+  }
+  .card-heading strong { display:block; font-size:17px; font-weight:600; line-height:1.25 }
+  .card-heading .meta { display:block; margin-top:3px }
+  .card-heading svg, .back svg { color:var(--blue); flex:none }
+  .card-art {
+    width:100%; height:min(36vw,432px); background:var(--mat); padding:14px 15px; border-radius:4px;
+  }
+  .card-art img { display:block; width:100%; height:100%; object-fit:contain }
+
+  #detail { padding-top:10px }
+  .back {
+    display:inline-flex; align-items:center; gap:6px; min-height:44px;
+    background:transparent; border:0; padding:0; color:var(--blue); font-weight:600;
+  }
+  .detail-heading { margin:10px 0 25px }
+  .detail-heading .meta { font-size:15px }
+  .detail-heading h1 { margin:0 0 8px; line-height:1.17; font-size:36px }
+  .stage {
+    height:clamp(280px,calc(100dvh - 285px),720px);
+    overflow:auto; touch-action:none; scrollbar-width:none; overscroll-behavior:contain;
+    border-radius:8px; border:1px solid var(--line); background:var(--mat);
+  }
+  .stage.can-pan { cursor:grab }
+  .stage.dragging { cursor:grabbing; user-select:none }
+  .stage-inner { display:grid; place-items:center; min-height:100%; min-width:100%; padding:16px }
+  .stage img { display:block; pointer-events:none; user-select:none }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+  .hint { margin:10px 0 0; color:var(--quiet); font-size:14px }
+  .touch-hint { display:none }
+  @media (pointer:coarse) {
+    .mouse-hint { display:none }
+    .touch-hint { display:inline }
+  }
+  @media (max-width:700px) {
+    .shell { width:calc(100% - 40px) }
+    #overview { --waves:url("data:image/svg+xml;base64,{{mobile}}") }
+    #overview::before { height:142px }
+    .project-intro { min-height:156px; padding:22px 0 20px }
+    .project-intro h1 { margin-top:10px; font-size:48px; letter-spacing:-2.7px }
+    .row { display:grid; grid-template-columns:minmax(0,1fr) }
+    .card:only-child { max-width:none }
+    .card-art { height:194px }
+    .portrait .card-art { height:243px }
+    .detail-heading { margin-bottom:21px }
+    .detail-heading h1 { font-size:29px }
+    .stage { height:clamp(220px,calc(100dvh - 274px),720px) }
+  }
+</style>
+<!--
+{{licenses}}
+-->
+</head>
+<body>
+<header><div class="shell"><span class="brand">duka<span class="brand-dot" aria-hidden="true"></span></span><span class="meta">overview.html</span></div></header>
+<main class="shell">
+<section id="overview" aria-labelledby="project-title">
+  <div class="project-intro">
+    <p class="project-label">Project overview</p>
+    <h1 id="project-title">{{project}}</h1>
+    <p class="count">{{count}}</p>
+  </div>
+  {{rows}}
+</section>
+<section id="detail" hidden aria-labelledby="view-title">
+  <button class="back" type="button">
+    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>
+    </svg>
+    Overview
+  </button>
+  <div class="detail-heading">
+    <h1 id="view-title"></h1><div id="view-size" class="meta"></div>
+  </div>
+  <div class="stage" tabindex="0" role="region" aria-label="Pannable preview" aria-describedby="hint keyboard-help">
+    <div class="stage-inner"><img id="active-image" alt="" draggable="false"></div>
+  </div>
+  <p id="hint" class="hint"><span class="mouse-hint">Scroll to zoom. Drag to pan.</span><span class="touch-hint">Pinch to zoom. Drag to pan.</span></p>
+  <p id="keyboard-help" class="sr-only">Use plus and minus to zoom, zero to fit, and the arrow keys to pan.</p>
+  <output id="zoom-announcement" class="sr-only" aria-live="polite"></output>
+</section>
+</main>
+<script>
+const overview = document.querySelector("#overview");
+const detail = document.querySelector("#detail");
+const title = document.querySelector("#view-title");
+const size = document.querySelector("#view-size");
+const stage = document.querySelector(".stage");
+const surface = document.querySelector(".stage-inner");
+const image = document.querySelector("#active-image");
+const back = document.querySelector(".back");
+const announcement = document.querySelector("#zoom-announcement");
+const pointers = new Map();
+let activeCard;
+let overviewScroll;
+let scale = 1;
+
+function center() {
+  const box = stage.getBoundingClientRect();
+  return { x: box.left + stage.clientWidth / 2, y: box.top + stage.clientHeight / 2 };
+}
+
+function localPoint(point) {
+  const box = stage.getBoundingClientRect();
+  return { x: point.x - box.left - stage.clientLeft, y: point.y - box.top - stage.clientTop };
+}
+
+function layout(reset = false, previousPoint = center(), nextPoint = previousPoint) {
+  if (!activeCard) return;
+  const before = localPoint(previousPoint);
+  const after = localPoint(nextPoint);
+  // Keep the point on the drawing under the pointer as the centered gutters change.
+  const previousWidth = image.width || 1;
+  const previousHeight = image.height || 1;
+  const anchorX = reset
+    ? 0.5
+    : (stage.scrollLeft + before.x - (surface.offsetWidth - previousWidth) / 2) / previousWidth;
+  const anchorY = reset
+    ? 0.5
+    : (stage.scrollTop + before.y - (surface.offsetHeight - previousHeight) / 2) / previousHeight;
+  const width = Number(activeCard.dataset.width);
+  const height = Number(activeCard.dataset.height);
+  const fit = Math.min((stage.clientWidth - 32) / width, (stage.clientHeight - 32) / height);
+  image.width = Math.max(1, Math.round(width * fit * scale));
+  image.height = Math.max(1, Math.round(height * fit * scale));
+  surface.style.width = image.width + 32 + "px";
+  surface.style.height = image.height + 32 + "px";
+  stage.scrollLeft = (surface.offsetWidth - image.width) / 2 + anchorX * image.width - after.x;
+  stage.scrollTop = (surface.offsetHeight - image.height) / 2 + anchorY * image.height - after.y;
+  stage.classList.toggle(
+    "can-pan",
+    stage.scrollWidth > stage.clientWidth || stage.scrollHeight > stage.clientHeight,
+  );
+  const message = "Zoom " + Math.round(scale * 100) + " percent";
+  if (announcement.value !== message) announcement.value = message;
+}
+
+function zoom(multiplier, previousPoint, nextPoint) {
+  scale = Math.min(8, Math.max(1, scale * multiplier));
+  layout(false, previousPoint, nextPoint);
+}
+
+for (const card of document.querySelectorAll(".card")) {
+  card.addEventListener("click", () => {
+    overviewScroll = window.scrollY;
+    activeCard = card;
+    title.textContent = card.querySelector("strong").textContent;
+    size.textContent = card.querySelector(".meta").textContent;
+    image.src = card.querySelector("img").src;
+    image.alt = title.textContent;
+    scale = 1;
+    overview.hidden = true;
+    detail.hidden = false;
+    window.scrollTo(0, 0);
+    layout(true);
+    stage.focus({ preventScroll: true });
+  });
+}
+
+function closeDetail() {
+  const lastCard = activeCard;
+  if (!lastCard) return;
+  activeCard = undefined;
+  pointers.clear();
+  stage.classList.remove("dragging");
+  detail.hidden = true;
+  overview.hidden = false;
+  window.scrollTo(0, overviewScroll);
+  lastCard.focus({ preventScroll: true });
+}
+back.addEventListener("click", closeDetail);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeDetail();
+});
+window.addEventListener("resize", () => layout());
+
+stage.addEventListener(
+  "wheel",
+  (event) => {
+    if (!activeCard || event.deltaY === 0) return;
+    event.preventDefault();
+    const units = [1, 16, stage.clientHeight][event.deltaMode] || 1;
+    const delta = Math.min(120, Math.max(-120, event.deltaY * units));
+    zoom(Math.exp(-delta * 0.0025), { x: event.clientX, y: event.clientY });
+  },
+  { passive: false },
+);
+
+stage.addEventListener("keydown", (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const pan = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] };
+  if (event.key === "+" || event.key === "=") zoom(1.25);
+  else if (event.key === "-") zoom(0.8);
+  else if (event.key === "0") {
+    scale = 1;
+    layout(true);
+  } else if (pan[event.key]) stage.scrollBy(...pan[event.key]);
+  else return;
+  event.preventDefault();
+});
+
+function position(event) {
+  return { x: event.clientX, y: event.clientY };
+}
+function distance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+function midpoint(a, b) {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+stage.addEventListener("pointerdown", (event) => {
+  if (!activeCard || event.button !== 0 || pointers.size >= 2) return;
+  if (event.pointerType === "mouse" && !stage.classList.contains("can-pan")) return;
+  event.preventDefault();
+  stage.focus({ preventScroll: true });
+  stage.setPointerCapture(event.pointerId);
+  pointers.set(event.pointerId, position(event));
+  stage.classList.add("dragging");
+});
+
+stage.addEventListener("pointermove", (event) => {
+  const previous = pointers.get(event.pointerId);
+  if (!previous) return;
+  const next = position(event);
+  pointers.set(event.pointerId, next);
+  if (pointers.size === 1) {
+    stage.scrollLeft += previous.x - next.x;
+    stage.scrollTop += previous.y - next.y;
+    return;
+  }
+  const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)[1];
+  const ratio = distance(next, other) / Math.max(distance(previous, other), 1);
+  zoom(ratio, midpoint(previous, other), midpoint(next, other));
+});
+
+function releasePointer(event) {
+  pointers.delete(event.pointerId);
+  if (pointers.size === 0) stage.classList.remove("dragging");
+}
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  stage.addEventListener(type, releasePointer);
+}
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
   existsSync,
@@ -87,7 +88,7 @@ test("multiple screens, stale writes, component propagation and pinned handoff",
   assert.equal(run("history", { id }).length, 3);
   run("compare", { id, from: 1, to: 2 });
   for (const path of [
-    "previews/overview.png",
+    "previews/overview.html",
     "previews/comparisons/home-v1-v2.png",
     "history/home/1/design.svg",
   ])
@@ -257,4 +258,70 @@ test("PNG text follows SVG baselines for labels and explicit line breaks", async
     assert.ok(reference.length);
     assert.deepEqual(rows(actual, i * 100), reference, node.content);
   }
+});
+
+test("three latest views travel in one offline overview with separate PNGs", async (t) => {
+  const { loadImage } = await import("@napi-rs/canvas");
+  const { run, dir } = workspace(t);
+  const previews = join(dir, "previews");
+  const html = () => readFileSync(join(previews, "overview.html"), "utf8");
+  const sizes = [
+    [1440, 900],
+    [390, 844],
+    [700, 700],
+  ];
+  const names = ["Today · Desktop", "Today · Mobile", "Übersicht & <script>{{rows}}</script>"];
+  for (const [base, [width, height]] of sizes.entries()) {
+    run("edit", {
+      base,
+      id: "view-" + base,
+      operations: [
+        ...sample.operations,
+        update("screen", { width, height, name: names[base] }),
+        update("title", { content: "2 of 5", fontWeight: 700 }),
+        {
+          op: "insert",
+          parentId: "screen",
+          node: {
+            id: "progress",
+            type: "rect",
+            name: "Progress",
+            x: 40,
+            y: 302,
+            width: 57.2,
+            height: 8,
+            cornerRadius: 12,
+            fills: [{ type: "solid", color: "#0067cc" }],
+          },
+        },
+      ],
+    });
+    if (base === 0) assert.match(html(), />1 view</);
+    const png = await loadImage(join(previews, "screens", "view-" + base + ".png"));
+    assert.deepEqual([png.width, png.height], [width, height]);
+  }
+  assert.deepEqual(
+    readdirSync(previews).filter((f) => f.startsWith("overview")),
+    ["overview.html"],
+  );
+  const page = html();
+  assert.match(page, />3 views</);
+  assert.match(page, /Today · Desktop/);
+  assert.match(page, /Today · Mobile/);
+  assert.ok(page.includes("Übersicht &amp; &lt;script&gt;{{rows}}&lt;/script&gt;"));
+  assert.match(page, /default-src 'none'/);
+  assert.doesNotMatch(page, /(?:src|href)="(?!data:)|url\(["']?(?:https?:|\/)/);
+  const images = [...page.matchAll(/<img alt="" src="data:image\/svg\+xml;base64,([^"]+)"/g)];
+  assert.equal(images.length, 3);
+  for (const [i, [, data]] of images.entries()) {
+    const svg = Buffer.from(data, "base64").toString();
+    assert.ok(svg.includes(`viewBox="0 0 ${sizes[i].join(" ")}"`));
+    assert.doesNotMatch(svg, /<text|<image/);
+    // A radius of 12 must clamp to 4 on the 8px-high progress segment.
+    assert.match(svg, /M44 302L[^"]+L44 310Q40 310 40 306[^"]*Q40 302 44 302Z/);
+    assert.match(svg, /<path fill="#1D1D1F" d="M/i);
+  }
+  run("edit", { id: "view-0", base: 3, operations: [update("screen", { name: "Tomorrow" })] });
+  assert.match(html(), /Tomorrow/);
+  assert.doesNotMatch(html(), /Today · Desktop/);
 });
