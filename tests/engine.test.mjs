@@ -325,3 +325,137 @@ test("three latest views travel in one offline overview with separate PNGs", asy
   assert.match(html(), /Tomorrow/);
   assert.doesNotMatch(html(), /Today · Desktop/);
 });
+
+test("overview SVG matches PNG for layer-blur and drop-shadow effects", async (t) => {
+  const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+  const { run, dir } = workspace(t);
+  run("edit", {
+    id: "effects",
+    base: 0,
+    operations: [
+      {
+        op: "insert",
+        parentId: "root_main",
+        node: {
+          type: "frame",
+          id: "screen",
+          name: "Soft edges",
+          x: 120,
+          y: -40,
+          width: 480,
+          height: 180,
+          fills: [{ type: "solid", color: "#ffffff" }],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          id: "blurred",
+          type: "rect",
+          name: "Blurred",
+          x: 40,
+          y: 40,
+          width: 100,
+          height: 100,
+          fills: [{ type: "solid", color: "#0067cc" }],
+          effects: [{ type: "layer-blur", radius: 6 }],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          id: "shadowed",
+          type: "rect",
+          name: "Shadowed",
+          x: 200,
+          y: 40,
+          width: 100,
+          height: 100,
+          fills: [{ type: "solid", color: "#0067cc" }],
+          strokes: [{ color: "#111111", width: 2 }],
+          effects: [
+            {
+              type: "drop-shadow",
+              color: "rgba(0,0,0,0.8)",
+              offsetX: 8,
+              offsetY: 12,
+              blur: 16,
+            },
+          ],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          id: "both",
+          type: "rect",
+          name: "Both",
+          x: 350,
+          y: 40,
+          width: 80,
+          height: 80,
+          rotation: 15,
+          fills: [{ type: "solid", color: "#0067cc" }],
+          effects: [
+            { type: "layer-blur", radius: 4 },
+            {
+              type: "drop-shadow",
+              color: "rgba(0,0,0,0.6)",
+              offsetX: 6,
+              offsetY: 8,
+              blur: 12,
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const html = readFileSync(join(dir, "previews/overview.html"), "utf8");
+  const [, data] = html.match(/src="data:image\/svg\+xml;base64,([^"]+)"/);
+  const svg = Buffer.from(data, "base64").toString("utf8");
+  assert.match(svg, /<feGaussianBlur /);
+  assert.match(svg, /<feOffset /);
+  assert.doesNotMatch(svg, /duka-fx:/);
+  const draw = async (source) => {
+    const img = await loadImage(source);
+    const ctx = createCanvas(480, 180).getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    return ctx;
+  };
+  const png = await draw(join(dir, "previews/screens/effects.png"));
+  const vec = await draw(Buffer.from(svg));
+  const points = [
+    [90, 90], // center of layer-blur rect
+    [36, 90], // outer blur edge
+    [39, 90], // blur border
+    [42, 90], // inner blur edge
+    [250, 90], // center of drop-shadow rect
+    [301, 90], // sharp stroke edge
+    [307, 90], // shadow core
+    [312, 90], // soft shadow falloff
+    [318, 90], // outer shadow fade
+    [250, 156], // bottom shadow falloff
+    [390, 80], // center of rotated blur+shadow rect
+    [438, 92], // rotated shadow edge
+  ];
+  for (const [x, y] of points) {
+    const a = png.getImageData(x, y, 1, 1).data;
+    const b = vec.getImageData(x, y, 1, 1).data;
+    for (let ch = 0; ch < 3; ch++) {
+      assert.ok(
+        Math.abs(a[ch] - b[ch]) <= 8,
+        `pixel (${x},${y}) ch ${ch}: png=${a[ch]} svg=${b[ch]}`,
+      );
+    }
+  }
+  // Confirm blurred rect is blue in the center and shadow softens across the edge.
+  assert.ok(vec.getImageData(90, 90, 1, 1).data[0] < 10);
+  assert.ok(vec.getImageData(90, 90, 1, 1).data[2] > 190);
+  const s1 = vec.getImageData(307, 90, 1, 1).data[0];
+  const s2 = vec.getImageData(312, 90, 1, 1).data[0];
+  const s3 = vec.getImageData(318, 90, 1, 1).data[0];
+  assert.ok(s1 < s2 && s2 < s3 && s3 < 255, `soft shadow: ${s1}, ${s2}, ${s3}`);
+});
