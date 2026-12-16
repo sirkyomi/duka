@@ -287,3 +287,92 @@ el("point").onclick = () => {
   el("point").textContent = active ? "Hide highlight" : "Show highlight";
   el("highlight").style.visibility = active ? "visible" : "hidden";
 };
+
+const liveVideo = document.getElementById("live-video") as HTMLVideoElement | null;
+if (liveVideo) {
+  const liveToggle = el("live-toggle") as HTMLButtonElement;
+  const liveToggleLabel = liveToggle.querySelector(".live-toggle-label")!;
+  const liveTime = el("live-time");
+  const liveProgressFill = el("live-progress-fill");
+  const liveChapterMobile = el("live-chapter-mobile");
+  const chapterButtons = [
+    ...document.querySelectorAll<HTMLButtonElement>(".live-chapters button[data-seek]"),
+  ];
+  const chapters = chapterButtons.map((btn) => ({
+    btn,
+    num: btn.querySelector("span")?.textContent || "",
+    label: btn.textContent?.replace(/^\s*\d+\s*/, "").trim() || "",
+    start: Number(btn.dataset.seek || 0),
+  }));
+
+  const formatTime = (sec: number) => {
+    if (!Number.isFinite(sec) || sec < 0) return "0:00";
+    const total = Math.floor(sec);
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
+  };
+
+  function syncToggleUI() {
+    const paused = liveVideo!.paused;
+    liveToggle.classList.toggle("paused", paused);
+    liveToggleLabel.textContent = paused ? "Play" : "Pause";
+    liveToggle.setAttribute("aria-label", paused ? "Play live demo" : "Pause live demo");
+    liveToggle.setAttribute("aria-pressed", String(paused));
+  }
+
+  function syncProgress() {
+    const duration = Number.isFinite(liveVideo!.duration) && liveVideo!.duration > 0 ? liveVideo!.duration : 16.5;
+    const current = liveVideo!.currentTime || 0;
+    liveTime.textContent = `${formatTime(current)} / ${formatTime(duration)}`;
+    liveProgressFill.style.width = `${Math.min(100, Math.max(0, (current / duration) * 100))}%`;
+    let activeIdx = 0;
+    for (let i = 0; i < chapters.length; i++) {
+      if (current >= chapters[i].start - 0.15) activeIdx = i;
+    }
+    chapters.forEach((c, idx) =>
+      c.btn.setAttribute("aria-pressed", String(idx === activeIdx)),
+    );
+    const active = chapters[activeIdx];
+    if (active) {
+      const numEl = document.createElement("span");
+      numEl.textContent = active.num;
+      liveChapterMobile.replaceChildren(numEl, document.createTextNode(" " + active.label));
+    }
+  }
+
+  function applyLiveMotionPreference() {
+    if (motion.matches) {
+      liveVideo!.removeAttribute("autoplay");
+      liveVideo!.pause();
+    } else {
+      liveVideo!.muted = true;
+      liveVideo!.play().catch(() => {});
+    }
+    syncToggleUI();
+  }
+
+  liveToggle.onclick = () => {
+    if (liveVideo.paused) {
+      liveVideo.muted = true;
+      liveVideo.play().catch(() => {});
+    } else {
+      liveVideo.pause();
+    }
+  };
+
+  chapters.forEach((c) => {
+    c.btn.onclick = () => {
+      liveVideo.currentTime = c.start;
+      syncProgress();
+    };
+  });
+
+  liveVideo.addEventListener("play", syncToggleUI);
+  liveVideo.addEventListener("pause", syncToggleUI);
+  liveVideo.addEventListener("loadedmetadata", syncProgress);
+  liveVideo.addEventListener("timeupdate", syncProgress);
+  motion.addEventListener("change", applyLiveMotionPreference);
+  applyLiveMotionPreference();
+  syncProgress();
+}

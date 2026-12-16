@@ -931,9 +931,344 @@ details[open] > summary svg { color: #a4c4ff; }
 .demo-prompt code { align-self: stretch; }
 .demo-prompt .copy-status { color: #23356c; }
 #features { scroll-margin-top: 44px; }
+.feature-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.feature-head h3 {
+  margin-bottom: 0;
+}
+.features article.feature-new {
+  border-top-color: #2f5ee6;
+}
+.badge-new {
+  flex: none;
+  font: 600 11px/1 var(--mono);
+  letter-spacing: 0.08em;
+  color: #2251d6;
+  background: #dce7ff;
+  padding: 6px 12px;
+  border-radius: 999px;
+}
+
+/* Live demo section */
+.live-demo {
+  scroll-margin-top: 44px;
+}
+.live-eyebrow {
+  font: 600 13px/1 var(--mono);
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+.live-demo h2 {
+  margin: 18px 0 18px;
+}
+.live-lead {
+  max-width: 720px;
+  font-size: 18px;
+  color: #aeb6c8;
+  line-height: 1.55;
+}
+.live-player {
+  margin-top: 38px;
+  border-radius: 22px;
+  border: 1px solid #ffffff26;
+  background: linear-gradient(178deg, #131926, #0b0f18 32%, #0d111b);
+  box-shadow:
+    0 -4px 70px #1c52c724,
+    0 24px 80px #000a,
+    inset 0 1px #ffffff16;
+  padding: 0 14px 16px;
+  overflow: hidden;
+}
+.live-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 62px;
+  padding: 10px 6px;
+}
+.live-addr {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid #ffffff1a;
+  background: #090c13;
+  font: 500 13px/1 var(--mono);
+  color: #c8d1e4;
+  min-width: 0;
+}
+.live-addr b {
+  color: var(--accent);
+  font-weight: 600;
+}
+.live-sep {
+  color: #5b667f;
+}
+.live-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+}
+.live-time {
+  font: 500 13px/1 var(--mono);
+  color: #b7c0d4;
+  font-variant-numeric: tabular-nums;
+}
+.live-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 96px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #ffffff2e;
+  background: #141b2a;
+  color: #f4f7ff;
+  font-size: 13px;
+  font-weight: 550;
+}
+@media (hover: hover) {
+  .live-toggle:hover {
+    background: #1d263a;
+    border-color: #7aa7ff;
+  }
+}
+.live-toggle-icons {
+  display: grid;
+  place-items: center;
+}
+.live-toggle-icons svg {
+  grid-area: 1 / 1;
+  pointer-events: none;
+}
+.live-toggle:not(.paused) svg:last-child,
+.live-toggle.paused svg:first-child {
+  opacity: 0;
+  transform: scale(0.4);
+}
+.live-viewport {
+  position: relative;
+  aspect-ratio: 1280 / 760;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #ffffff1c;
+  background: #07090e;
+}
+.live-viewport video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.live-footer {
+  padding: 14px 4px 2px;
+}
+.live-progress {
+  position: relative;
+  height: 3px;
+  border-radius: 999px;
+  background: #ffffff1a;
+  overflow: hidden;
+}
+#live-progress-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}
+.live-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.live-chapters {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.live-chapters button {
+  font-size: 13px;
+  color: #8f99ae;
+  padding: 6px 0;
+  min-height: 34px;
+  white-space: nowrap;
+}
+.live-chapters button span {
+  font: 500 12px var(--mono);
+  margin-right: 5px;
+  color: #6c778f;
+}
+.live-chapters button[aria-pressed="true"] {
+  color: #ffffff;
+  font-weight: 560;
+}
+.live-chapters button[aria-pressed="true"] span {
+  color: var(--accent);
+}
+@media (hover: hover) {
+  .live-chapters button:hover {
+    color: #ffffff;
+  }
+}
+.live-chapter-mobile {
+  display: none;
+  font-size: 13px;
+  color: #ffffff;
+  font-weight: 560;
+}
+.live-chapter-mobile span {
+  font: 500 12px var(--mono);
+  color: var(--accent);
+  margin-right: 6px;
+}
+.live-meta {
+  font: 500 12px/1.4 var(--mono);
+  color: #838ea6;
+}
+.live-meta-mobile {
+  display: none;
+}
+.live-steps {
+  list-style: none;
+  padding: 0;
+  margin: 46px 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 28px;
+}
+.live-steps li {
+  padding-top: 22px;
+  border-top: 1px solid var(--hair);
+}
+.live-step-num {
+  display: block;
+  font: 500 13px/1 var(--mono);
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+.live-steps h3 {
+  font-size: 18px;
+  margin-bottom: 8px;
+  letter-spacing: -0.025em;
+}
+.live-steps p {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #9ba3b6;
+}
+.live-cmd {
+  margin-top: 38px;
+}
+.live-cmd .snippet {
+  background: #0d111a;
+  border-color: #ffffff24;
+  padding: 16px 20px;
+}
+.live-cmd-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.live-cmd code {
+  color: #f5f8ff;
+  font-size: 15px;
+  font-weight: 600;
+}
+.live-cmd-note {
+  font-size: 13px;
+  color: #8c95aa;
+}
+.live-mobile-note {
+  display: none;
+  margin-top: 16px;
+  text-align: center;
+  font: 500 12px/1.5 var(--mono);
+  color: #848fa8;
+}
+
+@media (max-width: 960px) {
+  .live-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 860px) {
   .showcase { display: flex; flex-direction: column; align-items: center; gap: 60px; margin: 32px 0 64px; }
   .forma { width: 100%; }
   .demo-prompt .snippet { align-items: stretch; }
   .demo-prompt .copy { align-self: flex-end; }
+}
+@media (max-width: 640px) {
+  .live-player {
+    border-radius: 16px;
+    padding: 0 10px 14px;
+  }
+  .live-bar {
+    min-height: 54px;
+    padding: 8px 2px;
+  }
+  .live-addr {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .live-sep,
+  .live-url,
+  .live-chapters,
+  .live-meta-desktop,
+  .live-cmd-note {
+    display: none;
+  }
+  .live-chapter-mobile,
+  .live-meta-mobile,
+  .live-mobile-note {
+    display: block;
+  }
+  .live-time {
+    font-size: 12px;
+  }
+  .live-toggle {
+    min-width: 82px;
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+  .live-viewport {
+    border-radius: 10px;
+  }
+  .live-steps {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    margin-top: 34px;
+  }
+  .live-steps li {
+    position: relative;
+    padding-top: 20px;
+    padding-left: 38px;
+  }
+  .live-step-num {
+    position: absolute;
+    left: 0;
+    top: 23px;
+    margin: 0;
+  }
+  .live-cmd .snippet {
+    padding: 12px 14px;
+  }
 }
