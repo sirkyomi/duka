@@ -1,6 +1,6 @@
 # duka.
 
-![Design first. Code second. Two skills and one local engine.](website/public/cover.png)
+![Design first. Code second. One skill and one local engine.](website/public/cover.png)
 
 **Design screens with your AI agent and build from the version you approve.** Describe an interface, look at the previews and ask for changes in the same conversation. Each screen stays editable in your project, even when you switch agents.
 
@@ -12,27 +12,27 @@
 
 You need a client that can load local skills, run local commands and read and write your project. Image support lets you review screens in chat. The packaged engine includes its runtime.
 
-### 1. Install both skills globally
+### 1. Install the skill globally
 
 Use Git and Node.js 22.20+ with npm and npx. Run this in your terminal, choose your agent and restart it.
 
 ```sh
-npx skills@latest add Sirkyomi/duka --skill duka --skill duka-init -g
+npx skills@latest add Sirkyomi/duka --skill duka -g
 ```
 
-The skills follow `main` and specify a released engine version. If you previously installed globally with a version tag, run the command above once to switch. [Switching from a project installation or a pinned version](docs/installation.md#switch-from-an-older-installation).
+The skill follows `main` and specifies a released engine version. **Migrating from an older setup with `duka-init`?** Remove the retired `duka-init` skill in your agent's skill manager (or run `npx skills remove duka-init -g`) and run the single-skill command above — `/duka` now handles setup and live preview automatically. [Switching from a project installation or a pinned version](docs/installation.md#switch-from-an-older-installation).
 
-[Supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) include Codex and Claude Code. If your client is missing or you prefer to skip npx, copy the complete [duka and duka-init folders](https://github.com/Sirkyomi/duka/tree/v0.2.0/skills) to its skills directory. For OpenBot, import each skill with its scripts and references.
+[Supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) include Codex and Claude Code. If your client is missing or you prefer to skip npx, copy the complete [duka skill folder](https://github.com/Sirkyomi/duka/tree/main/skills/duka) to its skills directory. For OpenBot, import the `duka` skill with its scripts and references.
 
-### 2. Open your project and send this in the agent chat
+### 2. Open your project and send a prompt in the agent chat
 
 ```text
-/duka-init
+/duka Design a revenue dashboard with an overview and a payments screen. Use fictional data.
 ```
 
-The installer detects your system, downloads the matching engine over HTTPS, verifies its SHA-256 checksum before extraction and tests it. No GitHub login is needed. Use macOS on Intel or Apple silicon, Linux x64 with glibc, or Windows x64. You need tar and either curl with sha256sum or shasum on Unix, or PowerShell on Windows.
+On the first run, `/duka` automatically detects your system, downloads the matching engine over HTTPS, verifies its SHA-256 checksum before extraction, initializes `.duka/project.json`, renders your screens, and launches the local live preview server (`http://127.0.0.1:<port>`) in the background. No GitHub login is needed. Use macOS on Intel or Apple silicon, Linux x64 with glibc, or Windows x64. You need tar and either curl with sha256sum or shasum on Unix, or PowerShell on Windows.
 
-The first run creates `.duka/project.json`. Subsequent runs reuse the installed engine and reopen your project. If your agent lacks slash commands, ask it to use the duka-init skill.
+Subsequent runs reuse the installed engine and project. Send `/duka` without a prompt in an existing project to open the live preview and screen overview directly. If your agent lacks slash commands, ask it to use the `duka` skill.
 
 **Updating later?** Run this in your terminal to update all global skills, including those from other sources.
 
@@ -40,14 +40,14 @@ The first run creates `.duka/project.json`. Subsequent runs reuse the installed 
 npx skills update -g
 ```
 
-Restart your agent and run `/duka-init` in the project to load the matching engine. For duka alone, repeat step 1 instead. See the [installation and update guide](docs/installation.md) for project-only updates and offline setup.
+Restart your agent and run `/duka` in the project to load the matching engine. For duka alone, repeat step 1 instead. See the [installation and update guide](docs/installation.md) for project-only updates and offline setup.
 
 Version 0.2.0 writes an interactive offline overview at `.duka/previews/overview.html` with embedded vector previews, zoom and pan instead of PNG overview sheets. Existing screen PNGs and older overview sheets stay in place.
 
 <details>
 <summary>Offline installation and manual downloads</summary>
 
-Copy both skill folders from the same release. Download your archive and the corresponding `.sha256` file from [v0.2.0](https://github.com/Sirkyomi/duka/releases/tag/v0.2.0).
+Copy the `skills/duka` folder from the same release. Download your archive and the corresponding `.sha256` file from [v0.2.0](https://github.com/Sirkyomi/duka/releases/tag/v0.2.0).
 
 | Your machine | Artifact |
 | --- | --- |
@@ -74,7 +74,7 @@ $env:DUKA_PACKAGES = "$HOME\Downloads\duka-package"
 
 For a graphical client, set the variable in its environment and restart it. The installer uses PowerShell and tar on Windows, or sh, tar and sha256sum or shasum on macOS and Linux.
 
-Use only trusted packages. The checksum catches corruption but cannot identify the publisher. Run `/duka-init` in your agent.
+Use only trusted packages. The checksum catches corruption but cannot identify the publisher. Then run `/duka <prompt>` (or `/duka`) in your agent.
 
 </details>
 
@@ -144,7 +144,7 @@ The importer handles text and vector layers. It does not import server history, 
 
 | Symptom | What to check |
 | --- | --- |
-| The client ignores the command | Reload both skill folders, then invoke the skill by name. |
+| The client ignores the command | Reload the `duka` skill folder, then invoke `/duka` by name. |
 | Release unavailable | Check GitHub access or use the offline instructions above. |
 | Archive missing or checksum mismatch | Confirm the OS, CPU and folder path. Download a fresh matching pair. Never skip verification. |
 | Project revision conflict | Reload the screen list and reconcile edits before retrying. |

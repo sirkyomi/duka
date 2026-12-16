@@ -808,3 +808,90 @@ test("live server triggers timeout fallback when no agent confirms within ack ti
   assert.notEqual(badTimeout.status, 0);
   assert.match(badTimeout.stderr, /Invalid ack timeout/);
 });
+
+test("bundled Instrument Serif and Plus Jakarta Sans render in PNG, SVG, and overview.html", async (t) => {
+  const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+  const { run, dir } = workspace(t);
+  run("edit", {
+    id: "editorial-poster",
+    base: 0,
+    operations: [
+      {
+        op: "insert",
+        parentId: "root_main",
+        node: {
+          id: "screen",
+          name: "Editorial Poster",
+          type: "frame",
+          width: 640,
+          height: 320,
+          fills: [{ type: "solid", color: "#FFFFFF" }],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          id: "serif_heading",
+          name: "Serif Heading",
+          type: "text",
+          content: "Editorial craft",
+          x: 32,
+          y: 36,
+          width: 560,
+          height: 80,
+          fontFamily: "Instrument Serif",
+          fontWeight: 400,
+          fontSize: 56,
+          lineHeight: 1.1,
+          fills: [{ type: "solid", color: "#111113" }],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          id: "grotesk_subhead",
+          name: "Grotesk Subhead",
+          type: "text",
+          content: "Sharp display grotesk at 600 weight",
+          x: 32,
+          y: 140,
+          width: 560,
+          height: 48,
+          fontFamily: "Plus Jakarta Sans",
+          fontWeight: 600,
+          fontSize: 22,
+          lineHeight: 1.3,
+          fills: [{ type: "solid", color: "#111113" }],
+        },
+      },
+    ],
+  });
+
+  const revDir = join(dir, "history/editorial-poster/1");
+  const svg = readFileSync(join(revDir, "design.svg"), "utf8");
+  assert.match(svg, /font-family="Instrument Serif, serif"/);
+  assert.match(svg, /font-family="Plus Jakarta Sans, sans-serif"/);
+
+  const png = await loadImage(join(revDir, "preview.png"));
+  assert.equal(png.width, 640);
+  assert.equal(png.height, 320);
+  const ctx = createCanvas(png.width, png.height).getContext("2d");
+  ctx.drawImage(png, 0, 0);
+  const hasInkInBand = (yStart, yEnd) => {
+    const data = ctx.getImageData(0, yStart, png.width, yEnd - yStart).data;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] < 128 && data[i + 1] < 128 && data[i + 2] < 128) return true;
+    }
+    return false;
+  };
+  assert.ok(hasInkInBand(36, 116), "Instrument Serif text should render visible ink");
+  assert.ok(hasInkInBand(140, 188), "Plus Jakarta Sans text should render visible ink");
+
+  const html = readFileSync(join(dir, "previews/overview.html"), "utf8");
+  const embeddedMatch = html.match(/src="data:image\/svg\+xml;base64,([^"]+)"/);
+  assert.ok(embeddedMatch, "overview.html should embed the view SVG");
+  const overviewSvg = Buffer.from(embeddedMatch[1], "base64").toString("utf8");
+  assert.match(overviewSvg, /<path\b/, "overview.html SVG should contain outlined glyph paths");
+});
