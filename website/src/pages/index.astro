@@ -1,212 +1,435 @@
 ---
-import '@fontsource-variable/geist'
+import '@fontsource/ibm-plex-sans/latin-400.css'
+import '@fontsource/ibm-plex-sans/latin-500.css'
+import '@fontsource/ibm-plex-sans/latin-600.css'
+import '@fontsource/ibm-plex-sans/latin-700.css'
+import '@fontsource/ibm-plex-mono/latin-400.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
+import '@fontsource/ibm-plex-mono/latin-600.css'
 import '../style.css'
-import { Copy, Check, ArrowRight, ArrowUpRight, ArrowUp, Download, Play, Pause, MoveHorizontal, ChevronDown } from '@lucide/astro'
-import Today from '../Today.astro'
-import Waves from '../Waves.astro'
-import Chart from '../Chart.astro'
-const root=import.meta.env.BASE_URL.replace(/\/$/,'')
-const repo='https://github.com/Sirkyomi/duka'
-const title='duka. Design first. Code second.'
-const description='Design editable screens with your AI agent, compare revisions and build from the version you approve. Two portable skills and one local engine.'
-const install = 'npx skills@latest add Sirkyomi/duka --skill duka --skill duka-init -g'
-const example = '/duka Design a revenue dashboard inspired by Apple.com.'
-const platforms=[['macOS · Apple silicon','duka-darwin-arm64.tar.gz'],['macOS · Intel','duka-darwin-x64.tar.gz'],['Windows · x64','duka-win32-x64.tar.gz'],['Linux · x64, glibc','duka-linux-x64.tar.gz']]
-const faq=[
- ['Which AI agents can I use?','Choose a client that loads local skills, can run commands and can read and write your project. Image support lets you review previews in chat. If slash commands are unavailable, ask the agent to use the skill by name.'],
- ['What stays on my machine?','The engine renders locally and writes to .duka in your project. Your AI client can still send prompts and files to its provider. Check its privacy settings and inspect your Git changes before sharing.'],
- ['What does it cost to run?','The local engine needs no separate model key or hosted rendering subscription. Your agent and model provider may charge for their services.'],
- ['Can I change my mind after approval?','Yes. A new edit creates a draft. The last approved version remains available with its resolved components and tokens until you explicitly select another one. Approval records guide the agent, but cannot block other tools from editing code.'],
- ['Can I bring an existing project?','Yes. Initialize in its root. Existing application files stay in place. For older .duka files, back up the originals and import each top-level frame separately. Image layers and previous server approval history are not imported.'],
- ['Do I need Node.js or a running server?','The npx installer needs Node.js 22.20+ and Git. Manual skill installation skips this requirement. The packaged engine includes its own runtime. No desktop editor or background service is required. Building the engine from source requires Node.js and npm.']
+import { Copy, Check, Pause, Play, ArrowUpRight, ArrowUp } from '@lucide/astro'
+
+const root = import.meta.env.BASE_URL.replace(/\/$/, '')
+const repo = 'https://github.com/Sirkyomi/duka'
+const title = 'duka. Point. Sketch. Ship live.'
+const description =
+  'One slash command creates real .duka screens and opens live mode automatically. Sketch notes in your browser and watch your agent update files in place.'
+const installCmd = 'npx skills@latest add Sirkyomi/duka --skill duka -g'
+const promptCmd = '/duka Design a calm daily task app for Takt'
+
+const ledger = [
+  {
+    title: 'One command, zero setup',
+    body: 'Run /duka <prompt> to install, design, and launch live mode automatically.',
+  },
+  {
+    title: 'Real vector geometry',
+    body: 'Exact spacing, shared components, and PNG or SVG without guesswork.',
+  },
+  {
+    title: 'Accept or restore cleanly',
+    body: 'Inspect live diffs and contrast before pinning an approved revision.',
+  },
+]
+
+const tasks = [
+  {
+    title: 'Finalize Q4 tier comparison table for launch post',
+    mobileTitle: 'Finalize Q4 tier comparison table',
+    subtitle: 'Waiting on legal check for enterprise SLA clause',
+    tag: 'High priority',
+    tagKind: 'danger',
+    time: '09:30',
+    done: false,
+    mobileShow: true,
+  },
+  {
+    title: 'Audit alignment offsets on mobile overview PNGs',
+    mobileTitle: 'Audit alignment offsets on mobile overview PNGs',
+    subtitle: 'Compare 390px baseline shift against SVG output',
+    tag: 'duka v0.3',
+    tagKind: 'meta',
+    time: '11:00',
+    done: false,
+    mobileShow: false,
+  },
+  {
+    title: 'Prepare 15s live-feedback capture script for Mike',
+    mobileTitle: 'Prepare 15s live-feedback capture script for Mike',
+    subtitle: '1280px, 30fps, muted loop, under 4 MB',
+    tag: 'duka v0.3',
+    tagKind: 'meta',
+    time: '12:15',
+    done: false,
+    mobileShow: false,
+  },
+  {
+    title: 'Confirm early check-in at Michelberger Hotel',
+    mobileTitle: 'Confirm early check-in at hotel',
+    subtitle: '',
+    tag: '',
+    tagKind: '',
+    time: '08:15',
+    done: true,
+    mobileShow: true,
+  },
+  {
+    title: 'Export v5 PNG & SVG snapshots for channel review',
+    mobileTitle: 'Export v5 PNG & SVG snapshots for channel review',
+    subtitle: '',
+    tag: '',
+    tagKind: '',
+    time: '08:40',
+    done: true,
+    mobileShow: false,
+  },
 ]
 ---
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>{title}</title><meta name="description" content={description}/><meta name="theme-color" content="#07080b"/>
-<link rel="icon" href={root+'/favicon.svg'}/><link rel="canonical" href={new URL(root+'/',Astro.site)}/>
-<meta property="og:type" content="website"/><meta property="og:title" content={title}/><meta property="og:description" content={description}/>
-<meta property="og:image" content={new URL(root+'/cover.png',Astro.site)}/><meta name="twitter:card" content="summary_large_image"/>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <meta name="theme-color" content="#F7F7F5" />
+  <link rel="icon" href={root + '/favicon.svg'} />
+  <link rel="canonical" href={new URL(root + '/', Astro.site)} />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:image" content={new URL(root + '/cover.png', Astro.site)} />
+  <meta name="twitter:card" content="summary_large_image" />
 </head>
 <body id="top">
-<a class="skip" href="#main">Skip to content</a>
-<svg style="display:none" aria-hidden="true"><symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.06c-3.06.66-3.7-1.3-3.7-1.3-.5-1.28-1.22-1.62-1.22-1.62-1-.68.08-.67.08-.67 1.1.08 1.69 1.14 1.69 1.14.98 1.68 2.57 1.2 3.2.92.1-.71.38-1.2.7-1.47-2.44-.28-5-1.22-5-5.44 0-1.2.43-2.18 1.14-2.95-.12-.28-.5-1.4.1-2.9 0 0 .92-.3 3.03 1.12a10.5 10.5 0 0 1 5.51 0c2.11-1.42 3.03-1.12 3.03-1.12.6 1.5.22 2.62.11 2.9.71.77 1.13 1.75 1.13 2.95 0 4.23-2.57 5.15-5.01 5.43.4.34.75 1.01.75 2.05v3.02c0 .3.2.64.76.53A11 11 0 0 0 12 1"/></symbol></svg>
-<header><div class="wrap bar">
- <a href="#top" class="logo">duka<span>.</span></a>
- <button id="menu" aria-controls="nav" aria-expanded="false">Menu</button>
- <nav id="nav"><a href="#examples">Examples</a><a href="#features">Features</a><a href="#install">Installation</a><a href="#faq">FAQ</a></nav>
- <a href={repo} class="git"><svg aria-hidden="true"><use href="#git"/></svg>GitHub <ArrowUpRight size={16} aria-hidden="true"/></a>
-</div></header>
-<main id="main">
-<section class="hero">
- <div class="sky"><Waves/></div>
- <div class="intro">
-  <h1>Design first.<br/><span>Code second.</span></h1>
-  <p>Turn a prompt into editable screens with your AI agent.<br class="wide"/> Refine the details. Build the version you approve.</p>
-  <div class="actions"><a href="#install" class="cta">Get started <ArrowRight size={19}/></a><button id="play"><Play size={16}/>Watch demo</button></div>
- </div>
- <div class="studio" id="demo">
-  <div class="toolbar"><div class="lights"><i></i><i></i><i></i></div><div class="prompt"><b>/duka</b> <span id="request">Smooth the line and highlight June 20</span></div><button id="demo-control" aria-label="Pause demo" hidden><Pause size={18}/><Play size={18}/></button></div>
-  <div class="screen">
-   <img id="final" src={root+'/demo/after.png'} alt="Forma revenue dashboard with a blue trend line and a highlighted value of $4,620" width="1200" height="696" fetchpriority="high"/>
-   <img id="draft" src={root+'/demo/before.png'} alt="" width="1200" height="696"/>
-   <img id="payments" src={root+'/demo/payments.png'} alt="" width="1200" height="696"/>
-  </div>
-  <div class="stages">{['Design','Refine','Review'].map((s,i)=><button data-stage={i} aria-pressed={i===1}><span>0{i+1}</span> {s}</button>)}<i aria-hidden="true" id="indicator"></i></div>
- </div>
- <p class="note">Demo with fictional data</p>
-</section>
-<section class="contrast" id="examples"><div class="wrap block">
- <h2 id="workflow">See what duka can make.</h2>
- <div class="showcase">
- <Today />
- <div class="forma">
- <h3>Forma · Web dashboard</h3>
- <p>Drag the divider to compare the original chart with the refined design.</p>
- <div class="compare">
-  <img loading="lazy" src={root+'/demo/before.png'} width="1200" height="696" alt="First draft with a gray line chart"/>
-  <img loading="lazy" src={root+'/demo/after.png'} width="1200" height="696" alt="Revised dashboard with a smoothed blue area chart, highlighted value and sparklines"/>
-  <div class="handle"><span><MoveHorizontal size={22} aria-hidden="true"/></span></div><input type="range" min="0" max="100" value="48" aria-label="Reveal original version"/>
- </div>
- <div class="captions"><a download href={root+'/demo/before.duka'}><Download size={16} aria-hidden="true"/> Original · v1</a><a download href={root+'/demo/after.duka'}><Download size={16} aria-hidden="true"/> Refined · v2</a></div>
- <button id="try" aria-expanded="false" aria-controls="live">Try the coded chart</button>
- <Chart/>
- <div class="demo-prompt">
-  <h3>Try it yourself.</h3>
-  <p>Start with this prompt in your agent, or add a task in the Android demo. Changes reset on reload.</p>
-  <div class="prompt-example">
-   <div class="snippet">
-    <code id="today-prompt">/duka Design a Material 3 Expressive Android task list called Today. Use warm peach, berry and golden yellow. Show a flower-shaped progress ring, grouped tasks, a status filter and an Add task button.</code>
-    <button class="copy" aria-describedby="today-prompt" hidden>
-     <span class="copy-icons" aria-hidden="true"><Copy size={16}/><Check size={16}/></span><span class="copy-label">Copy</span>
-    </button>
-   </div>
-   <div class="copy-status" role="status"></div>
-  </div>
- </div>
- </div>
- </div>
- <div class="features" id="features">{[
-  ['Shared components','Reuse the sidebar across screens. Editing it updates the linked screens and preserves older versions.',false],
-  ['Editable layers','Adjust text, spacing and vector shapes independently. Export a PNG preview or an SVG.',false],
-  ['Design checks','Review contrast, clipping and layout warnings before choosing a version.',false],
-  ['Local project files','Keep designs and approvals alongside the code. Reopen them with another compatible agent.',false],
-  ['Live browser feedback','Run duka live to select elements, sketch notes, watch changes generate in place, and accept or discard.',true],
-  ['Offline HTML overview','Open .duka/previews/overview.html directly with zero server to zoom, pan, and export PNGs.',true]
- ].map(([name,body,isNew])=><article class={isNew?'feature-new':undefined}><div class="feature-head"><h3>{name}</h3>{isNew&&<span class="badge-new">NEW</span>}</div><p>{body}</p></article>)}</div>
-</div></section>
-<section id="live-demo" class="live-demo wrap block">
- <p class="live-eyebrow">DUKA LIVE</p>
- <h2>Point, sketch, update live.</h2>
- <p class="live-lead">Run one command to open your project locally, click any element to request a change, watch it generate in place, and accept or discard.</p>
- <div class="live-player">
-  <div class="live-bar">
-   <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
-   <div class="live-addr"><b>duka live</b><span class="live-sep" aria-hidden="true">·</span><span class="live-url">http://127.0.0.1:4173</span></div>
-   <div class="live-controls">
-    <span id="live-time" class="live-time">0:00 / 0:16</span>
-    <button id="live-toggle" class="live-toggle" type="button" aria-label="Pause live demo">
-     <span class="live-toggle-icons" aria-hidden="true"><Pause size={14}/><Play size={14}/></span>
-     <span class="live-toggle-label">Pause</span>
-    </button>
-   </div>
-  </div>
-  <div class="live-viewport">
-   <video id="live-video" poster={root+'/demo/duka-live-poster.png'} width="1280" height="760" autoplay muted loop playsinline preload="metadata" aria-label="Demo video of duka live showing project overview, element selection, live scan generation, and accept or discard review">
-    <source src={root+'/demo/duka-live.mp4'} type="video/mp4"/>
-   </video>
-  </div>
-  <div class="live-footer">
-   <div class="live-progress" aria-hidden="true"><i id="live-progress-fill"></i></div>
-   <div class="live-footer-row">
-    <div class="live-chapters" role="group" aria-label="Demo chapters">
-     {[
-      ['01','Overview',0],
-      ['02','Select & sketch',2.5],
-      ['03','Generating',7.5],
-      ['04','Accept / Discard',11.5]
-     ].map(([num,label,sec],idx)=><button type="button" data-seek={sec} aria-pressed={idx===0}><span>{num}</span> {label}</button>)}
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="#top" class="wordmark">duka.</a>
+      <nav class="topnav" aria-label="Primary">
+        <a href={repo + '#readme'}>Docs</a>
+        <a href={repo}>GitHub</a>
+        <a href="#install" class="nav-cta">Get started</a>
+      </nav>
     </div>
-    <span id="live-chapter-mobile" class="live-chapter-mobile"><span>01</span> Overview</span>
-    <span class="live-meta"><span class="live-meta-desktop">Muted loop · Respects prefers-reduced-motion</span><span class="live-meta-mobile">Muted loop</span></span>
-   </div>
-  </div>
- </div>
- <ol class="live-steps">
-  {[
-   ['01','Start locally','Run duka live in your project and open the local URL in your browser.'],
-   ['02','Select & sketch','Click any element, sketch notes, and pick quick effects right on the view.'],
-   ['03','Watch it generate','A live scan runs over your selection while your agent updates the screen.'],
-   ['04','Accept or discard','Keep the change in .duka or restore the exact previous file in one click.']
-  ].map(([num,heading,body])=><li><span class="live-step-num">{num}</span><h3>{heading}</h3><p>{body}</p></li>)}
- </ol>
- <div class="prompt-example live-cmd">
-  <div class="snippet">
-   <div class="live-cmd-left">
-    <code id="live-command">duka live</code>
-    <span class="live-cmd-note">Opens http://127.0.0.1:4173 · Static .duka/previews/overview.html stays offline</span>
-   </div>
-   <button class="copy" aria-describedby="live-command" hidden>
-    <span class="copy-icons" aria-hidden="true"><Copy size={16}/><Check size={16}/></span>
-    <span class="copy-label">Copy</span>
-   </button>
-  </div>
-  <div class="copy-status" role="status"></div>
- </div>
- <p class="live-mobile-note">Static overview.html stays offline · Respects reduced motion</p>
-</section>
-<section id="install" class="wrap block">
- <h2>Start in your project.</h2>
- <p>Engine 0.2.0 · macOS, Windows x64 and Linux x64 (glibc)</p>
- <ol class="setup">
-  {[
-   ['Install both skills globally', 'Use Git and Node.js 22.20+ in your terminal. Choose your agent and restart it. The skills follow the main branch.', install],
-   ['Open your project', 'Send this in your agent’s chat. duka detects your system, downloads the engine and checks its SHA-256 checksum before installing. No GitHub login required.', '/duka-init'],
-   ['Describe your first screen', 'Try this prompt in the same chat, or use your own.', example],
-  ].map(([heading, body, cmd],i) => (
-  <li><h3>{heading}</h3><p>{body}</p>
-   <div class="prompt-example">
-    <div class="snippet">
-     <code id={'example-'+i}>{cmd}</code>
-     <button class="copy" aria-describedby={'example-'+i} hidden>
-      <span class="copy-icons" aria-hidden="true"><Copy size={16}/><Check size={16}/></span>
-      <span class="copy-label">Copy</span>
-     </button>
+  </header>
+
+  <main id="main">
+    <section class="poster-split" id="stage-root" data-phase="prompt">
+      <!-- Left 40% Swiss Poster Column -->
+      <div class="poster-left">
+        <div class="hero-block">
+          <h1 class="poster-headline" aria-label="Point. Sketch. Ship live.">
+            <button type="button" class="phase-word" data-jump-phase="point" aria-pressed="false">Point.</button>
+            <button type="button" class="phase-word" data-jump-phase="sketch" aria-pressed="false">Sketch.</button>
+            <button type="button" class="phase-word" data-jump-phase="updated" aria-pressed="false">Ship live.</button>
+          </h1>
+
+          <p class="hero-lead">
+            One slash command creates real .duka screens and opens live mode automatically. Sketch notes in your browser and watch your agent update files in place.
+          </p>
+
+          <button
+            type="button"
+            class="hero-pill"
+            id="hero-pill"
+            data-copy="/duka "
+            aria-label="Copy /duka command and preview initial prompt step"
+          >
+            <span class="hero-pill-text">
+              <span class="cmd-slash">/duka</span>
+              <span class="cmd-arg">&lt;prompt&gt;</span>
+              <span class="pill-caret" aria-hidden="true"></span>
+            </span>
+            <span class="copy-morph" aria-hidden="true">
+              <Copy size={16} class="icon-copy" />
+              <Check size={16} class="icon-check" />
+            </span>
+          </button>
+          <span class="sr-only" id="hero-copy-status" role="status" aria-live="polite"></span>
+
+          <div class="hero-cta-row">
+            <a href="#install" class="btn-primary">Get started</a>
+            <span class="auto-opens">Auto-opens 127.0.0.1:4173</span>
+          </div>
+        </div>
+
+        <div class="editorial-ledger desktop-ledger" aria-label="Core capabilities">
+          {ledger.map((item) => (
+            <div class="ledger-item">
+              <h2>{item.title}</h2>
+              <p>{item.body}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <!-- Right 60% Studio Mat Live Stage -->
+      <div class="poster-right">
+        <div class="stage-meta">
+          <div class="stage-meta-left">
+            <span class="meta-file">takt-today.duka</span>
+            <span class="meta-rev" id="stage-rev">rev 1</span>
+          </div>
+          <span class="meta-right" id="stage-meta-right">
+            <span class="meta-right-desktop">Live server ready</span>
+            <span class="meta-right-mobile">100%</span>
+          </span>
+        </div>
+
+        <div class="live-canvas" aria-label="Interactive live stage preview">
+          <!-- Phase 0 Prompt Bar -->
+          <div class="prompt-strip-wrap" id="prompt-strip-wrap">
+            <div class="prompt-strip">
+              <div class="prompt-strip-box">
+                <div class="prompt-strip-cmd">
+                  <span class="cmd-slash">/duka</span>
+                  <span class="prompt-typed" id="prompt-typed">Design a calm daily task app for Takt</span><span class="prompt-caret" aria-hidden="true"></span>
+                </div>
+                <span class="auto-live-badge" id="auto-live-badge">
+                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                  Auto-live started
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="app-shell">
+            <!-- Desktop App Sidebar Rail -->
+            <aside class="app-rail" aria-hidden="true">
+              <div class="app-brand">
+                <span class="app-brand-mark">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                    <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </span>
+                <span>Takt</span>
+              </div>
+              <ul class="rail-nav">
+                <li class="rail-active"><span>Today</span><span class="rail-count">6</span></li>
+                <li><span>Inbox</span><span class="rail-count">3</span></li>
+                <li><span>Upcoming</span><span class="rail-count">14</span></li>
+                <li><span>Logbook</span><span class="rail-count">42</span></li>
+              </ul>
+              <div class="rail-footer">
+                <kbd class="keycap">N</kbd>
+                <span>New task</span>
+              </div>
+            </aside>
+
+            <!-- App Main Workspace -->
+            <div class="app-main">
+              <div class="app-header">
+                <div class="app-title-col">
+                  <p class="app-date desktop-only">Wednesday, December 16</p>
+                  <div class="app-title-row">
+                    <span class="app-brand-mark mobile-only" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                        <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </span>
+                    <h2 class="app-title">Today</h2>
+                    <span class="app-date-mobile mobile-only">Dec 16</span>
+                  </div>
+                </div>
+
+                <!-- Target Component: #progress_strip -->
+                <div class="progress-target" id="progress-target">
+                  <span class="target-badge" id="target-badge">Rendering rev 1...</span>
+                  <span class="handle handle-tl" aria-hidden="true"></span>
+                  <span class="handle handle-tr" aria-hidden="true"></span>
+                  <span class="handle handle-bl" aria-hidden="true"></span>
+                  <span class="handle handle-br" aria-hidden="true"></span>
+
+                  <div class="progress-head">
+                    <span class="progress-label" id="progress-label">2 of 8 completed</span>
+                    <span class="progress-pct" id="progress-pct">25%</span>
+                  </div>
+                  <div class="progress-track" id="progress-track">
+                    <div class="progress-fill" id="progress-fill"></div>
+                  </div>
+
+                  <!-- Blueprint pointer cursor -->
+                  <svg class="stage-cursor" id="stage-cursor" width="18" height="20" viewBox="0 0 18 20" fill="none" aria-hidden="true">
+                    <path d="M2 1.5L15.5 10.5L9.2 11.8L6.2 18L2 1.5Z" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round" />
+                  </svg>
+
+                  <span class="dim-tag" id="dim-tag">318 x 74</span>
+                </div>
+              </div>
+
+              <!-- Sketch Note / Live Diff Strip -->
+              <div class="feedback-slot" id="feedback-slot">
+                <!-- Phase 2: Sketch Note + Curved Vector Arrow -->
+                <div class="sketch-row" id="sketch-row">
+                  <div class="sketch-note">
+                    <span id="sketch-typed">"Make bar thicker &amp; show 40%"</span><span class="sketch-caret" aria-hidden="true"></span>
+                  </div>
+                  <svg class="sketch-arrow" viewBox="0 0 56 34" fill="none" aria-hidden="true">
+                    <path
+                      id="sketch-arrow-path"
+                      d="M4 28C22 28 34 20 44 6"
+                      stroke="#1D4ED8"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                    />
+                    <path
+                      id="sketch-arrow-head"
+                      d="M36 8L44.5 5.5L46 14"
+                      stroke="#1D4ED8"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </div>
+
+                <!-- Phase 3: Live Diff Bar -->
+                <div class="diff-bar" id="diff-bar">
+                  <div class="diff-metrics">
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="diff-check">
+                      <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <span>height: 6px -&gt; 12px</span>
+                    <span>value: 25% -&gt; 40%</span>
+                  </div>
+                  <div class="diff-actions">
+                    <button type="button" class="btn-restore" id="btn-restore">Restore</button>
+                    <button type="button" class="btn-accept" id="btn-accept">Accept rev 7</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Task Rows -->
+              <ul class="task-list" id="task-list">
+                {tasks.map((task, idx) => (
+                  <li
+                    class={`task-row${task.done ? ' task-done' : ''}${task.mobileShow ? ' mobile-visible' : ' desktop-only-row'}`}
+                    style={`--stagger:${idx * 60}ms`}
+                  >
+                    <span class="task-check" aria-hidden="true">
+                      {task.done && (
+                        <svg width="11" height="11" viewBox="0 0 16 16" fill="none">
+                          <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                      )}
+                    </span>
+                    <div class="task-copy">
+                      <p class="task-title">
+                        <span class="desktop-title">{task.title}</span>
+                        <span class="mobile-title">{task.mobileTitle}</span>
+                      </p>
+                      {task.subtitle && <p class="task-sub">{task.subtitle}</p>}
+                    </div>
+                    <div class="task-meta">
+                      {task.tag && (
+                        <span class={`task-tag task-tag-${task.tagKind}`}>{task.tag}</span>
+                      )}
+                      <span class="task-time">{task.time}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Darkroom Playback Bar -->
+        <div class="darkroom-bar" role="region" aria-label="Live demo playback controls">
+          <div class="darkroom-row">
+            <span class="darkroom-cmd" id="darkroom-cmd">/duka Design a calm daily task app</span>
+            <span class="darkroom-status" id="darkroom-status">Auto-starting live mode...</span>
+            <div class="darkroom-right">
+              <span class="darkroom-timer" id="darkroom-timer">0:00 / 0:18</span>
+              <button type="button" class="btn-pause" id="btn-pause" aria-pressed="false" aria-label="Pause demo">
+                <span class="pause-icons" aria-hidden="true">
+                  <Pause size={13} class="icon-pause" />
+                  <Play size={13} class="icon-play" />
+                </span>
+                <span id="pause-label">Pause</span>
+              </button>
+            </div>
+          </div>
+          <div class="darkroom-progress" aria-hidden="true">
+            <div class="darkroom-progress-fill" id="darkroom-progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Editorial Ledger (below stage at 390px) -->
+      <div class="editorial-ledger mobile-ledger" aria-label="Core capabilities">
+        {ledger.map((item) => (
+          <div class="ledger-item">
+            <h2>{item.title}</h2>
+            <p>{item.body}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- Quick Start Install Section -->
+    <section class="install-section" id="install" aria-labelledby="install-heading">
+      <div class="install-inner">
+        <div class="install-intro">
+          <h2 id="install-heading">Start in one command.</h2>
+          <p>
+            Install the single global skill once, then run <code>/duka &lt;prompt&gt;</code> in any project. The local engine sets itself up, renders editable screens, and opens live preview automatically.
+          </p>
+        </div>
+
+        <div class="install-steps">
+          <div class="install-step">
+            <div class="install-step-head">
+              <h3>Install the skill globally</h3>
+              <p>Requires Git and Node.js 22.20+. Choose your agent and restart it.</p>
+            </div>
+            <div class="cmd-box">
+              <code id="install-cmd">{installCmd}</code>
+              <button type="button" class="cmd-copy" data-copy={installCmd} aria-label="Copy install command">
+                <span class="copy-morph" aria-hidden="true">
+                  <Copy size={15} class="icon-copy" />
+                  <Check size={15} class="icon-check" />
+                </span>
+                <span class="cmd-copy-label">Copy</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="install-step">
+            <div class="install-step-head">
+              <h3>Send your first prompt</h3>
+              <p>Auto-installs the local engine, creates .duka/project.json, and opens live preview.</p>
+            </div>
+            <div class="cmd-box">
+              <code id="prompt-cmd">{promptCmd}</code>
+              <button type="button" class="cmd-copy" data-copy={promptCmd} aria-label="Copy example prompt">
+                <span class="copy-morph" aria-hidden="true">
+                  <Copy size={15} class="icon-copy" />
+                  <Check size={15} class="icon-check" />
+                </span>
+                <span class="cmd-copy-label">Copy</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <a href="#top" class="wordmark">duka.</a>
+      <div class="footer-links">
+        <a href={repo + '#readme'}>Docs <ArrowUpRight size={14} aria-hidden="true" /></a>
+        <a href={repo}>GitHub <ArrowUpRight size={14} aria-hidden="true" /></a>
+        <a href="#top">Back to top <ArrowUp size={14} aria-hidden="true" /></a>
+      </div>
     </div>
-    <div class="copy-status" role="status"></div>
-   </div>
-   {i === 0 && <details id="updates">
-    <summary>Update existing skills<ChevronDown size={20} aria-hidden="true"/></summary>
-    <p>Previously installed with a version tag? Run the install command above once to switch. For future updates, run this in your terminal to update all global skills.</p>
-    <div class="prompt-example">
-     <div class="snippet">
-      <code id="update-command">npx skills update -g</code>
-      <button class="copy" aria-describedby="update-command" hidden>
-       <span class="copy-icons" aria-hidden="true"><Copy size={16}/><Check size={16}/></span>
-       <span class="copy-label">Copy</span>
-      </button>
-     </div>
-     <div class="copy-status" role="status"></div>
-    </div>
-    <p>Restart your agent and run <code>/duka-init</code> in your project to load the matching engine. Global updates skip project copies. <a href={repo+'/blob/main/docs/installation.md'}>Installation and update guide</a></p>
-   </details>}
-   {i === 0 && <details><summary>Manual or offline setup<ChevronDown size={20} aria-hidden="true"/></summary>
-    <p>Without npx, copy both <a href={repo+'/tree/v0.2.0/skills'}>skill folders</a> into your agent’s skills directory. Keep the scripts and references.</p>
-    <p>For offline use, download the archive below and its <code>.sha256</code> file from <a href={repo+'/releases/tag/v0.2.0'}>Release v0.2.0</a>.</p>
-    <label for="platform">Operating system</label><select id="platform">{platforms.map(([name,artifact])=><option value={artifact}>{name}</option>)}</select>
-    <p><strong id="artifact">{platforms[0][1]}</strong></p>
-    <p>Set <code>DUKA_PACKAGES</code> to the absolute path of the folder containing both files. Unset it to resume automatic downloads.</p>
-   </details>}
-  </li>
-  ))}
- </ol>
-</section>
-<section id="faq" class="wrap block"><h2>Good to know.</h2>
- {faq.map(([q,a])=><details><summary>{q}<ChevronDown size={20} aria-hidden="true"/></summary><p>{a}</p></details>)}
-</section></main>
-<footer><div class="wrap bar"><a href="#top" class="logo">duka<span>.</span></a><a href={repo+'#readme'}>Documentation <ArrowUpRight size={16} aria-hidden="true"/></a><a href={repo}>GitHub <ArrowUpRight size={16} aria-hidden="true"/></a><a href="#top">Back to top <ArrowUp size={16} aria-hidden="true"/></a></div></footer>
-<script src="../main.ts"></script>
-</body></html>
+  </footer>
+
+  <script src="../main.ts"></script>
+</body>
+</html>
