@@ -786,7 +786,10 @@ export async function startLiveServer(options = {}) {
       rmSync(sessionFile, { force: true });
       rmSync(pendingFile, { force: true });
     } catch {}
-    await new Promise((resolveClose) => server.close(() => resolveClose()));
+    await new Promise((resolveClose) => {
+      server.close(() => resolveClose());
+      server.closeAllConnections?.();
+    });
   }
 
   return { url, host, port: actualPort, liveDir: ".duka/live", close };

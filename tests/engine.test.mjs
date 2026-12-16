@@ -15,7 +15,9 @@ const sample = JSON.parse(readFileSync("examples/dashboard.json"));
 const update = (nodeId, patch) => ({ op: "update", nodeId, patch });
 function workspace(t) {
   const cwd = mkdtempSync(join(tmpdir(), "duka test "));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  t.after(() =>
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }),
+  );
   const run = (cmd, payload = {}, fails = false) => {
     const p = spawnSync(
       process.execPath,
@@ -460,43 +462,70 @@ test("overview SVG matches PNG for layer-blur and drop-shadow effects", async (t
   assert.ok(s1 < s2 && s2 < s3 && s3 < 255, `soft shadow: ${s1}, ${s2}, ${s3}`);
 });
 
-async function startLive(t, cwd, extraArgs = []) {
+async function startLive(cwd, extraArgs = []) {
   const proc = spawn(
     process.execPath,
     [resolve("dist/duka.mjs"), "live", "--port", "0", ...extraArgs],
     { cwd, stdio: ["ignore", "pipe", "pipe"] },
   );
-  t.after(() => {
-    if (!proc.killed) proc.kill("SIGTERM");
-  });
+  const stop = async () => {
+    if (proc.exitCode === null && proc.signalCode === null) {
+      await new Promise((resolveClose) => {
+        const forceTimer = setTimeout(() => {
+          try {
+            proc.kill("SIGKILL");
+          } catch {}
+        }, 2000);
+        forceTimer.unref?.();
+        proc.once("close", () => {
+          clearTimeout(forceTimer);
+          resolveClose();
+        });
+        try {
+          proc.kill();
+        } catch {
+          clearTimeout(forceTimer);
+          resolveClose();
+        }
+      });
+    }
+    proc.stdout?.destroy();
+    proc.stderr?.destroy();
+  };
   let stdout = "";
   let stderr = "";
   proc.stderr.on("data", (chunk) => {
     stderr += chunk.toString();
   });
-  const info = await new Promise((resolveInfo, rejectInfo) => {
-    const timer = setTimeout(
-      () => rejectInfo(Error("Timed out starting live server: " + stderr)),
-      8000,
-    );
-    proc.stdout.on("data", (chunk) => {
-      stdout += chunk.toString();
-      const idx = stdout.indexOf("\n");
-      if (idx !== -1) {
-        clearTimeout(timer);
-        try {
-          resolveInfo(JSON.parse(stdout.slice(0, idx)));
-        } catch (err) {
-          rejectInfo(err);
+  let info;
+  try {
+    info = await new Promise((resolveInfo, rejectInfo) => {
+      const timer = setTimeout(
+        () => rejectInfo(Error("Timed out starting live server: " + stderr)),
+        8000,
+      );
+      proc.stdout.on("data", (chunk) => {
+        stdout += chunk.toString();
+        const idx = stdout.indexOf("\n");
+        if (idx !== -1) {
+          clearTimeout(timer);
+          try {
+            resolveInfo(JSON.parse(stdout.slice(0, idx)));
+          } catch (err) {
+            rejectInfo(err);
+          }
         }
-      }
+      });
+      proc.once("exit", (code) => {
+        clearTimeout(timer);
+        rejectInfo(Error(`Live server exited early (${code}): ${stderr}`));
+      });
     });
-    proc.once("exit", (code) => {
-      clearTimeout(timer);
-      rejectInfo(Error(`Live server exited early (${code}): ${stderr}`));
-    });
-  });
-  return { ...info, proc };
+  } catch (err) {
+    await stop();
+    throw err;
+  }
+  return { ...info, proc, stop };
 }
 
 test("live server exposes hitboxes, handles ack/update/discard exact restore and accept persistence", async (t) => {
@@ -555,7 +584,8 @@ test("live server exposes hitboxes, handles ack/update/discard exact restore and
   assert.match(staticHtml, /default-src 'none'; img-src data:/);
   assert.doesNotMatch(staticHtml, /connect-src/);
 
-  const live = await startLive(t, cwd, ["--ack-timeout", "4000"]);
+  const live = await startLive(cwd, ["--ack-timeout", "4000"]);
+  try {
   assert.match(live.url, /^http:\/\/127\.0\.0\.1:\d+$/);
   assert.ok(existsSync(join(dir, "live/session.json")));
 
@@ -729,6 +759,9 @@ test("live server exposes hitboxes, handles ack/update/discard exact restore and
     run("read", { id: "today-desktop" }).document.nodes.progress_bar.height,
     14,
   );
+  } finally {
+    await live.stop();
+  }
 });
 
 test("live server triggers timeout fallback when no agent confirms within ack timeout", async (t) => {
@@ -736,7 +769,8 @@ test("live server triggers timeout fallback when no agent confirms within ack ti
   const cwd = resolve(dir, "..");
   run("edit", sample);
 
-  const live = await startLive(t, cwd, ["--ack-timeout", "120"]);
+  const live = await startLive(cwd, ["--ack-timeout", "120"]);
+  try {
   const fb = await fetch(live.url + "/api/feedback", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -761,6 +795,9 @@ test("live server triggers timeout fallback when no agent confirms within ack ti
   assert.equal(cancel.status, "cancelled");
   const cleared = await fetch(live.url + "/api/state").then((r) => r.json());
   assert.equal(cleared.activeRequest, null);
+  } finally {
+    await live.stop();
+  }
 
   // Invalid --ack-timeout must fail fast instead of silently firing after 1 ms.
   const badTimeout = spawnSync(
