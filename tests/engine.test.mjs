@@ -623,6 +623,20 @@ test("live server exposes hitboxes, handles ack/update/discard exact restore and
   assert.equal(request.status, "queued");
   assert.ok(existsSync(join(dir, "live/pending.json")));
 
+  // Submitting feedback on another screen while a request is active must fail with 409.
+  const conflictRes = await fetch(live.url + "/api/feedback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      screenId: "today-mobile",
+      nodeId: "screen",
+      prompt: "Should not overwrite active request",
+    }),
+  });
+  assert.equal(conflictRes.status, 409);
+  const conflictBody = await conflictRes.json();
+  assert.equal(conflictBody.activeRequest.id, request.id);
+
   const ackRes = await fetch(live.url + "/api/agent/ack", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -747,4 +761,13 @@ test("live server triggers timeout fallback when no agent confirms within ack ti
   assert.equal(cancel.status, "cancelled");
   const cleared = await fetch(live.url + "/api/state").then((r) => r.json());
   assert.equal(cleared.activeRequest, null);
+
+  // Invalid --ack-timeout must fail fast instead of silently firing after 1 ms.
+  const badTimeout = spawnSync(
+    process.execPath,
+    [resolve("dist/duka.mjs"), "live", "--port", "0", "--ack-timeout", "abc"],
+    { cwd, encoding: "utf8" },
+  );
+  assert.notEqual(badTimeout.status, 0);
+  assert.match(badTimeout.stderr, /Invalid ack timeout/);
 });

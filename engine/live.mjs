@@ -176,10 +176,14 @@ export async function startLiveServer(options = {}) {
   ) {
     throw Error("Invalid port");
   }
-  const ackTimeoutMs =
+  const rawAckTimeout =
     options.ackTimeoutMs !== undefined && options.ackTimeoutMs !== null
-      ? Math.max(50, Number(options.ackTimeoutMs))
+      ? Number(options.ackTimeoutMs)
       : 10000;
+  if (!Number.isFinite(rawAckTimeout) || rawAckTimeout < 50) {
+    throw Error("Invalid ack timeout");
+  }
+  const ackTimeoutMs = Math.round(rawAckTimeout);
 
   const dukaDir = resolve(".duka");
   const liveDir = join(dukaDir, "live");
@@ -495,6 +499,12 @@ export async function startLiveServer(options = {}) {
       }
 
       if (method === "POST" && pathname === "/api/feedback") {
+        if (activeRequest) {
+          return sendJson(res, 409, {
+            error: "Finish or cancel the active request first",
+            activeRequest: publicRequest(activeRequest),
+          });
+        }
         const body = await readJsonBody(req);
         const screenId = slug(body.screenId);
         const view = projectState.views.find((v) => v.id === screenId);
@@ -673,9 +683,20 @@ export async function startLiveServer(options = {}) {
           return sendJson(res, 200, { ok: true, status: "accepted" });
         }
         if (action === "discard") {
+          if (current.discarding) {
+            return sendJson(res, 409, { error: "Discard already in progress" });
+          }
+          current.discarding = true;
           clearAckTimer();
-          await restoreScreenFromRequest(current);
-          activeRequest = null;
+          try {
+            await restoreScreenFromRequest(current);
+          } catch (error) {
+            current.discarding = false;
+            throw error;
+          }
+          if (activeRequest?.id === current.id) {
+            activeRequest = null;
+          }
           writePendingFile(null);
           projectState = loadProjectState();
           lastDiskSignature = diskSignature();

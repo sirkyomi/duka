@@ -798,10 +798,20 @@ function updateSketchStatus() {
   }
 }
 
+function resetDraft() {
+  selectedEffects.clear();
+  sketches = [];
+  promptInput.value = "";
+  for (const btn of effectsGrid.querySelectorAll(".effect-btn")) {
+    btn.classList.remove("active");
+  }
+}
+
 function renderDetailOverlays() {
   const view = activeView();
   if (!view) return;
   const req = state.activeRequest && state.activeRequest.screenId === view.id ? state.activeRequest : null;
+  const otherReq = state.activeRequest && state.activeRequest.screenId !== view.id ? state.activeRequest : null;
 
   hoverBoxEl.hidden = true;
   selectionBoxEl.hidden = true;
@@ -856,6 +866,10 @@ function renderDetailOverlays() {
     reviewBar.hidden = false;
     stageWrap.classList.add("review-open");
     hintEl.textContent = "Accept keeps this change in your .duka file · Discard restores the exact previous state";
+  } else if (otherReq) {
+    selectedNode = null;
+    hoveredNode = null;
+    hintEl.textContent = `Active request on "${otherReq.screenName}" (${otherReq.nodeId}) · Return there to finish or cancel before starting another`;
   } else {
     if (hoveredNode && mode === "select" && (!selectedNode || hoveredNode.id !== selectedNode.id)) {
       setBoxRect(hoverBoxEl, hoveredNode, view);
@@ -942,10 +956,7 @@ function openView(viewId, preserveState = false) {
     overviewScroll = window.scrollY;
     selectedNode = null;
     hoveredNode = null;
-    selectedEffects.clear();
-    sketches = [];
-    promptInput.value = "";
-    for (const btn of effectsGrid.querySelectorAll(".effect-btn")) btn.classList.remove("active");
+    resetDraft();
     setMode("select");
     scale = 1;
   }
@@ -1122,6 +1133,7 @@ acceptBtn.addEventListener("click", async () => {
     await apiPost(`/api/feedback/${encodeURIComponent(req.id)}/accept`);
     state.activeRequest = null;
     selectedNode = null;
+    resetDraft();
     renderDetailOverlays();
     layout(false);
   } catch (error) {
@@ -1143,6 +1155,7 @@ discardBtn.addEventListener("click", async () => {
     await apiPost(`/api/feedback/${encodeURIComponent(req.id)}/discard`);
     const fresh = await fetch("/api/state").then((r) => r.json());
     selectedNode = null;
+    resetDraft();
     applyServerState(fresh);
   } catch (error) {
     hintEl.textContent = error.message;
@@ -1261,8 +1274,8 @@ function safeCapture(pointerId) {
 
 stage.addEventListener("pointerdown", (event) => {
   if (!activeViewId || event.button !== 0) return;
-  if (state.activeRequest && state.activeRequest.screenId === activeViewId) {
-    // Allow panning/zooming while generating/reviewing, skip selection/sketching.
+  if (state.activeRequest) {
+    // Allow panning/zooming while a request is active, skip selection/sketching.
     if (pointers.size < 2 && stage.classList.contains("can-pan")) {
       event.preventDefault();
       safeCapture(event.pointerId);
@@ -1333,7 +1346,7 @@ function finishPointer(event) {
     stage.classList.remove("dragging");
     pointerDownOrigin = null;
   }
-  if (wasClick && event.type === "pointerup" && (!state.activeRequest || state.activeRequest.screenId !== activeViewId)) {
+  if (wasClick && event.type === "pointerup" && !state.activeRequest) {
     const pt = clientToDesign(event.clientX, event.clientY);
     if (pt) {
       const hit = hitTest(activeView(), pt.x, pt.y);
