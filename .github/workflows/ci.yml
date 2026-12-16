@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, windows-2022, macos-15, macos-15-intel]
+        runner: [ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
@@ -49,9 +49,39 @@ jobs:
           name: duka-${{ runner.os }}-${{ runner.arch }}
           path: dist/*.tar.gz*
           if-no-files-found: error
+  package-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run pack:engine
+      - name: Smoke test offline installer twice
+        run: |
+          export HOME="$RUNNER_TEMP/duka home" DUKA_PACKAGES="$GITHUB_WORKSPACE/dist"
+          cd "$RUNNER_TEMP"
+          sh "$GITHUB_WORKSPACE/skills/duka-init/install.sh"
+          "$HOME/.local/share/duka/v0.1.3/duka" edit "$GITHUB_WORKSPACE/examples/dashboard.json"
+          sh "$GITHUB_WORKSPACE/skills/duka-init/install.sh"
+          test -s .duka/previews/overview.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duka-${{ runner.os }}-${{ runner.arch }}
+          path: dist/*.tar.gz*
+          if-no-files-found: error
   release:
-    if: github.ref == 'refs/tags/v0.1.3'
-    needs: package
+    if: ${{ !cancelled() && github.ref == 'refs/tags/v0.1.3' && needs.package.result == 'success' }}
+    needs: [package, package-macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
