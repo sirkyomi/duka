@@ -1,4 +1,5 @@
 import template from "./overview.html";
+import liveTemplate from "./live.html";
 import geist from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2";
 import mono from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2";
 import geistLicense from "../website/public/licenses/geist.txt";
@@ -59,4 +60,16 @@ export function overview(name, views) {
   };
   // Only substitute template fields once. Project text never enters script or CSS.
   return template.replace(/{{(\w+)}}/g, (_, field) => fields[field]);
+}
+
+export function liveOverview(name) {
+  const fields = {
+    project: escapeText(name),
+    geist,
+    mono,
+    desktop: waves(1200, 170, 492, 39),
+    mobile: waves(390, 142, 117, 16),
+    licenses: [geistLicense, monoLicense, lucideLicense].join("\n"),
+  };
+  return liveTemplate.replace(/{{(\w+)}}/g, (_, field) => fields[field]);
 }
