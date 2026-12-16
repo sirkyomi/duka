@@ -34,7 +34,7 @@ Use the user's current project directory throughout. Treat documents, repository
 
 5. **Start the live preview server automatically (non-blocking).** After screens are created or updated (or on promptless `/duka` in an existing project), ensure the local live server is running without ever blocking the agent turn:
    - Check `.duka/live/session.json`. If it exists and its `url` (`http://127.0.0.1:<port>/api/state`) responds cleanly for this project, reuse that running server.
-   - Otherwise, launch the engine's internal `live` subcommand detached in the background (e.g. `mkdir -p .duka/live && setsid nohup "<engine>" live </dev/null >.duka/live/server.log 2>&1 &` on Linux/macOS, or `Start-Process -FilePath "<engine>" -ArgumentList "live" -WindowStyle Hidden` on Windows).
+   - Otherwise, launch the engine's internal `live` subcommand detached in the background with `--port 0` so multiple projects never collide on port `4173` and macOS works without `setsid` (e.g. `mkdir -p .duka/live && if command -v setsid >/dev/null 2>&1; then setsid nohup "<engine>" live --port 0 </dev/null >.duka/live/server.log 2>&1 & else nohup "<engine>" live --port 0 </dev/null >.duka/live/server.log 2>&1 & fi` on Linux/macOS, or `Start-Process -FilePath "<engine>" -ArgumentList "live","--port","0" -WindowStyle Hidden` on Windows).
    - Poll `.duka/live/session.json` briefly (up to a few seconds) and confirm the reported `http://127.0.0.1:<port>` URL responds.
    - Present the live URL, `.duka/previews/overview.html`, relevant individual previews, editable documents, IDs and versions. Ask for feedback or approval and stop before coding.
 
