@@ -4,7 +4,7 @@ on:
     branches: [main]
   push:
     branches: [main]
-    tags: ['v0.2.0']
+    tags: ['v0.3.0']
 permissions:
   contents: read
 jobs:
@@ -30,7 +30,7 @@ jobs:
           export HOME="$RUNNER_TEMP/duka home" DUKA_PACKAGES="$GITHUB_WORKSPACE/dist"
           cd "$RUNNER_TEMP"
           sh "$GITHUB_WORKSPACE/skills/duka/install.sh"
-          "$HOME/.local/share/duka/v0.2.0/duka" edit "$GITHUB_WORKSPACE/examples/dashboard.json"
+          "$HOME/.local/share/duka/v0.3.0/duka" edit "$GITHUB_WORKSPACE/examples/dashboard.json"
           sh "$GITHUB_WORKSPACE/skills/duka/install.sh"
           test -s .duka/previews/overview.html
       - name: Smoke test offline installer twice on Windows
@@ -41,7 +41,7 @@ jobs:
           $env:DUKA_PACKAGES = "$env:GITHUB_WORKSPACE/dist"
           Set-Location $env:RUNNER_TEMP
           & "$env:GITHUB_WORKSPACE/skills/duka/install.ps1"
-          & "$env:LOCALAPPDATA/duka/v0.2.0/duka.cmd" edit "$env:GITHUB_WORKSPACE/examples/dashboard.json"
+          & "$env:LOCALAPPDATA/duka/v0.3.0/duka.cmd" edit "$env:GITHUB_WORKSPACE/examples/dashboard.json"
           & "$env:GITHUB_WORKSPACE/skills/duka/install.ps1"
           if (!(Test-Path .duka/previews/overview.html)) { throw 'Missing overview' }
       - uses: actions/upload-artifact@v4
@@ -71,7 +71,7 @@ jobs:
           export HOME="$RUNNER_TEMP/duka home" DUKA_PACKAGES="$GITHUB_WORKSPACE/dist"
           cd "$RUNNER_TEMP"
           sh "$GITHUB_WORKSPACE/skills/duka/install.sh"
-          "$HOME/.local/share/duka/v0.2.0/duka" edit "$GITHUB_WORKSPACE/examples/dashboard.json"
+          "$HOME/.local/share/duka/v0.3.0/duka" edit "$GITHUB_WORKSPACE/examples/dashboard.json"
           sh "$GITHUB_WORKSPACE/skills/duka/install.sh"
           test -s .duka/previews/overview.html
       - uses: actions/upload-artifact@v4
@@ -80,7 +80,7 @@ jobs:
           path: dist/*.tar.gz*
           if-no-files-found: error
   release:
-    if: ${{ !cancelled() && github.ref == 'refs/tags/v0.2.0' && needs.package.result == 'success' }}
+    if: ${{ !cancelled() && github.ref == 'refs/tags/v0.3.0' && needs.package.result == 'success' }}
     needs: [package, package-macos]
     runs-on: ubuntu-latest
     permissions:
