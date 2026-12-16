@@ -10,12 +10,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 const sample = JSON.parse(readFileSync("examples/dashboard.json"));
 const update = (nodeId, patch) => ({ op: "update", nodeId, patch });
 function workspace(t) {
   const cwd = mkdtempSync(join(tmpdir(), "duka test "));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  t.after(() =>
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }),
+  );
   const run = (cmd, payload = {}, fails = false) => {
     const p = spawnSync(
       process.execPath,
@@ -458,4 +460,351 @@ test("overview SVG matches PNG for layer-blur and drop-shadow effects", async (t
   const s2 = vec.getImageData(312, 90, 1, 1).data[0];
   const s3 = vec.getImageData(318, 90, 1, 1).data[0];
   assert.ok(s1 < s2 && s2 < s3 && s3 < 255, `soft shadow: ${s1}, ${s2}, ${s3}`);
+});
+
+async function startLive(cwd, extraArgs = []) {
+  const proc = spawn(
+    process.execPath,
+    [resolve("dist/duka.mjs"), "live", "--port", "0", ...extraArgs],
+    { cwd, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  const stop = async () => {
+    if (proc.exitCode === null && proc.signalCode === null) {
+      await new Promise((resolveClose) => {
+        const forceTimer = setTimeout(() => {
+          try {
+            proc.kill("SIGKILL");
+          } catch {}
+        }, 2000);
+        forceTimer.unref?.();
+        proc.once("close", () => {
+          clearTimeout(forceTimer);
+          resolveClose();
+        });
+        try {
+          proc.kill();
+        } catch {
+          clearTimeout(forceTimer);
+          resolveClose();
+        }
+      });
+    }
+    proc.stdout?.destroy();
+    proc.stderr?.destroy();
+  };
+  let stdout = "";
+  let stderr = "";
+  proc.stderr.on("data", (chunk) => {
+    stderr += chunk.toString();
+  });
+  let info;
+  try {
+    info = await new Promise((resolveInfo, rejectInfo) => {
+      const timer = setTimeout(
+        () => rejectInfo(Error("Timed out starting live server: " + stderr)),
+        8000,
+      );
+      proc.stdout.on("data", (chunk) => {
+        stdout += chunk.toString();
+        const idx = stdout.indexOf("\n");
+        if (idx !== -1) {
+          clearTimeout(timer);
+          try {
+            resolveInfo(JSON.parse(stdout.slice(0, idx)));
+          } catch (err) {
+            rejectInfo(err);
+          }
+        }
+      });
+      proc.once("exit", (code) => {
+        clearTimeout(timer);
+        rejectInfo(Error(`Live server exited early (${code}): ${stderr}`));
+      });
+    });
+  } catch (err) {
+    await stop();
+    throw err;
+  }
+  return { ...info, proc, stop };
+}
+
+test("live server exposes hitboxes, handles ack/update/discard exact restore and accept persistence", async (t) => {
+  const { run, dir } = workspace(t);
+  const cwd = resolve(dir, "..");
+
+  // Create a 2-view project matching Scope v2 acceptance criteria.
+  run("edit", {
+    id: "today-desktop",
+    base: 0,
+    operations: [
+      ...sample.operations,
+      update("screen", { width: 1440, height: 900, name: "Today · Desktop" }),
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          id: "card_progress",
+          type: "frame",
+          name: "Daily progress",
+          x: 620,
+          y: 140,
+          width: 320,
+          height: 120,
+          fills: [{ type: "solid", color: "#e9f3fe" }],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "card_progress",
+        node: {
+          id: "progress_bar",
+          type: "rect",
+          name: "Progress bar",
+          x: 20,
+          y: 86,
+          width: 120,
+          height: 8,
+          cornerRadius: 4,
+          fills: [{ type: "solid", color: "#0067cc" }],
+        },
+      },
+    ],
+  });
+  run("edit", {
+    id: "today-mobile",
+    base: 1,
+    operations: [
+      ...sample.operations,
+      update("screen", { width: 390, height: 844, name: "Today · Mobile" }),
+    ],
+  });
+
+  // Verify static offline overview stays strict and offline.
+  const staticHtml = readFileSync(join(dir, "previews/overview.html"), "utf8");
+  assert.match(staticHtml, /default-src 'none'; img-src data:/);
+  assert.doesNotMatch(staticHtml, /connect-src/);
+
+  const live = await startLive(cwd, ["--ack-timeout", "4000"]);
+  try {
+  assert.match(live.url, /^http:\/\/127\.0\.0\.1:\d+$/);
+  assert.ok(existsSync(join(dir, "live/session.json")));
+
+  // Live HTML uses targeted localhost CSP and keeps calm overview.html header.
+  const pageRes = await fetch(live.url + "/");
+  assert.equal(pageRes.status, 200);
+  const csp = pageRes.headers.get("content-security-policy") || "";
+  assert.match(csp, /default-src 'none'/);
+  assert.match(csp, /connect-src 'self'/);
+  const pageHtml = await pageRes.text();
+  assert.match(pageHtml, /<span class="meta">overview\.html<\/span>/);
+  assert.doesNotMatch(pageHtml, /(?:src|href)="(?!data:)|url\(["']?(?:https?:|\/)/);
+
+  // Reject cross-origin POST requests.
+  const badOrigin = await fetch(live.url + "/api/feedback", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Origin: "https://evil.example",
+    },
+    body: JSON.stringify({ screenId: "today-desktop", nodeId: "card_progress", prompt: "x" }),
+  });
+  assert.equal(badOrigin.status, 403);
+
+  // State includes both views with exact layout hitboxes.
+  const state0 = await fetch(live.url + "/api/state").then((r) => r.json());
+  assert.equal(state0.views.length, 2);
+  const desktopView = state0.views.find((v) => v.id === "today-desktop");
+  assert.ok(desktopView);
+  const cardBox = desktopView.boxes.find((b) => b.id === "card_progress");
+  assert.deepEqual(
+    { x: cardBox.x, y: cardBox.y, width: cardBox.width, height: cardBox.height },
+    { x: 620, y: 140, width: 320, height: 120 },
+  );
+  const barBox = desktopView.boxes.find((b) => b.id === "progress_bar");
+  assert.deepEqual(
+    { x: barBox.x, y: barBox.y, width: barBox.width, height: barBox.height },
+    { x: 640, y: 226, width: 120, height: 8 },
+  );
+
+  // Capture exact pre-change .duka bytes for Discard diff check.
+  const screenFile = join(dir, "screens/today-desktop.duka");
+  const beforeBytes = readFileSync(screenFile);
+
+  // Submit feedback -> ack -> agent edits screen -> server transitions to review.
+  const fbRes = await fetch(live.url + "/api/feedback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      screenId: "today-desktop",
+      nodeId: "card_progress",
+      prompt: "Make the progress bar thicker",
+      quickEffects: ["Contrast"],
+      sketches: [
+        {
+          id: 1,
+          points: [[640, 226], [760, 234]],
+          bounds: { x: 640, y: 226, width: 120, height: 8 },
+        },
+      ],
+    }),
+  });
+  assert.equal(fbRes.status, 201);
+  const { request } = await fbRes.json();
+  assert.equal(request.status, "queued");
+  assert.ok(existsSync(join(dir, "live/pending.json")));
+
+  // Submitting feedback on another screen while a request is active must fail with 409.
+  const conflictRes = await fetch(live.url + "/api/feedback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      screenId: "today-mobile",
+      nodeId: "screen",
+      prompt: "Should not overwrite active request",
+    }),
+  });
+  assert.equal(conflictRes.status, 409);
+  const conflictBody = await conflictRes.json();
+  assert.equal(conflictBody.activeRequest.id, request.id);
+
+  const ackRes = await fetch(live.url + "/api/agent/ack", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ requestId: request.id }),
+  }).then((r) => r.json());
+  assert.equal(ackRes.request.status, "generating");
+
+  // Agent edits the screen via standard duka CLI.
+  run("edit", {
+    id: "today-desktop",
+    base: 2,
+    operations: [update("progress_bar", { height: 14 })],
+  });
+  const editedBytes = readFileSync(screenFile);
+  assert.notEqual(Buffer.compare(beforeBytes, editedBytes), 0);
+
+  // Agent can optionally post a summary; state enters review with updated view.
+  const completeRes = await fetch(live.url + "/api/agent/complete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      requestId: request.id,
+      summary: "Updated progress bar thickness",
+    }),
+  }).then((r) => r.json());
+  assert.equal(completeRes.request.status, "review");
+  assert.equal(completeRes.request.summary, "Updated progress bar thickness");
+
+  // Discard must restore .duka/screens/today-desktop.duka byte-for-byte!
+  const discardRes = await fetch(
+    `${live.url}/api/feedback/${request.id}/discard`,
+    { method: "POST" },
+  ).then((r) => r.json());
+  assert.equal(discardRes.status, "discarded");
+  const afterDiscardBytes = readFileSync(screenFile);
+  assert.equal(Buffer.compare(beforeBytes, afterDiscardBytes), 0);
+
+  const stateAfterDiscard = await fetch(live.url + "/api/state").then((r) => r.json());
+  assert.equal(stateAfterDiscard.activeRequest, null);
+  const restoredBar = stateAfterDiscard.views
+    .find((v) => v.id === "today-desktop")
+    .boxes.find((b) => b.id === "progress_bar");
+  assert.equal(restoredBar.height, 8);
+
+  // Second cycle: Accept keeps the change across full reload.
+  const fb2 = await fetch(live.url + "/api/feedback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      screenId: "today-desktop",
+      nodeId: "card_progress",
+      prompt: "Make the progress bar 14px tall",
+      quickEffects: ["Spacing"],
+    }),
+  }).then((r) => r.json());
+
+  const revNow = run("list").revision;
+  run("edit", {
+    id: "today-desktop",
+    base: revNow,
+    operations: [update("progress_bar", { height: 14 })],
+  });
+
+  // Poll /api/state to confirm automatic disk detection transitions to review.
+  const stateReview2 = await fetch(live.url + "/api/state").then((r) => r.json());
+  assert.equal(stateReview2.activeRequest.status, "review");
+  assert.equal(
+    stateReview2.views
+      .find((v) => v.id === "today-desktop")
+      .boxes.find((b) => b.id === "progress_bar").height,
+    14,
+  );
+
+  const acceptRes = await fetch(
+    `${live.url}/api/feedback/${fb2.request.id}/accept`,
+    { method: "POST" },
+  ).then((r) => r.json());
+  assert.equal(acceptRes.status, "accepted");
+
+  // Simulate full reload: state & .duka file still have height=14.
+  const reloaded = await fetch(live.url + "/api/state").then((r) => r.json());
+  assert.equal(reloaded.activeRequest, null);
+  assert.equal(
+    reloaded.views
+      .find((v) => v.id === "today-desktop")
+      .boxes.find((b) => b.id === "progress_bar").height,
+    14,
+  );
+  assert.equal(
+    run("read", { id: "today-desktop" }).document.nodes.progress_bar.height,
+    14,
+  );
+  } finally {
+    await live.stop();
+  }
+});
+
+test("live server triggers timeout fallback when no agent confirms within ack timeout", async (t) => {
+  const { run, dir } = workspace(t);
+  const cwd = resolve(dir, "..");
+  run("edit", sample);
+
+  const live = await startLive(cwd, ["--ack-timeout", "120"]);
+  try {
+  const fb = await fetch(live.url + "/api/feedback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      screenId: sample.id,
+      nodeId: "title",
+      prompt: "Increase contrast",
+      quickEffects: ["Contrast"],
+    }),
+  }).then((r) => r.json());
+  assert.equal(fb.request.status, "queued");
+
+  await new Promise((r) => setTimeout(r, 250));
+  const timedOut = await fetch(live.url + "/api/state").then((r) => r.json());
+  assert.equal(timedOut.activeRequest.status, "timeout");
+  assert.ok(timedOut.activeRequest.timedOutAt);
+
+  const cancel = await fetch(
+    `${live.url}/api/feedback/${fb.request.id}/cancel`,
+    { method: "POST" },
+  ).then((r) => r.json());
+  assert.equal(cancel.status, "cancelled");
+  const cleared = await fetch(live.url + "/api/state").then((r) => r.json());
+  assert.equal(cleared.activeRequest, null);
+  } finally {
+    await live.stop();
+  }
+
+  // Invalid --ack-timeout must fail fast instead of silently firing after 1 ms.
+  const badTimeout = spawnSync(
+    process.execPath,
+    [resolve("dist/duka.mjs"), "live", "--port", "0", "--ack-timeout", "abc"],
+    { cwd, encoding: "utf8" },
+  );
+  assert.notEqual(badTimeout.status, 0);
+  assert.match(badTimeout.stderr, /Invalid ack timeout/);
 });

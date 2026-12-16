@@ -9,6 +9,7 @@ import {
   applyOperations,
 } from "@duka/schema";
 import { edit, validate, resolveScreen } from "./document.mjs";
+import { startLiveServer } from "./live.mjs";
 import { overview } from "./overview.mjs";
 import { render, sheet, overviewView } from "./render.mjs";
 import { bytes, read, exists, json, publish, locked } from "./store.mjs";
@@ -310,11 +311,50 @@ async function run(input) {
   return list();
 }
 
+function parseLiveOptions(args) {
+  if (!args.length) return {};
+  if (!args[0].startsWith("--")) {
+    return JSON.parse(readFileSync(args[0] === "-" ? 0 : args[0], "utf8"));
+  }
+  const options = {};
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--port" && args[i + 1] !== undefined) {
+      options.port = Number(args[++i]);
+    } else if (arg === "--host" && args[i + 1] !== undefined) {
+      options.host = args[++i];
+    } else if (arg === "--ack-timeout" && args[i + 1] !== undefined) {
+      options.ackTimeoutMs = Number(args[++i]);
+    } else {
+      throw Error("Unknown live option: " + arg);
+    }
+  }
+  return options;
+}
+
 try {
-  const input = file
-    ? JSON.parse(readFileSync(file === "-" ? 0 : file, "utf8"))
-    : {};
-  console.log(json(await locked(() => run(input))));
+  if (command === "live") {
+    const options = parseLiveOptions(process.argv.slice(3));
+    const live = await startLiveServer(options);
+    console.log(
+      JSON.stringify({
+        url: live.url,
+        host: live.host,
+        port: live.port,
+        liveDir: live.liveDir,
+      }),
+    );
+    const shutdown = () => {
+      live.close().finally(() => process.exit(0));
+    };
+    process.on("SIGINT", shutdown);
+    process.on("SIGTERM", shutdown);
+  } else {
+    const input = file
+      ? JSON.parse(readFileSync(file === "-" ? 0 : file, "utf8"))
+      : {};
+    console.log(json(await locked(() => run(input))));
+  }
 } catch (error) {
   console.error(JSON.stringify({ error: error.message }));
   process.exitCode = 1;

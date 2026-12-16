@@ -290,10 +290,47 @@ function drawFrame(doc, flag) {
   return { canvas, ctx, id, layout, effects };
 }
 
+function layoutBoxes(doc, rootId, layout) {
+  const frameBox = layout.get(rootId);
+  if (!frameBox) return [];
+  const boxes = [];
+  function visit(nodeId, depth) {
+    const node = doc.nodes[nodeId];
+    if (!node || !node.visible) return;
+    const box = layout.get(nodeId);
+    if (box && box.width > 0 && box.height > 0) {
+      const x = box.x - frameBox.x;
+      const y = box.y - frameBox.y;
+      if (
+        x + box.width > 0 &&
+        y + box.height > 0 &&
+        x < frameBox.width &&
+        y < frameBox.height
+      ) {
+        boxes.push({
+          id: node.id,
+          name: node.name || node.id,
+          type: node.type,
+          x: Math.round(x * 100) / 100,
+          y: Math.round(y * 100) / 100,
+          width: Math.round(box.width * 100) / 100,
+          height: Math.round(box.height * 100) / 100,
+          depth,
+        });
+      }
+    }
+    for (const childId of node.children ?? []) {
+      visit(childId, depth + 1);
+    }
+  }
+  visit(rootId, 0);
+  return boxes;
+}
+
 // Reuse the PNG drawing commands, including text wrapping, clipping and
 // clamped quadratic corners. Outlines avoid font substitution in SVG images.
 export function overviewView(doc) {
-  const { canvas, id, effects } = drawFrame(
+  const { canvas, id, layout, effects } = drawFrame(
     doc,
     SvgExportFlag.ConvertTextToPaths,
   );
@@ -305,7 +342,13 @@ export function overviewView(doc) {
       .toString()
       .replace("<svg ", `<svg viewBox="0 0 ${width} ${height}" `),
   );
-  return { name: doc.nodes[id].name, width, height, svg };
+  return {
+    name: doc.nodes[id].name,
+    width,
+    height,
+    svg,
+    boxes: layoutBoxes(doc, id, layout),
+  };
 }
 
 export function render(doc) {
