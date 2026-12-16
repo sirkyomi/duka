@@ -14,9 +14,14 @@ import {
 import { wrapTextLines, renderNodeToContext } from "./renderer.ts";
 
 globalThis.Path2D = Path2D;
-for (const face of ["sans", "mono"]) {
-  const pkg = "ibm-plex-" + face;
-  for (const weight of [400, 500, 600, 700]) {
+const BUNDLED_FONTS = [
+  { pkg: "ibm-plex-sans", family: "IBM Plex Sans", weights: [400, 500, 600, 700] },
+  { pkg: "ibm-plex-mono", family: "IBM Plex Mono", weights: [400, 500, 600, 700] },
+  { pkg: "instrument-serif", family: "Instrument Serif", weights: [400] },
+  { pkg: "plus-jakarta-sans", family: "Plus Jakarta Sans", weights: [400, 500, 600, 700] },
+];
+for (const { pkg, family, weights } of BUNDLED_FONTS) {
+  for (const weight of weights) {
     const file = import.meta.resolve(
       "@fontsource/" +
         pkg +
@@ -26,12 +31,7 @@ for (const face of ["sans", "mono"]) {
         weight +
         "-normal.woff",
     );
-    if (
-      !GlobalFonts.registerFromPath(
-        fileURLToPath(file),
-        face === "sans" ? "IBM Plex Sans" : "IBM Plex Mono",
-      )
-    )
+    if (!GlobalFonts.registerFromPath(fileURLToPath(file), family))
       throw Error("Cannot register " + file);
   }
 }

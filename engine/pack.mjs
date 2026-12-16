@@ -45,12 +45,18 @@ try {
     const path = "node_modules/@napi-rs/" + pkg;
     cpSync(path, join(dir, path), { recursive: true });
   }
-  for (const family of ["ibm-plex-sans", "ibm-plex-mono"]) {
+  const bundledFonts = [
+    { family: "ibm-plex-sans", weights: [400, 500, 600, 700] },
+    { family: "ibm-plex-mono", weights: [400, 500, 600, 700] },
+    { family: "instrument-serif", weights: [400] },
+    { family: "plus-jakarta-sans", weights: [400, 500, 600, 700] },
+  ];
+  for (const { family, weights } of bundledFonts) {
     const base = "node_modules/@fontsource/" + family + "/";
     for (const entry of [
       "LICENSE",
       "package.json",
-      ...[400, 500, 600, 700].map(
+      ...weights.map(
         (w) => "files/" + family + "-latin-" + w + "-normal.woff",
       ),
     ])

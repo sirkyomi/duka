@@ -275,7 +275,12 @@ export function exportNodeToSvg(
               `<tspan x="${fmt(tx)}" dy="${i === 0 ? fmt(node.fontSize) : fmt(lineStep)}">${escapeXml(line)}</tspan>`,
           )
           .join("");
-        return `${indent}<text id="${escapeXml(node.id)}" x="${fmt(tx)}" y="${fmt(ry)}" fill="${escapeXml(fillColor)}" font-family="${escapeXml(node.fontFamily)}, sans-serif" font-size="${fmt(node.fontSize)}" font-weight="${escapeXml(String(node.fontWeight))}" text-anchor="${anchor}"${commonStr}>${tspans}</text>`;
+        const fallbackFont = /mono/i.test(node.fontFamily)
+          ? "monospace"
+          : /serif/i.test(node.fontFamily) && !/sans/i.test(node.fontFamily)
+            ? "serif"
+            : "sans-serif";
+        return `${indent}<text id="${escapeXml(node.id)}" x="${fmt(tx)}" y="${fmt(ry)}" fill="${escapeXml(fillColor)}" font-family="${escapeXml(node.fontFamily)}, ${fallbackFont}" font-size="${fmt(node.fontSize)}" font-weight="${escapeXml(String(node.fontWeight))}" text-anchor="${anchor}"${commonStr}>${tspans}</text>`;
       }
 
       case "image": {
