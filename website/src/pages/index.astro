@@ -90,12 +90,74 @@ const faq=[
  </div>
  </div>
  <div class="features" id="features">{[
-  ['Shared components','Reuse the sidebar across screens. Editing it updates the linked screens and preserves older versions.'],
-  ['Editable layers','Adjust text, spacing and vector shapes independently. Export a PNG preview or an SVG.'],
-  ['Design checks','Review contrast, clipping and layout warnings before choosing a version.'],
-  ['Local project files','Keep designs and approvals alongside the code. Reopen them with another compatible agent.']
- ].map(([name,body])=><article><h3>{name}</h3><p>{body}</p></article>)}</div>
+  ['Shared components','Reuse the sidebar across screens. Editing it updates the linked screens and preserves older versions.',false],
+  ['Editable layers','Adjust text, spacing and vector shapes independently. Export a PNG preview or an SVG.',false],
+  ['Design checks','Review contrast, clipping and layout warnings before choosing a version.',false],
+  ['Local project files','Keep designs and approvals alongside the code. Reopen them with another compatible agent.',false],
+  ['Live browser feedback','Run duka live to select elements, sketch notes, watch changes generate in place, and accept or discard.',true],
+  ['Offline HTML overview','Open .duka/previews/overview.html directly with zero server to zoom, pan, and export PNGs.',true]
+ ].map(([name,body,isNew])=><article class={isNew?'feature-new':undefined}><div class="feature-head"><h3>{name}</h3>{isNew&&<span class="badge-new">NEW</span>}</div><p>{body}</p></article>)}</div>
 </div></section>
+<section id="live-demo" class="live-demo wrap block">
+ <p class="live-eyebrow">DUKA LIVE</p>
+ <h2>Point, sketch, update live.</h2>
+ <p class="live-lead">Run one command to open your project locally, click any element to request a change, watch it generate in place, and accept or discard.</p>
+ <div class="live-player">
+  <div class="live-bar">
+   <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+   <div class="live-addr"><b>duka live</b><span class="live-sep" aria-hidden="true">·</span><span class="live-url">http://127.0.0.1:4173</span></div>
+   <div class="live-controls">
+    <span id="live-time" class="live-time">0:00 / 0:16</span>
+    <button id="live-toggle" class="live-toggle" type="button" aria-label="Pause live demo">
+     <span class="live-toggle-icons" aria-hidden="true"><Pause size={14}/><Play size={14}/></span>
+     <span class="live-toggle-label">Pause</span>
+    </button>
+   </div>
+  </div>
+  <div class="live-viewport">
+   <video id="live-video" poster={root+'/demo/duka-live-poster.png'} width="1280" height="760" autoplay muted loop playsinline preload="metadata" aria-label="Demo video of duka live showing project overview, element selection, live scan generation, and accept or discard review">
+    <source src={root+'/demo/duka-live.mp4'} type="video/mp4"/>
+   </video>
+  </div>
+  <div class="live-footer">
+   <div class="live-progress" aria-hidden="true"><i id="live-progress-fill"></i></div>
+   <div class="live-footer-row">
+    <div class="live-chapters" role="group" aria-label="Demo chapters">
+     {[
+      ['01','Overview',0],
+      ['02','Select & sketch',2.5],
+      ['03','Generating',7.5],
+      ['04','Accept / Discard',11.5]
+     ].map(([num,label,sec],idx)=><button type="button" data-seek={sec} aria-pressed={idx===0}><span>{num}</span> {label}</button>)}
+    </div>
+    <span id="live-chapter-mobile" class="live-chapter-mobile"><span>01</span> Overview</span>
+    <span class="live-meta"><span class="live-meta-desktop">Muted loop · Respects prefers-reduced-motion</span><span class="live-meta-mobile">Muted loop</span></span>
+   </div>
+  </div>
+ </div>
+ <ol class="live-steps">
+  {[
+   ['01','Start locally','Run duka live in your project and open the local URL in your browser.'],
+   ['02','Select & sketch','Click any element, sketch notes, and pick quick effects right on the view.'],
+   ['03','Watch it generate','A live scan runs over your selection while your agent updates the screen.'],
+   ['04','Accept or discard','Keep the change in .duka or restore the exact previous file in one click.']
+  ].map(([num,heading,body])=><li><span class="live-step-num">{num}</span><h3>{heading}</h3><p>{body}</p></li>)}
+ </ol>
+ <div class="prompt-example live-cmd">
+  <div class="snippet">
+   <div class="live-cmd-left">
+    <code id="live-command">duka live</code>
+    <span class="live-cmd-note">Opens http://127.0.0.1:4173 · Static .duka/previews/overview.html stays offline</span>
+   </div>
+   <button class="copy" aria-describedby="live-command" hidden>
+    <span class="copy-icons" aria-hidden="true"><Copy size={16}/><Check size={16}/></span>
+    <span class="copy-label">Copy</span>
+   </button>
+  </div>
+  <div class="copy-status" role="status"></div>
+ </div>
+ <p class="live-mobile-note">Static overview.html stays offline · Respects reduced motion</p>
+</section>
 <section id="install" class="wrap block">
  <h2>Start in your project.</h2>
  <p>Engine 0.2.0 · macOS, Windows x64 and Linux x64 (glibc)</p>
