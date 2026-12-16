@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
   existsSync,
@@ -87,7 +88,7 @@ test("multiple screens, stale writes, component propagation and pinned handoff",
   assert.equal(run("history", { id }).length, 3);
   run("compare", { id, from: 1, to: 2 });
   for (const path of [
-    "previews/overview.png",
+    "previews/overview.html",
     "previews/comparisons/home-v1-v2.png",
     "history/home/1/design.svg",
   ])
@@ -257,4 +258,204 @@ test("PNG text follows SVG baselines for labels and explicit line breaks", async
     assert.ok(reference.length);
     assert.deepEqual(rows(actual, i * 100), reference, node.content);
   }
+});
+
+test("three latest views travel in one offline overview with separate PNGs", async (t) => {
+  const { loadImage } = await import("@napi-rs/canvas");
+  const { run, dir } = workspace(t);
+  const previews = join(dir, "previews");
+  const html = () => readFileSync(join(previews, "overview.html"), "utf8");
+  const sizes = [
+    [1440, 900],
+    [390, 844],
+    [700, 700],
+  ];
+  const names = ["Today · Desktop", "Today · Mobile", "Übersicht & <script>{{rows}}</script>"];
+  for (const [base, [width, height]] of sizes.entries()) {
+    run("edit", {
+      base,
+      id: "view-" + base,
+      operations: [
+        ...sample.operations,
+        update("screen", { width, height, name: names[base] }),
+        update("title", { content: "2 of 5", fontWeight: 700 }),
+        {
+          op: "insert",
+          parentId: "screen",
+          node: {
+            id: "progress",
+            type: "rect",
+            name: "Progress",
+            x: 40,
+            y: 302,
+            width: 57.2,
+            height: 8,
+            cornerRadius: 12,
+            fills: [{ type: "solid", color: "#0067cc" }],
+          },
+        },
+      ],
+    });
+    if (base === 0) assert.match(html(), />1 view</);
+    const png = await loadImage(join(previews, "screens", "view-" + base + ".png"));
+    assert.deepEqual([png.width, png.height], [width, height]);
+  }
+  assert.deepEqual(
+    readdirSync(previews).filter((f) => f.startsWith("overview")),
+    ["overview.html"],
+  );
+  const page = html();
+  assert.match(page, />3 views</);
+  assert.match(page, /Today · Desktop/);
+  assert.match(page, /Today · Mobile/);
+  assert.ok(page.includes("Übersicht &amp; &lt;script&gt;{{rows}}&lt;/script&gt;"));
+  assert.match(page, /default-src 'none'/);
+  assert.doesNotMatch(page, /(?:src|href)="(?!data:)|url\(["']?(?:https?:|\/)/);
+  const images = [...page.matchAll(/<img alt="" src="data:image\/svg\+xml;base64,([^"]+)"/g)];
+  assert.equal(images.length, 3);
+  for (const [i, [, data]] of images.entries()) {
+    const svg = Buffer.from(data, "base64").toString();
+    assert.ok(svg.includes(`viewBox="0 0 ${sizes[i].join(" ")}"`));
+    assert.doesNotMatch(svg, /<text|<image/);
+    // A radius of 12 must clamp to 4 on the 8px-high progress segment.
+    assert.match(svg, /M44 302L[^"]+L44 310Q40 310 40 306[^"]*Q40 302 44 302Z/);
+    assert.match(svg, /<path fill="#1D1D1F" d="M/i);
+  }
+  run("edit", { id: "view-0", base: 3, operations: [update("screen", { name: "Tomorrow" })] });
+  assert.match(html(), /Tomorrow/);
+  assert.doesNotMatch(html(), /Today · Desktop/);
+});
+
+test("overview SVG matches PNG for layer-blur and drop-shadow effects", async (t) => {
+  const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+  const { run, dir } = workspace(t);
+  run("edit", {
+    id: "effects",
+    base: 0,
+    operations: [
+      {
+        op: "insert",
+        parentId: "root_main",
+        node: {
+          type: "frame",
+          id: "screen",
+          name: "Soft edges",
+          x: 120,
+          y: -40,
+          width: 480,
+          height: 180,
+          fills: [{ type: "solid", color: "#ffffff" }],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          id: "blurred",
+          type: "rect",
+          name: "Blurred",
+          x: 40,
+          y: 40,
+          width: 100,
+          height: 100,
+          fills: [{ type: "solid", color: "#0067cc" }],
+          effects: [{ type: "layer-blur", radius: 6 }],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          id: "shadowed",
+          type: "rect",
+          name: "Shadowed",
+          x: 200,
+          y: 40,
+          width: 100,
+          height: 100,
+          fills: [{ type: "solid", color: "#0067cc" }],
+          strokes: [{ color: "#111111", width: 2 }],
+          effects: [
+            {
+              type: "drop-shadow",
+              color: "rgba(0,0,0,0.8)",
+              offsetX: 8,
+              offsetY: 12,
+              blur: 16,
+            },
+          ],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          id: "both",
+          type: "rect",
+          name: "Both",
+          x: 350,
+          y: 40,
+          width: 80,
+          height: 80,
+          rotation: 15,
+          fills: [{ type: "solid", color: "#0067cc" }],
+          effects: [
+            { type: "layer-blur", radius: 4 },
+            {
+              type: "drop-shadow",
+              color: "rgba(0,0,0,0.6)",
+              offsetX: 6,
+              offsetY: 8,
+              blur: 12,
+            },
+          ],
+        },
+      },
+    ],
+  });
+  const html = readFileSync(join(dir, "previews/overview.html"), "utf8");
+  const [, data] = html.match(/src="data:image\/svg\+xml;base64,([^"]+)"/);
+  const svg = Buffer.from(data, "base64").toString("utf8");
+  assert.match(svg, /<feGaussianBlur /);
+  assert.match(svg, /<feOffset /);
+  assert.doesNotMatch(svg, /duka-fx:/);
+  const draw = async (source) => {
+    const img = await loadImage(source);
+    const ctx = createCanvas(480, 180).getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    return ctx;
+  };
+  const png = await draw(join(dir, "previews/screens/effects.png"));
+  const vec = await draw(Buffer.from(svg));
+  const points = [
+    [90, 90], // center of layer-blur rect
+    [36, 90], // outer blur edge
+    [39, 90], // blur border
+    [42, 90], // inner blur edge
+    [250, 90], // center of drop-shadow rect
+    [301, 90], // sharp stroke edge
+    [307, 90], // shadow core
+    [312, 90], // soft shadow falloff
+    [318, 90], // outer shadow fade
+    [250, 156], // bottom shadow falloff
+    [390, 80], // center of rotated blur+shadow rect
+    [438, 92], // rotated shadow edge
+  ];
+  for (const [x, y] of points) {
+    const a = png.getImageData(x, y, 1, 1).data;
+    const b = vec.getImageData(x, y, 1, 1).data;
+    for (let ch = 0; ch < 3; ch++) {
+      assert.ok(
+        Math.abs(a[ch] - b[ch]) <= 8,
+        `pixel (${x},${y}) ch ${ch}: png=${a[ch]} svg=${b[ch]}`,
+      );
+    }
+  }
+  // Confirm blurred rect is blue in the center and shadow softens across the edge.
+  assert.ok(vec.getImageData(90, 90, 1, 1).data[0] < 10);
+  assert.ok(vec.getImageData(90, 90, 1, 1).data[2] > 190);
+  const s1 = vec.getImageData(307, 90, 1, 1).data[0];
+  const s2 = vec.getImageData(312, 90, 1, 1).data[0];
+  const s3 = vec.getImageData(318, 90, 1, 1).data[0];
+  assert.ok(s1 < s2 && s2 < s3 && s3 < 255, `soft shadow: ${s1}, ${s2}, ${s3}`);
 });

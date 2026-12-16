@@ -128,7 +128,7 @@ The **agent** interprets your request. The **skills** describe how to design, re
 | `design-system.json` | Named colors, typography, spacing, radii and shadows |
 | `components/` | Reusable frames such as a sidebar |
 | `screens/` | Current resolved vector documents |
-| `previews/` | Overviews, individual screen previews and comparisons |
+| `previews/` | Interactive `overview.html`, individual PNGs and comparisons |
 | `history/` | Editable source, resolved design, preview, SVG and audit per revision |
 | `approvals/` | Receipts for exact versions and document hashes |
 
@@ -168,7 +168,11 @@ node /path/to/duka/dist/duka.mjs init
 node /path/to/duka/dist/duka.mjs edit /path/to/duka/examples/dashboard.json
 ```
 
-Open `.duka/previews/overview.png` to see the result. For release maintainers, the approved v0.1.3 tag triggers a draft with the packages. Review them before publication.
+Open `.duka/previews/overview.html` in a browser. The file contains every latest view, including drafts, with embedded vector previews and fonts. You can copy it anywhere and open it offline. Select a view, scroll or pinch to zoom, then drag to pan. With the preview focused, use `+`, `-`, `0` (fit) and the arrow keys. Select **Overview** or press Escape to return.
+
+Individual PNGs remain in `.duka/previews/screens/`. Older engines such as v0.1.3 produce PNG overview sheets. Existing sheets stay on disk when the new engine writes the HTML file.
+
+For release maintainers, the approved v0.1.3 tag triggers a draft with the packages. Review them before publication.
 
 ## Contributing
 
