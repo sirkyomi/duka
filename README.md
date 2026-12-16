@@ -6,7 +6,7 @@
 
 [Quick start](#quick-start) · [Example workflow](#your-first-design) · [Engine reference](skills/duka/references/engine.md) · [Troubleshooting](#troubleshooting) · [Live demos](https://duka.regbr.de/#examples)
 
-> [Website](https://duka.regbr.de/) · [Download v0.1.3](https://github.com/Sirkyomi/duka/releases/tag/v0.1.3)
+> [Website](https://duka.regbr.de/) · [Download v0.2.0](https://github.com/Sirkyomi/duka/releases/tag/v0.2.0)
 
 ## Quick start
 
@@ -22,7 +22,7 @@ npx skills@latest add Sirkyomi/duka --skill duka --skill duka-init -g
 
 The skills follow `main` and specify a released engine version. If you previously installed globally with a version tag, run the command above once to switch. [Switching from a project installation or a pinned version](docs/installation.md#switch-from-an-older-installation).
 
-[Supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) include Codex and Claude Code. If your client is missing or you prefer to skip npx, copy the complete [duka and duka-init folders](https://github.com/Sirkyomi/duka/tree/v0.1.3/skills) to its skills directory. For OpenBot, import each skill with its scripts and references.
+[Supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) include Codex and Claude Code. If your client is missing or you prefer to skip npx, copy the complete [duka and duka-init folders](https://github.com/Sirkyomi/duka/tree/v0.2.0/skills) to its skills directory. For OpenBot, import each skill with its scripts and references.
 
 ### 2. Open your project and send this in the agent chat
 
@@ -42,12 +42,12 @@ npx skills update -g
 
 Restart your agent and run `/duka-init` in the project to load the matching engine. For duka alone, repeat step 1 instead. See the [installation and update guide](docs/installation.md) for project-only updates and offline setup.
 
-Version 0.1.3 aligns PNG text baselines with SVG. Saved previews stay unchanged. To refresh one, ask your agent to render the latest screen as a new revision without moving layers. Check any manual offsets added for older previews.
+Version 0.2.0 writes an interactive offline overview at `.duka/previews/overview.html` with embedded vector previews, zoom and pan instead of PNG overview sheets. Existing screen PNGs and older overview sheets stay in place.
 
 <details>
 <summary>Offline installation and manual downloads</summary>
 
-Copy both skill folders from the same release. Download your archive and the corresponding `.sha256` file from [v0.1.3](https://github.com/Sirkyomi/duka/releases/tag/v0.1.3).
+Copy both skill folders from the same release. Download your archive and the corresponding `.sha256` file from [v0.2.0](https://github.com/Sirkyomi/duka/releases/tag/v0.2.0).
 
 | Your machine | Artifact |
 | --- | --- |
@@ -172,7 +172,7 @@ Open `.duka/previews/overview.html` in a browser. The file contains every latest
 
 Individual PNGs remain in `.duka/previews/screens/`. Older engines such as v0.1.3 produce PNG overview sheets. Existing sheets stay on disk when the new engine writes the HTML file.
 
-For release maintainers, the approved v0.1.3 tag triggers a draft with the packages. Review them before publication.
+For release maintainers, the approved v0.2.0 tag triggers a draft with the packages. Review them before publication.
 
 ## Contributing
 
