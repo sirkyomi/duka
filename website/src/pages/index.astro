@@ -252,6 +252,15 @@ const tasks = [
                     <div class="progress-fill" id="progress-fill"></div>
                   </div>
 
+                  <!-- Generating scan-beam overlay (matches engine/live.html) -->
+                  <div class="gen-scan-clip" aria-hidden="true">
+                    <div class="gen-scan-beam"></div>
+                  </div>
+                  <div class="gen-pill" aria-hidden="true">
+                    <span class="gen-pulse-dot"></span>
+                    <span>Generating &middot; #progress_strip</span>
+                  </div>
+
                   <!-- Blueprint pointer cursor -->
                   <svg class="stage-cursor" id="stage-cursor" width="18" height="20" viewBox="0 0 18 20" fill="none" aria-hidden="true">
                     <path d="M2 1.5L15.5 10.5L9.2 11.8L6.2 18L2 1.5Z" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.5" stroke-linejoin="round" />
@@ -285,6 +294,17 @@ const tasks = [
                       stroke-linejoin="round"
                     />
                   </svg>
+                </div>
+
+                <!-- Phase 2b: Agent Generating Strip -->
+                <div class="gen-bar" id="gen-bar" aria-hidden="true">
+                  <div class="gen-bar-left">
+                    <span class="gen-pulse-dot"></span>
+                    <span class="gen-bar-label">Agent updating #progress_strip</span>
+                  </div>
+                  <div class="gen-bar-track">
+                    <div class="gen-bar-fill"></div>
+                  </div>
                 </div>
 
                 <!-- Phase 3: Live Diff Bar -->

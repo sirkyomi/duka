@@ -1,4 +1,4 @@
-type Phase = 'prompt' | 'point' | 'sketch' | 'updated'
+type Phase = 'prompt' | 'point' | 'sketch' | 'generating' | 'updated'
 
 const LOOP_MS = 18000
 const PROMPT_TEXT = 'Design a calm daily task app for Takt'
@@ -34,9 +34,10 @@ let lastFrame = performance.now()
 let currentPhase: Phase | null = null
 
 function phaseForTime(ms: number): Phase {
-  if (ms < 4000) return 'prompt'
-  if (ms < 7500) return 'point'
-  if (ms < 11500) return 'sketch'
+  if (ms < 3800) return 'prompt'
+  if (ms < 6800) return 'point'
+  if (ms < 10500) return 'sketch'
+  if (ms < 13500) return 'generating'
   return 'updated'
 }
 
@@ -84,6 +85,14 @@ function applyPhase(phase: Phase) {
     if (progressPct) progressPct.textContent = '25%'
     if (darkroomCmd) darkroomCmd.textContent = 'Sketching note on #progress_strip'
     if (darkroomStatus) darkroomStatus.textContent = 'Sending to local agent...'
+  } else if (phase === 'generating') {
+    if (revEl) revEl.textContent = 'rev 6 -> 7'
+    if (metaRightDesktop) metaRightDesktop.textContent = 'Generating...'
+    if (targetBadge) targetBadge.textContent = 'Generating rev 7...'
+    if (progressLabel) progressLabel.textContent = '2 of 8 completed'
+    if (progressPct) progressPct.textContent = '25%'
+    if (darkroomCmd) darkroomCmd.textContent = '"Make progress bar thicker and show 40%"'
+    if (darkroomStatus) darkroomStatus.textContent = 'Generating updated preview...'
   } else {
     if (revEl) revEl.textContent = 'rev 7'
     if (metaRightDesktop) metaRightDesktop.textContent = 'Zoom 100%'
@@ -110,7 +119,7 @@ function renderFrame(ms: number) {
   }
 
   if (phase === 'sketch') {
-    const progress = Math.max(0, Math.min(1, (ms - 7900) / 1800))
+    const progress = Math.max(0, Math.min(1, (ms - 7100) / 1700))
     const chars = reducedMotion ? SKETCH_TEXT.length : Math.max(1, Math.round(progress * SKETCH_TEXT.length))
     if (sketchTypedEl) sketchTypedEl.textContent = SKETCH_TEXT.slice(0, chars)
   } else {
@@ -152,20 +161,22 @@ pauseBtn?.addEventListener('click', () => setPaused(!paused))
 for (const btn of phaseButtons) {
   btn.addEventListener('click', () => {
     const target = btn.dataset.jumpPhase as Phase | undefined
-    if (target === 'point') jumpTo(4200)
-    else if (target === 'sketch') jumpTo(9800)
+    if (target === 'point') jumpTo(4000)
+    else if (target === 'sketch') jumpTo(8800)
     else if (target === 'updated') jumpTo(14000)
   })
 }
 
-restoreBtn?.addEventListener('click', () => jumpTo(9800))
+restoreBtn?.addEventListener('click', () => jumpTo(8800))
 
+let acceptTimer: number | undefined
 acceptBtn?.addEventListener('click', () => {
   if (!acceptBtn) return
-  const prev = acceptBtn.textContent
+  if (acceptTimer !== undefined) window.clearTimeout(acceptTimer)
   acceptBtn.textContent = 'Pinned rev 7'
-  window.setTimeout(() => {
-    if (acceptBtn) acceptBtn.textContent = prev
+  acceptTimer = window.setTimeout(() => {
+    if (acceptBtn) acceptBtn.textContent = 'Accept rev 7'
+    acceptTimer = undefined
   }, 1400)
 })
 
