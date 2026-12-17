@@ -4,9 +4,9 @@
 
 **Point. Sketch. Ship live.** One slash command creates real `.duka` screens and opens live mode automatically. Click any element in your browser, sketch or write feedback, watch your AI agent update the files in place, and build from the exact revision you approve. Each screen stays editable in your project, even when you switch agents.
 
-[Quick start](#quick-start) · [Workflow](#your-first-design) · [What's new in v0.3.0](#whats-new-in-v030) · [Engine reference](skills/duka/references/engine.md) · [Troubleshooting](#troubleshooting)
+[Quick start](#quick-start) · [Workflow](#your-first-design) · [What's new in v0.4.0](#whats-new-in-v040) · [Engine reference](skills/duka/references/engine.md) · [Troubleshooting](#troubleshooting)
 
-> [Website](https://duka.regbr.de/) · [Download v0.3.0](https://github.com/Sirkyomi/duka/releases/tag/v0.3.0)
+> [Website](https://duka.regbr.de/) · [Download v0.4.0](https://github.com/Sirkyomi/duka/releases/tag/v0.4.0)
 
 ## Quick start
 
@@ -20,7 +20,7 @@ Use Git and Node.js 22.20+ with npm and npx. Run this in your terminal, choose y
 npx skills@latest add Sirkyomi/duka --skill duka -g
 ```
 
-The skill follows `main` and pins a released engine version (`v0.3.0`). **Migrating from an older two-skill setup?** Remove the retired setup skill in your agent's skill manager (or run `npx skills remove duka-init -g`) and run the single-skill command above — `/duka` now handles setup and live preview automatically. See [switching from an older installation](docs/installation.md#switch-from-an-older-installation).
+The skill follows `main` and pins a released engine version (`v0.4.0`). **Migrating from an older two-skill setup?** Remove the retired setup skill in your agent's skill manager (or run `npx skills remove duka-init -g`) and run the single-skill command above — `/duka` now handles setup and live preview automatically. See [switching from an older installation](docs/installation.md#switch-from-an-older-installation).
 
 [Supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) include Codex and Claude Code. If your client is missing or you prefer to skip `npx`, copy the complete [duka skill folder](https://github.com/Sirkyomi/duka/tree/main/skills/duka) into its skills directory. For OpenBot, import the `duka` skill with its scripts and references.
 
@@ -33,7 +33,7 @@ The skill follows `main` and pins a released engine version (`v0.3.0`). **Migrat
 On the first run, `/duka` automatically:
 
 1. Detects your OS and CPU architecture (`macOS` Apple silicon or Intel, `Linux x64` with glibc, or `Windows x64`).
-2. Downloads the matching `v0.3.0` engine archive over HTTPS (no GitHub login required) and verifies its SHA-256 checksum before extraction.
+2. Downloads the matching `v0.4.0` engine archive over HTTPS (no GitHub login required) and verifies its SHA-256 checksum before extraction.
 3. Initializes `.duka/project.json` in your project.
 4. Designs and renders your screens, runs layout/contrast and anti-slop checks, and launches the local live preview server (`http://127.0.0.1:<port>`) in the background.
 
@@ -50,7 +50,7 @@ Restart your agent and run `/duka` in your project to load the matching engine. 
 <details>
 <summary>Offline installation and manual downloads</summary>
 
-Copy the `skills/duka` folder from the same release. Download your archive and its matching `.sha256` file from [v0.3.0](https://github.com/Sirkyomi/duka/releases/tag/v0.3.0).
+Copy the `skills/duka` folder from the same release. Download your archive and its matching `.sha256` file from [v0.4.0](https://github.com/Sirkyomi/duka/releases/tag/v0.4.0).
 
 | Your machine | Artifact |
 | --- | --- |
@@ -77,13 +77,12 @@ For a graphical client, set the variable in its environment and restart it. The 
 
 </details>
 
-## What's new in v0.3.0
+## What's new in v0.4.0
 
-- **Single `/duka` standard flow:** Setup, rendering, and local live preview all happen from one command (`/duka <prompt>` or `/duka`). No separate init or live commands needed.
-- **Interactive live browser feedback (`Point. Sketch. Ship live.`):** Click any element in the local live preview, sketch or type a change note, watch the agent generate an updated revision in place with a live scanning overlay, inspect the diff, and **Restore** or **Accept**.
-- **v4 anti-slop craft & review gate:** Built-in 5-line Art Direction brief, no-card-first layout rules, light-physics surface ladder, and a 6-point anti-slop review gate alongside the technical audit (`>= 85/100`).
-- **Bundled editorial & display typography:** `Instrument Serif` (400) and `Plus Jakarta Sans` (400–700) are now bundled directly in the local engine alongside `IBM Plex Sans`, `IBM Plex Mono`, and `Geist` (all SIL OFL 1.1) for pixel-accurate offline PNG, SVG, and `overview.html` rendering.
-- **Portable multi-project live server:** Detached background startup works on Linux, macOS, and Windows and binds a free local port (`--port 0`) automatically so multiple projects never collide.
+- **Light `v6a` overview & live views:** Rebuilt `overview.html` and `live.html` in the light Swiss-poster palette (`IBM Plex Sans` / `IBM Plex Mono`, without the dark wave background) to match the website, including a portrait SVG overflow fix in overview cards.
+- **Direct agent return channel (`live-wait` / `live-complete`):** Added SSE-based `duka live-wait` (with 15s keepalive, instant auto-ack, duplicate-claim guard, and optional `--stream`) and `duka live-complete` so a running agent receives and confirms browser feedback directly instead of hitting the 10-second timeout.
+- **Connection status & `Copy for chat` fallback:** `live.html` now shows `agent ready` / `no agent`, switches automatically to `Copy for chat` (with reload-persistent `Ready to copy` / `Copied for chat` state) when no listener is active, and keeps the status badge synced when listeners disconnect.
+- **README & packaging fixes:** Refreshed `cover.png` and `workflow.gif` screenshots and fixed the third-party licenses path in the README.
 
 ## Your first design
 
@@ -188,7 +187,7 @@ node /path/to/duka/dist/duka.mjs edit /path/to/duka/examples/dashboard.json
 
 Open `.duka/previews/overview.html` in a browser to inspect embedded vector previews and bundled fonts offline (zoom, pan, `+`/`-`/`0`, arrow keys, `Escape` to return to overview). Individual PNGs are written to `.duka/previews/screens/`.
 
-For release maintainers: pushing the approved `v0.3.0` tag after merging to `main` triggers `.github/workflows/ci.yml` (`Engine/release`), which builds the platform packages and creates a GitHub draft release for final review and publication.
+For release maintainers: pushing the approved `v0.4.0` tag after merging to `main` triggers `.github/workflows/ci.yml` (`Engine/release`), which builds the platform packages and creates a GitHub draft release for final review and publication.
 
 ## Contributing
 
