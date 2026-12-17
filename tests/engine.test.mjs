@@ -1,10 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
+  unlinkSync,
   writeFileSync,
   existsSync,
 } from "node:fs";
@@ -1114,5 +1117,530 @@ test("live-wait defers timeout while an ack request is in flight", async (t) => 
       sseRes?.end();
     } catch {}
     await new Promise((r) => mock.close(r));
+  }
+});
+
+test("live server accepts targetRegion without nodeId, validates variants 1..4, and forwards them to live-wait", async (t) => {
+  const { run, dir } = workspace(t);
+  const cwd = resolve(dir, "..");
+  run("edit", sample);
+
+  const live = await startLive(cwd, ["--ack-timeout", "5000"]);
+  try {
+    // Missing both nodeId and targetRegion -> 400.
+    const missing = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ screenId: sample.id, prompt: "No target" }),
+    });
+    assert.equal(missing.status, 400);
+
+    // Invalid targetRegion -> 400.
+    for (const badRegion of [
+      "nope",
+      { x: 10, y: 10, width: 0, height: 20 },
+      { x: 10, y: 10, width: -5, height: 20 },
+      { x: 99999, y: 99999, width: 50, height: 50 },
+    ]) {
+      const res = await fetch(live.url + "/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          screenId: sample.id,
+          targetRegion: badRegion,
+          prompt: "Bad region",
+        }),
+      });
+      assert.equal(res.status, 400, `expected 400 for ${JSON.stringify(badRegion)}`);
+    }
+
+    // Invalid variants -> 400.
+    for (const badVariants of [0, 5, -1, 1.5, "2", true]) {
+      const res = await fetch(live.url + "/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          screenId: sample.id,
+          nodeId: "title",
+          variants: badVariants,
+          prompt: "Bad variants",
+        }),
+      });
+      assert.equal(res.status, 400, `expected 400 for variants=${JSON.stringify(badVariants)}`);
+    }
+
+    // Start live-wait and submit a pure region request (no nodeId) with variants=3.
+    const waitProc = spawn(
+      process.execPath,
+      [resolve("dist/duka.mjs"), "live-wait", "--timeout", "3"],
+      { cwd, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let waitOut = "";
+    let waitErr = "";
+    waitProc.stdout.on("data", (c) => (waitOut += c.toString()));
+    waitProc.stderr.on("data", (c) => (waitErr += c.toString()));
+    const waitDone = new Promise((r) => waitProc.once("exit", (code) => r(code)));
+
+    for (let i = 0; i < 40; i++) {
+      const s = await fetch(live.url + "/api/state").then((r) => r.json());
+      if (s.agentConnected) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+
+    const fbRes = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: sample.id,
+        nodeId: null,
+        targetRegion: { x: 24, y: 30, width: 120, height: 48 },
+        nodeIds: ["title"],
+        variants: 3,
+        prompt: "Explore 3 compact header styles",
+        sketches: [{ id: 1, points: [[24, 30], [144, 78]], bounds: { x: 24, y: 30, width: 120, height: 48 } }],
+      }),
+    });
+    assert.equal(fbRes.status, 201);
+    const { request } = await fbRes.json();
+    assert.equal(request.nodeId, null);
+    assert.deepEqual(request.targetRegion, { x: 24, y: 30, width: 120, height: 48 });
+    assert.deepEqual(request.nodeIds, ["title"]);
+    assert.equal(request.variants, 3);
+
+    const code = await waitDone;
+    assert.equal(code, 0, waitErr);
+    const evt = JSON.parse(waitOut.trim());
+    assert.equal(evt.event, "feedback");
+    assert.equal(evt.request.nodeId, null);
+    assert.deepEqual(evt.request.targetRegion, { x: 24, y: 30, width: 120, height: 48 });
+    assert.deepEqual(evt.request.nodeIds, ["title"]);
+    assert.equal(evt.request.variants, 3);
+    assert.match(evt.structuredRequest, /Target region: x=24, y=30, width=120, height=48/);
+    assert.match(evt.structuredRequest, /Captured elements: title/);
+    assert.match(evt.structuredRequest, /Variants: 3/);
+    assert.match(evt.structuredRequest, new RegExp(`Request ID: ${request.id}`));
+    assert.match(evt.structuredRequest, /live-complete/);
+    assert.doesNotMatch(evt.structuredRequest, /Element: screen/);
+
+    // Check HTML structure: bottom dock with variants 1..4, no mode-switch in detail-header.
+    const html = await fetch(live.url + "/").then((r) => r.text());
+    assert.match(html, /id="tool-dock"/);
+    assert.match(html, /id="variant-group"/);
+    assert.match(html, /id="review-variants"/);
+    const headerMatch = html.match(/<div class="detail-header">[\s\S]*?<\/div>\s*<\/div>/);
+    assert.ok(headerMatch);
+    assert.doesNotMatch(headerMatch[0], /id="mode-select"/);
+    assert.doesNotMatch(headerMatch[0], /id="mode-sketch"/);
+
+    await fetch(`${live.url}/api/feedback/${request.id}/cancel`, { method: "POST" });
+  } finally {
+    await live.stop();
+  }
+});
+
+test("live multi-variant review stages temp files in liveDir, switches V1..V3, persists Accept, restores Discard, and falls back for 1 variant", async (t) => {
+  const { run, dir } = workspace(t);
+  const cwd = resolve(dir, "..");
+  run("edit", sample);
+
+  const screenFile = join(dir, `screens/${sample.id}.duka`);
+  const baseDoc = run("read", { id: sample.id }).document;
+  const makeVariantDoc = (text) => {
+    const copy = structuredClone(baseDoc);
+    copy.nodes.title.content = text;
+    return copy;
+  };
+
+  const live = await startLive(cwd, ["--ack-timeout", "5000"]);
+  try {
+    // 1. Cycle: 3 variants -> switch to V2 -> Accept persists V2 and cleans up temp dir.
+    const beforeAcceptBytes = readFileSync(screenFile);
+    const fb1 = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: sample.id,
+        targetRegion: { x: 10, y: 10, width: 100, height: 40 },
+        variants: 3,
+        prompt: "Try 3 title variants",
+      }),
+    }).then((r) => r.json());
+    const reqId1 = fb1.request.id;
+
+    await fetch(live.url + "/api/agent/ack", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: reqId1 }),
+    });
+
+    // Invalid complete payloads must return 400 and leave no temp folder.
+    const badPath = await fetch(live.url + "/api/agent/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestId: reqId1,
+        variants: [{ path: "../outside.duka" }],
+      }),
+    });
+    assert.equal(badPath.status, 400);
+    assert.equal(existsSync(join(dir, "live/variants", reqId1)), false);
+
+    const tooMany = await fetch(live.url + "/api/agent/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestId: reqId1,
+        variants: [1, 2, 3, 4, 5].map((n) => ({ document: makeVariantDoc(`V${n}`) })),
+      }),
+    });
+    assert.equal(tooMany.status, 400);
+
+    // Complete via live-complete stdin with 3 variants.
+    const comp = spawnSync(
+      process.execPath,
+      [resolve("dist/duka.mjs"), "live-complete", "-"],
+      {
+        cwd,
+        input: JSON.stringify({
+          requestId: reqId1,
+          summary: "Three title options",
+          variants: [
+            { id: "v1", summary: "Option one", document: makeVariantDoc("Alpha") },
+            { id: "v2", summary: "Option two", document: makeVariantDoc("Beta") },
+            { id: "v3", summary: "Option three", document: makeVariantDoc("Gamma") },
+          ],
+        }),
+        encoding: "utf8",
+      },
+    );
+    assert.equal(comp.status, 0, comp.stderr);
+    const compData = JSON.parse(comp.stdout);
+    assert.equal(compData.request.status, "review");
+    assert.equal(compData.request.reviewVariants.length, 3);
+
+    // Temp files live under .duka/live/variants/<reqId1>/; main .duka screen is untouched!
+    assert.ok(existsSync(join(dir, "live/variants", reqId1, "v1.duka")));
+    assert.ok(existsSync(join(dir, "live/variants", reqId1, "v2.duka")));
+    assert.ok(existsSync(join(dir, "live/variants", reqId1, "v3.duka")));
+    assert.equal(Buffer.compare(beforeAcceptBytes, readFileSync(screenFile)), 0);
+
+    // Browser state includes svgDataUrl for all 3 variants.
+    const stReview = await fetch(live.url + "/api/state").then((r) => r.json());
+    assert.equal(stReview.activeRequest.activeVariantIndex, 0);
+    assert.equal(stReview.activeRequest.reviewVariants.length, 3);
+    assert.match(stReview.activeRequest.reviewVariants[1].svgDataUrl, /^data:image\/svg\+xml;base64,/);
+
+    // Switch to V2 (index 1).
+    const sw = await fetch(`${live.url}/api/feedback/${reqId1}/variant`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ index: 1 }),
+    });
+    assert.equal(sw.status, 200);
+    assert.equal((await sw.json()).activeVariantIndex, 1);
+
+    // Accept active variant (V2 -> "Beta").
+    const acc = await fetch(`${live.url}/api/feedback/${reqId1}/accept`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    }).then((r) => r.json());
+    assert.equal(acc.status, "accepted");
+    assert.equal(acc.activeVariantIndex, 1);
+    assert.equal(run("read", { id: sample.id }).document.nodes.title.content, "Beta");
+    assert.equal(existsSync(join(dir, "live/variants", reqId1)), false);
+
+    // 2. Cycle: variants=2 with intermediate disk edit (must NOT auto-enter review) -> Discard restores exact bytes.
+    const beforeDiscardBytes = readFileSync(screenFile);
+    const fb2 = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: sample.id,
+        targetRegion: { x: 10, y: 10, width: 100, height: 40 },
+        variants: 2,
+        prompt: "Try 2 variants and discard",
+      }),
+    }).then((r) => r.json());
+    const reqId2 = fb2.request.id;
+    await fetch(live.url + "/api/agent/ack", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: reqId2 }),
+    });
+
+    const revBeforeEdit = run("list").revision;
+    run("edit", {
+      id: sample.id,
+      base: revBeforeEdit,
+      operations: [update("title", { content: "Intermediate" })],
+    });
+    const stMid = await fetch(live.url + "/api/state").then((r) => r.json());
+    assert.equal(stMid.activeRequest.status, "generating", "variants > 1 must wait for complete");
+
+    await fetch(live.url + "/api/agent/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestId: reqId2,
+        variants: [
+          { document: makeVariantDoc("Draft A") },
+          { document: makeVariantDoc("Draft B") },
+        ],
+      }),
+    });
+    assert.ok(existsSync(join(dir, "live/variants", reqId2, "v1.duka")));
+
+    const disc = await fetch(`${live.url}/api/feedback/${reqId2}/discard`, {
+      method: "POST",
+    }).then((r) => r.json());
+    assert.equal(disc.status, "discarded");
+    assert.equal(Buffer.compare(beforeDiscardBytes, readFileSync(screenFile)), 0);
+    assert.equal(existsSync(join(dir, "live/variants", reqId2)), false);
+
+    // 3. Cycle: requested variants=3, agent delivers only 1 -> single-review fallback, Accept persists.
+    const fb3 = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: sample.id,
+        targetRegion: { x: 10, y: 10, width: 100, height: 40 },
+        variants: 3,
+        prompt: "Only one delivered",
+      }),
+    }).then((r) => r.json());
+    const reqId3 = fb3.request.id;
+    const comp3 = await fetch(live.url + "/api/agent/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestId: reqId3,
+        variants: [{ summary: "Only option", document: makeVariantDoc("Solo") }],
+      }),
+    }).then((r) => r.json());
+    assert.equal(comp3.request.status, "review");
+    assert.equal(comp3.request.reviewVariants.length, 1);
+
+    await fetch(`${live.url}/api/feedback/${reqId3}/accept`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    assert.equal(run("read", { id: sample.id }).document.nodes.title.content, "Solo");
+    assert.equal(existsSync(join(dir, "live/variants", reqId3)), false);
+  } finally {
+    await live.stop();
+  }
+});
+
+test("live server review fixes: negative targetRegion clipping, variant path safety, atomic staging, and accept concurrency", async (t) => {
+  const { request: httpRequest } = await import("node:http");
+  const { run, dir } = workspace(t);
+  const cwd = resolve(dir, "..");
+  run("edit", sample);
+
+  const baseDoc = run("read", { id: sample.id }).document;
+  const makeVariantDoc = (text) => {
+    const copy = structuredClone(baseDoc);
+    copy.nodes.title.content = text;
+    return copy;
+  };
+
+  const live = await startLive(cwd, ["--ack-timeout", "5000"]);
+  try {
+    // 1. Negative targetRegion: completely outside -> 400; partially outside -> clipped.
+    for (const bad of [
+      { x: -50, y: 10, width: 20, height: 20 },
+      { x: 10, y: -50, width: 20, height: 20 },
+    ]) {
+      const res = await fetch(live.url + "/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ screenId: sample.id, targetRegion: bad, prompt: "Out" }),
+      });
+      assert.equal(res.status, 400);
+    }
+    const clippedRes = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: sample.id,
+        targetRegion: { x: -10, y: -5, width: 30, height: 25 },
+        variants: 2,
+        prompt: "Clipped",
+      }),
+    });
+    assert.equal(clippedRes.status, 201);
+    const { request: req1 } = await clippedRes.json();
+    assert.deepEqual(req1.targetRegion, { x: 0, y: 0, width: 20, height: 20 });
+
+    // 2. Variant path safety: directories, symlinks outside .duka, symlinked dirs, and oversized files -> 400.
+    const outsideDir = join(cwd, "outside");
+    mkdirSync(outsideDir, { recursive: true });
+    const outsideFile = join(outsideDir, "ext.duka");
+    writeFileSync(outsideFile, JSON.stringify(makeVariantDoc("External")));
+    symlinkSync(outsideFile, join(dir, "live/link.duka"));
+    symlinkSync(outsideDir, join(dir, "live/linkdir"));
+    const hugeFile = join(dir, "live/huge.duka");
+    writeFileSync(hugeFile, Buffer.alloc(8 * 1024 * 1024 + 1));
+
+    for (const badPath of [
+      ".duka",
+      ".duka/live",
+      ".duka/live/link.duka",
+      ".duka/live/linkdir/ext.duka",
+      ".duka/live/huge.duka",
+    ]) {
+      const res = await fetch(live.url + "/api/agent/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestId: req1.id, variants: [{ path: badPath }] }),
+      });
+      assert.equal(res.status, 400, `expected 400 for path=${badPath}`);
+    }
+    rmSync(hugeFile, { force: true });
+
+    // 3. Atomic staging: failed second complete keeps active variants; reusing own reqDir path succeeds.
+    const okComp = await fetch(live.url + "/api/agent/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestId: req1.id,
+        variants: [
+          { document: makeVariantDoc("Alpha") },
+          { document: makeVariantDoc("Beta") },
+        ],
+      }),
+    });
+    assert.equal(okComp.status, 200);
+
+    const badRetry = await fetch(live.url + "/api/agent/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestId: req1.id,
+        variants: [{ path: "../does-not-exist.duka" }],
+      }),
+    });
+    assert.equal(badRetry.status, 400);
+    assert.ok(existsSync(join(dir, "live/variants", req1.id, "v1.duka")));
+    assert.ok(existsSync(join(dir, "live/variants", req1.id, "v2.duka")));
+    const leftovers = readdirSync(join(dir, "live/variants")).filter(
+      (n) => n.includes(".tmp-") || n.includes(".old-"),
+    );
+    assert.deepEqual(leftovers, []);
+
+    const selfReuse = await fetch(live.url + "/api/agent/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestId: req1.id,
+        variants: [{ path: `.duka/live/variants/${req1.id}/v2.duka` }],
+      }),
+    });
+    assert.equal(selfReuse.status, 200);
+
+    // 4a. While accept is in flight (blocked on .lock), cancel/variant/complete/accept return 409.
+    const revBeforeAccept = run("list").revision;
+    const lockFile = join(dir, ".lock");
+    writeFileSync(lockFile, "99999");
+    let accept1Promise;
+    try {
+      accept1Promise = fetch(`${live.url}/api/feedback/${req1.id}/accept`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      await new Promise((r) => setTimeout(r, 120));
+      const [cRes, vRes, compRes, a2Res] = await Promise.all([
+        fetch(`${live.url}/api/feedback/${req1.id}/cancel`, { method: "POST" }),
+        fetch(`${live.url}/api/feedback/${req1.id}/variant`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ index: 0 }),
+        }),
+        fetch(`${live.url}/api/agent/complete`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ requestId: req1.id, summary: "Late" }),
+        }),
+        fetch(`${live.url}/api/feedback/${req1.id}/accept`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        }),
+      ]);
+      assert.equal(cRes.status, 409);
+      assert.equal(vRes.status, 409);
+      assert.equal(compRes.status, 409);
+      assert.equal(a2Res.status, 409);
+    } finally {
+      if (existsSync(lockFile)) unlinkSync(lockFile);
+    }
+    const accept1Res = await accept1Promise;
+    assert.equal(accept1Res.status, 200);
+    assert.equal(run("read", { id: sample.id }).document.nodes.title.content, "Beta");
+    assert.equal(run("list").revision, revBeforeAccept + 1);
+
+    // 4b. Race around await readJsonBody(req): slow accept loses to concurrent accept without double-publish or 500.
+    const fb2 = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: sample.id,
+        nodeId: "title",
+        variants: 2,
+        prompt: "Race accept",
+      }),
+    }).then((r) => r.json());
+    await fetch(live.url + "/api/agent/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestId: fb2.request.id,
+        variants: [
+          { document: makeVariantDoc("Race1") },
+          { document: makeVariantDoc("Race2") },
+        ],
+      }),
+    });
+    const revBeforeRace = run("list").revision;
+    const urlObj = new URL(`${live.url}/api/feedback/${fb2.request.id}/accept`);
+    const slowAccept = new Promise((resolveStatus, rejectStatus) => {
+      const r = httpRequest(
+        {
+          hostname: urlObj.hostname,
+          port: urlObj.port,
+          path: urlObj.pathname,
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Content-Length": "2" },
+        },
+        (res) => {
+          res.resume();
+          res.on("end", () => resolveStatus(res.statusCode));
+        },
+      );
+      r.on("error", rejectStatus);
+      r.write("{");
+      setTimeout(() => r.end("}"), 150);
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    const fastAccept = await fetch(`${live.url}/api/feedback/${fb2.request.id}/accept`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    assert.equal(fastAccept.status, 200);
+    const slowStatus = await slowAccept;
+    assert.ok(slowStatus === 404 || slowStatus === 409, `expected 404/409, got ${slowStatus}`);
+    assert.equal(run("list").revision, revBeforeRace + 1);
+
+    // 5. HTML checks: multi-variant Copy for chat hint & variant-switch error preserved after finally.
+    const html = await fetch(live.url + "/").then((r) => r.text());
+    assert.match(html, /Request ID:/);
+    assert.match(html, /finish via live-complete/);
+    assert.match(html, /if \(errorMessage\) hintEl\.textContent = errorMessage;/);
+  } finally {
+    await live.stop();
   }
 });
