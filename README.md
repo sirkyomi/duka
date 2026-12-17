@@ -103,7 +103,9 @@ Open the local live URL in your browser:
 
 - **Point** at any component (for example `#progress_strip`) to inspect its bounds and tokens.
 - **Sketch** an arrow or write a short note right on the canvas (for example `"Make bar thicker & show 40%"`) and send it to your local agent.
-- **Ship live** as the agent generates the new revision in place, shows the live diff, and lets you **Restore** or **Accept** cleanly.
+- **Ship live** as the agent generates the new revision in place with a live scanning overlay, shows the diff, and lets you **Restore** or **Accept** cleanly.
+
+![Live duka workflow: /duka prompt, sketch note, generating scan-beam, and live diff](docs/images/workflow.gif)
 
 You can see this full loop in action on [duka.regbr.de](https://duka.regbr.de/).
 
@@ -114,8 +116,6 @@ You can also iterate directly in chat at any time:
 ```text
 /duka On the overview only, smooth the line, highlight June 20, and add a trend to each metric. Compare v1 with v2.
 ```
-
-![Forma sample showing the original line chart, the refined chart, and both screens together](docs/images/workflow.gif)
 
 Sample artifacts from the repo: [Original PNG](website/public/demo/before.png) · [Refined PNG](website/public/demo/after.png) · [Payments PNG](website/public/demo/payments.png) · [Editable overview `.duka`](website/public/demo/after.duka) · [Today sample `.duka`](website/public/demo/today.duka) ([PNG](website/public/demo/today.png))
 
@@ -195,4 +195,4 @@ Keep changes focused. Include a reproducible example, tests for behavior changes
 
 ## License
 
-This repository currently has no project-wide license file. Ask the owner before redistributing it. Third-party dependencies and bundled fonts retain their own licenses (see `licenses/`).
+This repository currently has no project-wide license file. Ask the owner before redistributing it. Third-party dependencies and bundled fonts retain their own licenses (see [website/public/licenses/](website/public/licenses/)).
