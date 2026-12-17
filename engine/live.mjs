@@ -170,6 +170,7 @@ function publicRequest(req) {
     prompt: req.prompt,
     quickEffects: req.quickEffects,
     sketches: req.sketches,
+    manual: Boolean(req.manual),
     status: req.status,
     summary: req.summary ?? null,
     createdAt: req.createdAt,
@@ -221,6 +222,7 @@ export async function startLiveServer(options = {}) {
   let activeRequest = null;
   let ackTimer = null;
   let lastAgentActivity = 0;
+  let lastBroadcastAgentConnected = false;
   let lastDiskSignature = "";
   let refreshTimer = null;
   let pollInterval = null;
@@ -333,7 +335,9 @@ export async function startLiveServer(options = {}) {
   }
 
   function broadcastState() {
-    sendSse(browserClients, "state", clientPayload());
+    const payload = clientPayload();
+    lastBroadcastAgentConnected = payload.agentConnected;
+    sendSse(browserClients, "state", payload);
   }
 
   function refreshFromDisk() {
@@ -489,7 +493,11 @@ export async function startLiveServer(options = {}) {
           Connection: "keep-alive",
           "X-Content-Type-Options": "nosniff",
         });
-        res.write(`event: state\ndata: ${JSON.stringify(clientPayload())}\n\n`);
+        const initialPayload = clientPayload();
+        if (browserClients.size === 0) {
+          lastBroadcastAgentConnected = initialPayload.agentConnected;
+        }
+        res.write(`event: state\ndata: ${JSON.stringify(initialPayload)}\n\n`);
         browserClients.add(res);
         req.on("close", () => browserClients.delete(res));
         return;
@@ -588,6 +596,7 @@ export async function startLiveServer(options = {}) {
           prompt,
           quickEffects,
           sketches,
+          manual,
           status: manual ? "timeout" : "queued",
           summary: null,
           createdAt: new Date().toISOString(),
@@ -800,9 +809,7 @@ export async function startLiveServer(options = {}) {
   pollInterval.unref?.();
 
   keepaliveInterval = setInterval(() => {
-    if (agentClients.size > 0) {
-      lastAgentActivity = Date.now();
-    }
+    const hadAgentClients = agentClients.size > 0;
     for (const set of [browserClients, agentClients]) {
       for (const res of set) {
         try {
@@ -811,6 +818,14 @@ export async function startLiveServer(options = {}) {
           set.delete(res);
         }
       }
+    }
+    if (agentClients.size > 0) {
+      lastAgentActivity = Date.now();
+    } else if (hadAgentClients && !activeRequest) {
+      lastAgentActivity = 0;
+    }
+    if (isAgentConnected() !== lastBroadcastAgentConnected) {
+      broadcastState();
     }
   }, 15000);
   keepaliveInterval.unref?.();
@@ -893,10 +908,14 @@ export async function waitForLiveFeedback(options = {}) {
   }
   const ack = options.ack !== false;
   const stream = Boolean(options.stream);
-  const reconnectMs =
+  const rawPollMs =
     options.pollMs !== undefined && options.pollMs !== null
-      ? Math.max(50, Math.round(Number(options.pollMs)))
+      ? Number(options.pollMs)
       : 500;
+  if (!Number.isFinite(rawPollMs) || rawPollMs < 0) {
+    throw Error("Invalid poll interval");
+  }
+  const reconnectMs = Math.max(50, Math.round(rawPollMs));
   const signal = options.signal;
   const onEvent = typeof options.onEvent === "function" ? options.onEvent : () => {};
 
@@ -904,6 +923,7 @@ export async function waitForLiveFeedback(options = {}) {
   const seenIds = new Set();
   const inFlightIds = new Set();
   let finished = false;
+  let timedOut = false;
   let activeReq = null;
   let timeoutTimer = null;
   let reconnectTimer = null;
@@ -944,16 +964,24 @@ export async function waitForLiveFeedback(options = {}) {
     }
     signal?.addEventListener("abort", onAbort, { once: true });
 
-    if (timeoutSeconds > 0) {
-      timeoutTimer = setTimeout(() => {
+    function emitTimeoutIfPending() {
+      if (!finished && timedOut && inFlightIds.size === 0) {
         const evt = { event: "timeout", url: baseUrl };
         onEvent(evt);
         finish(evt);
+      }
+    }
+
+    if (timeoutSeconds > 0) {
+      timeoutTimer = setTimeout(() => {
+        timeoutTimer = null;
+        timedOut = true;
+        emitTimeoutIfPending();
       }, Math.round(timeoutSeconds * 1000));
     }
 
     async function handleCandidate(candidate) {
-      if (finished || !candidate?.id) return;
+      if (finished || timedOut || !candidate?.id) return;
       if (candidate.status !== "queued") return;
       if (seenIds.has(candidate.id) || inFlightIds.has(candidate.id)) return;
       inFlightIds.add(candidate.id);
@@ -965,18 +993,21 @@ export async function waitForLiveFeedback(options = {}) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ requestId: candidate.id }),
           });
+          if (finished) return;
           if (res.status === 404) {
             seenIds.add(candidate.id);
             return;
           }
           if (!res.ok) return;
           const data = await res.json();
+          if (finished) return;
           if (data.claimed === false) {
             seenIds.add(candidate.id);
             return;
           }
           if (data.request) finalReq = data.request;
         }
+        if (finished) return;
         seenIds.add(candidate.id);
         const evt = {
           event: "feedback",
@@ -992,11 +1023,12 @@ export async function waitForLiveFeedback(options = {}) {
         // Ignore transient network errors; reconnect/SSE will retry if still queued.
       } finally {
         inFlightIds.delete(candidate.id);
+        emitTimeoutIfPending();
       }
     }
 
     function scheduleReconnect() {
-      if (finished || reconnectTimer) return;
+      if (finished || timedOut || reconnectTimer) return;
       consecutiveFailures++;
       if (!options.url) {
         try {

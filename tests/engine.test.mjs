@@ -995,7 +995,7 @@ test("live-wait connects agent, auto-acks without duplicate claims, and live-com
       method: "POST",
     });
 
-    // Manual copy-for-chat submission enters timeout immediately without waiting.
+    // Manual copy-for-chat submission enters timeout immediately and persists manual: true.
     const manualFb = await fetch(live.url + "/api/feedback", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1007,16 +1007,112 @@ test("live-wait connects agent, auto-acks without duplicate claims, and live-com
       }),
     }).then((r) => r.json());
     assert.equal(manualFb.request.status, "timeout");
+    assert.equal(manualFb.request.manual, true);
+    const manualState = await fetch(live.url + "/api/state").then((r) => r.json());
+    assert.equal(manualState.activeRequest.manual, true);
     await fetch(`${live.url}/api/feedback/${manualFb.request.id}/cancel`, {
       method: "POST",
     });
+
+    // Invalid --poll-ms must fail fast instead of firing with NaN.
+    for (const bad of ["abc", "-5"]) {
+      const res = spawnSync(
+        process.execPath,
+        [resolve("dist/duka.mjs"), "live-wait", "--url", live.url, "--poll-ms", bad],
+        { cwd, encoding: "utf8" },
+      );
+      assert.notEqual(res.status, 0);
+      assert.match(res.stderr, /Invalid poll interval/);
+    }
 
     // Live HTML uses v6a light palette and includes the agent status badge.
     const liveHtml = await fetch(live.url + "/").then((r) => r.text());
     assert.match(liveHtml, /--bg-chalk:#F7F7F5/);
     assert.match(liveHtml, /id="agent-pill"/);
+    assert.match(liveHtml, /Ready to copy/);
     assert.doesNotMatch(liveHtml, /font-family:Geist/);
   } finally {
     await live.stop();
+  }
+});
+
+test("live-wait defers timeout while an ack request is in flight", async (t) => {
+  const { createServer } = await import("node:http");
+  const { dir } = workspace(t);
+  const cwd = resolve(dir, "..");
+  let sseRes = null;
+  const reqObj = {
+    id: "req-slow-ack",
+    screenId: "home",
+    screenName: "Home",
+    nodeId: "title",
+    nodeName: "Title",
+    prompt: "Check slow ack",
+    quickEffects: [],
+    sketches: [],
+    manual: false,
+    status: "queued",
+  };
+  const mock = createServer((req, res) => {
+    if (req.url === "/api/agent/events") {
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      res.write(`event: connected\ndata: ${JSON.stringify({ pending: null })}\n\n`);
+      sseRes = res;
+      setTimeout(() => {
+        res.write(`event: feedback-created\ndata: ${JSON.stringify(reqObj)}\n\n`);
+      }, 30);
+      return;
+    }
+    if (req.url === "/api/agent/ack" && req.method === "POST") {
+      req.resume();
+      req.on("end", () => {
+        setTimeout(() => {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(
+            JSON.stringify({
+              ok: true,
+              claimed: true,
+              request: { ...reqObj, status: "generating" },
+            }),
+          );
+        }, 260);
+      });
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((r) => mock.listen(0, "127.0.0.1", r));
+  const port = mock.address().port;
+  try {
+    const proc = spawn(
+      process.execPath,
+      [
+        resolve("dist/duka.mjs"),
+        "live-wait",
+        "--url",
+        `http://127.0.0.1:${port}`,
+        "--timeout",
+        "0.12",
+      ],
+      { cwd, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let out = "";
+    let err = "";
+    proc.stdout.on("data", (c) => (out += c.toString()));
+    proc.stderr.on("data", (c) => (err += c.toString()));
+    const code = await new Promise((r) => proc.once("exit", r));
+    assert.equal(code, 0, err);
+    const lines = out.trim().split("\n").filter(Boolean);
+    assert.equal(lines.length, 1, `expected single JSON event, got: ${out}`);
+    const evt = JSON.parse(lines[0]);
+    assert.equal(evt.event, "feedback");
+    assert.equal(evt.request.id, "req-slow-ack");
+    assert.equal(evt.request.status, "generating");
+  } finally {
+    try {
+      sseRes?.end();
+    } catch {}
+    await new Promise((r) => mock.close(r));
   }
 });

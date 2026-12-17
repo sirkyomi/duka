@@ -623,7 +623,7 @@ let selectedEffects = new Set();
 let sketches = [];
 let drawingSketch = null;
 let busyAction = false;
-let lastSubmissionManual = false;
+let lastSubmissionCopiedId = null;
 
 const pointers = new Map();
 let pointerDownOrigin = null;
@@ -854,7 +854,7 @@ function resetDraft() {
   selectedEffects.clear();
   sketches = [];
   promptInput.value = "";
-  lastSubmissionManual = false;
+  lastSubmissionCopiedId = null;
   for (const btn of effectsGrid.querySelectorAll(".effect-btn")) {
     btn.classList.remove("active");
   }
@@ -907,10 +907,13 @@ function renderDetailOverlays() {
 
     timeoutNodeChip.textContent = formatNodeId(req.nodeId);
     fallbackTextEl.textContent = formatStructuredRequest(req);
-    if (lastSubmissionManual) {
-      timeoutStatusPill.textContent = "Copied for chat";
-      timeoutTitle.textContent = "Paste into your agent chat";
-      timeoutDesc.textContent = "No agent listener was running. Paste this request into chat and keep this tab open to review the update.";
+    if (req.manual) {
+      const copied = lastSubmissionCopiedId === req.id;
+      timeoutStatusPill.textContent = copied ? "Copied for chat" : "Ready to copy";
+      timeoutTitle.textContent = copied ? "Paste into your agent chat" : "Copy and paste into your agent chat";
+      timeoutDesc.textContent = copied
+        ? "No agent listener was running. Paste this request into chat and keep this tab open to review the update."
+        : "No agent listener was running. Copy the request below, paste it into chat, and keep this tab open to review the update.";
     } else {
       timeoutStatusPill.textContent = "No agent reply";
       timeoutTitle.textContent = "No start confirmation in 10s";
@@ -919,7 +922,10 @@ function renderDetailOverlays() {
     feedbackPanel.hidden = false;
     panelTimeout.hidden = false;
     stageWrap.classList.add("panel-open");
-    hintEl.textContent = "Paste the copied request into your agent chat. Keep this tab open to review the updated preview.";
+    hintEl.textContent =
+      lastSubmissionCopiedId === req.id
+        ? "Paste the copied request into your agent chat. Keep this tab open to review the updated preview."
+        : "Copy the request below and paste it into your agent chat. Keep this tab open to review the updated preview.";
   } else if (req && req.status === "review") {
     const box = findBox(view, req.nodeId);
     setBoxRect(updatedBoxEl, box, view);
@@ -1054,7 +1060,9 @@ function closeDetail() {
 
 function applyServerState(next) {
   state = next;
-  if (!state.activeRequest) lastSubmissionManual = false;
+  if (!state.activeRequest || state.activeRequest.id !== lastSubmissionCopiedId) {
+    lastSubmissionCopiedId = null;
+  }
   renderAgentStatus();
   renderOverviewCards();
   if (activeViewId) {
@@ -1119,7 +1127,7 @@ async function submitFeedback() {
     return;
   }
   const manual = !state.agentConnected;
-  lastSubmissionManual = manual;
+  lastSubmissionCopiedId = null;
   busyAction = true;
   sendBtn.disabled = true;
   try {
@@ -1137,16 +1145,19 @@ async function submitFeedback() {
     if (manual) {
       try {
         await copyText(formatStructuredRequest(data.request));
+        lastSubmissionCopiedId = data.request.id;
         copyFallbackBtn.textContent = "Copied!";
         setTimeout(() => {
           copyFallbackBtn.textContent = "Copy request";
         }, 1800);
-      } catch {}
+      } catch {
+        lastSubmissionCopiedId = null;
+      }
     }
     renderDetailOverlays();
     layout(false);
   } catch (error) {
-    lastSubmissionManual = false;
+    lastSubmissionCopiedId = null;
     hintEl.textContent = error.message;
   } finally {
     busyAction = false;
@@ -1170,7 +1181,7 @@ async function cancelActiveRequest() {
   try {
     await apiPost(`/api/feedback/${encodeURIComponent(req.id)}/cancel`);
     state.activeRequest = null;
-    lastSubmissionManual = false;
+    lastSubmissionCopiedId = null;
     renderDetailOverlays();
     layout(false);
   } catch (error) {
@@ -1185,6 +1196,10 @@ dismissTimeoutBtn.addEventListener("click", cancelActiveRequest);
 copyFallbackBtn.addEventListener("click", async () => {
   try {
     await copyText(fallbackTextEl.textContent);
+    if (state.activeRequest) {
+      lastSubmissionCopiedId = state.activeRequest.id;
+      renderDetailOverlays();
+    }
     copyFallbackBtn.textContent = "Copied!";
     setTimeout(() => {
       copyFallbackBtn.textContent = "Copy request";
