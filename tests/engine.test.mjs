@@ -1925,20 +1925,24 @@ test("live-ask routes clarifying questions to web UI and resumes live-wait on re
     assert.match(evt.structuredRequest, /Q1:/);
     assert.match(evt.structuredRequest, /A1:/);
 
-    // 5. Follow-up question answered in manual mode transitions to timeout with history.
+    // 5. Follow-up unlabeled multi-question: partial reply keeps q2 identifier.
     run("live-ask", {
       requestId: reqId,
-      question: "Should we keep dark background?",
+      questions: ["Where is the logo?", "Which label text?"],
     });
-    const manualAns = await fetch(`${live.url}/api/feedback/${reqId}/answer`, {
+    const partialAns = await fetch(`${live.url}/api/feedback/${reqId}/answer`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ answer: "No, keep light.", manual: true }),
+      body: JSON.stringify({
+        answers: [{ id: "q2", value: "on-geo" }],
+        manual: true,
+      }),
     }).then((r) => r.json());
-    assert.equal(manualAns.request.status, "timeout");
-    assert.equal(manualAns.request.manual, true);
-    assert.equal(manualAns.request.turn, 2);
-    assert.equal(manualAns.request.qaHistory.length, 2);
+    assert.equal(partialAns.request.status, "timeout");
+    assert.equal(partialAns.request.manual, true);
+    assert.equal(partialAns.request.turn, 2);
+    assert.equal(partialAns.request.qaHistory.length, 2);
+    assert.match(partialAns.answer.answer, /q2: on-geo/);
 
     // 6. Ask again, then resolve via disk edit (user answered in chat instead of browser).
     run("live-ask", {

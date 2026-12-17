@@ -348,7 +348,8 @@ function sanitizeAnswerPayload(body, pendingQuestion) {
 
   let answer = rawAnswer;
   if (!answer) {
-    if (answers.length === 1 && !answers[0].label) {
+    const totalQuestions = pendingQuestion?.questions?.length ?? 0;
+    if (answers.length === 1 && totalQuestions <= 1 && !answers[0].label) {
       answer = answers[0].value;
     } else {
       answer = answers

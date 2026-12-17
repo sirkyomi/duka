@@ -1465,12 +1465,14 @@ function renderDetailOverlays() {
   stageWrap.classList.remove("panel-open", "review-open");
   setDockState(true, false);
 
-  if (!req || req.status !== "awaiting_input" || !req.question || req.question.id !== renderedQuestionId) {
-    if (!req || req.status !== "awaiting_input") {
-      renderedQuestionId = null;
-      questionDrafts.clear();
-      questionListEl.textContent = "";
-    }
+  const activeQuestionId =
+    state.activeRequest && state.activeRequest.status === "awaiting_input" && state.activeRequest.question
+      ? state.activeRequest.question.id
+      : null;
+  if (!activeQuestionId || activeQuestionId !== renderedQuestionId) {
+    renderedQuestionId = null;
+    questionDrafts.clear();
+    questionListEl.textContent = "";
   }
 
   if (req && (req.status === "queued" || req.status === "generating")) {
@@ -1521,7 +1523,6 @@ function renderDetailOverlays() {
 
     if (renderedQuestionId !== q.id) {
       renderedQuestionId = q.id;
-      questionDrafts.clear();
       questionListEl.textContent = "";
       if (q.message) {
         questionMessageEl.textContent = q.message;
