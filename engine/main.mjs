@@ -305,7 +305,7 @@ async function run(input) {
       const data = files.get(path) ?? bytes(path);
       if (hash(data) !== row.versions[row.latest - 1]?.sha256)
         throw Error("Revision content changed");
-      return overviewView(validate(JSON.parse(data)));
+      return { ...overviewView(validate(JSON.parse(data))), version: row.latest };
     });
     const name = project.name || basename(process.cwd()) || "duka";
     files.set("previews/overview.html", overview(name, views));

@@ -18,6 +18,8 @@
     --hairline:#E2E4E9; --hairline-strong:#D1D5DB;
     --ink:#111113; --muted:#52525B;
     --blue:#1D4ED8; --blue-tint:#EFF6FF; --blue-border:#93C5FD;
+    --shadow-ambient:0 8px 24px #0F172A12;
+    --shadow-panel:0 12px 32px #0F172A1A;
     --font-sans:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
     --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,monospace;
   }
@@ -26,16 +28,264 @@
     margin:0; overflow-x:clip; background:var(--bg-chalk); color:var(--ink);
     font:400 15px/1.45 var(--font-sans); -webkit-font-smoothing:antialiased;
   }
+  body.is-canvas {
+    height:100dvh; overflow:hidden; background:var(--bg-mat);
+    display:flex; flex-direction:column;
+  }
   [hidden] { display:none!important }
   :focus-visible { outline:2px solid var(--blue); outline-offset:2px }
   button { color:inherit; font:inherit; cursor:pointer }
   h1, .card-heading strong { overflow-wrap:anywhere }
 
-  header { background:var(--bg-chalk); border-bottom:1px solid var(--hairline) }
-  .shell { margin-inline:auto; width:min(calc(100% - 96px),1200px) }
-  header .shell { display:flex; align-items:center; justify-content:space-between; height:64px; gap:16px }
-  .brand { font-size:24px; font-weight:700; letter-spacing:-0.8px; color:var(--ink) }
+  /* Top utility bar (44px) */
+  .topbar {
+    position:relative; z-index:40; flex:none; height:44px; padding:0 20px;
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    background:var(--bg-white); border-bottom:1px solid var(--hairline);
+  }
+  .topbar-left, .topbar-right {
+    display:flex; align-items:center; gap:12px; min-width:0;
+  }
+  .topbar-right { flex:none; gap:8px }
+  .brand {
+    font-size:16px; font-weight:700; letter-spacing:-0.5px; color:var(--ink);
+    line-height:1; flex:none;
+  }
+  .bar-divider { width:1px; height:18px; background:var(--hairline); flex:none }
+  .bar-project {
+    font-size:13px; font-weight:600; color:var(--ink); line-height:1.2;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;
+  }
+  .bar-count {
+    font:400 12px/1.2 var(--font-mono); color:var(--muted); white-space:nowrap; flex:none;
+  }
+  .mode-switch { display:inline-flex; align-items:center; gap:4px; flex:none }
+  .switch-btn {
+    height:28px; padding:0 12px; border-radius:4px;
+    background:transparent; border:1px solid transparent;
+    color:var(--muted); font-size:12px; font-weight:500; line-height:1;
+    transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  .switch-btn:hover:not(.active) { color:var(--ink); background:var(--bg-mineral) }
+  .switch-btn.active {
+    background:var(--bg-chalk); border-color:var(--hairline);
+    color:var(--ink); font-weight:600;
+  }
+  .views-toggle {
+    display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    height:28px; padding:0 12px; border-radius:4px;
+    background:var(--bg-white); border:1px solid var(--hairline);
+    color:var(--ink); font-size:12px; font-weight:600; line-height:1;
+    transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  .views-toggle svg { flex:none; color:currentColor }
+  .views-toggle:hover:not(.active) { background:var(--bg-mineral); border-color:var(--hairline-strong) }
+  .views-toggle.active {
+    background:var(--blue-tint); border-color:var(--blue-border); color:var(--blue);
+  }
   .meta { color:var(--muted); font:600 12px/1.4 var(--font-mono) }
+
+  /* Infinite canvas workspace */
+  #canvas-view {
+    position:relative; flex:1; min-height:0; width:100%; overflow:hidden;
+    background:var(--bg-mat);
+  }
+  #canvas-stage {
+    position:absolute; inset:0; overflow:hidden; touch-action:none;
+    user-select:none; -webkit-user-select:none; outline:none;
+  }
+  #canvas-stage.mode-select { cursor:default }
+  #canvas-stage.mode-pan { cursor:grab }
+  #canvas-stage.is-panning { cursor:grabbing }
+  #canvas-world {
+    position:absolute; top:0; left:0; transform-origin:0 0; will-change:transform;
+  }
+  .artboard {
+    position:absolute; top:0; left:0;
+    background:var(--bg-white); border-radius:8px;
+    box-shadow:var(--shadow-panel);
+    outline:1px solid var(--hairline-strong);
+    cursor:pointer;
+  }
+  .artboard.portrait { border-radius:12px }
+  .artboard img {
+    display:block; width:100%; height:100%; border-radius:inherit;
+    pointer-events:none; user-select:none; -webkit-user-drag:none;
+  }
+  #canvas-stage.mode-pan .artboard,
+  #canvas-stage.is-panning .artboard { cursor:inherit }
+
+  /* Screen-space chrome for crisp labels & selection handles at any zoom */
+  #canvas-chrome {
+    position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:10;
+  }
+  .ab-label {
+    position:absolute; top:0; left:0;
+    display:inline-flex; align-items:baseline; gap:8px;
+    transform-origin:0 100%; white-space:nowrap;
+  }
+  .ab-label-name { font-size:12px; font-weight:600; color:var(--ink); line-height:1.2 }
+  .ab-label-dim { font:400 11px/1.2 var(--font-mono); color:var(--muted) }
+
+  .selection-box {
+    position:absolute; top:0; left:0;
+    border:2px solid var(--blue); border-radius:0;
+    pointer-events:none;
+  }
+  .selection-badge {
+    position:absolute; left:-2px; bottom:calc(100% + 8px);
+    display:inline-flex; align-items:center;
+    height:22px; padding:0 10px; border-radius:4px;
+    background:var(--blue); color:var(--bg-white);
+    font:600 11px/1 var(--font-mono); white-space:nowrap;
+  }
+  .sel-handle {
+    position:absolute; width:8px; height:8px; border-radius:0;
+    background:var(--bg-white); border:1.5px solid var(--blue);
+  }
+  .sel-tl { top:-5px; left:-5px }
+  .sel-tr { top:-5px; right:-5px }
+  .sel-bl { bottom:-5px; left:-5px }
+  .sel-br { bottom:-5px; right:-5px }
+
+  /* Views on canvas panel */
+  .views-panel {
+    position:absolute; top:20px; left:20px; width:268px;
+    max-height:calc(100% - 120px); z-index:25;
+    display:flex; flex-direction:column;
+    background:var(--bg-white); border:1px solid var(--hairline-strong);
+    border-radius:8px; box-shadow:var(--shadow-panel);
+  }
+  .views-panel-head {
+    flex:none; height:50px; padding:0 12px 0 18px;
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    border-bottom:1px solid var(--hairline);
+  }
+  .views-panel-title { margin:0; font-size:14px; font-weight:700; color:var(--ink); line-height:1.2 }
+  .icon-close {
+    width:28px; height:28px; display:grid; place-items:center; padding:0;
+    background:transparent; border:0; border-radius:4px; color:var(--muted);
+  }
+  .icon-close:hover { background:var(--bg-mineral); color:var(--ink) }
+  .views-list {
+    flex:1; min-height:0; overflow-y:auto; padding:12px;
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .view-row {
+    width:100%; min-height:58px; padding:10px 14px; border-radius:4px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    background:var(--bg-white); border:1px solid var(--hairline); text-align:left;
+    transition:background 120ms ease, border-color 120ms ease;
+  }
+  .view-row:hover:not(.active) { background:var(--bg-mineral); border-color:var(--hairline-strong) }
+  .view-row.active {
+    background:var(--blue-tint); border-color:var(--blue-border);
+  }
+  .view-row-info { min-width:0; display:flex; flex-direction:column; gap:3px }
+  .view-row-name {
+    font-size:13px; font-weight:600; color:var(--ink); line-height:1.25;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .view-row-dim { font:400 11px/1.2 var(--font-mono); color:var(--muted) }
+  .view-row-ver { font:600 11px/1.2 var(--font-mono); color:var(--muted); flex:none }
+  .view-row.active .view-row-name,
+  .view-row.active .view-row-ver { color:var(--blue) }
+  .views-panel-foot {
+    flex:none; padding:4px 18px 18px; margin:0;
+    font-size:11px; font-weight:500; color:var(--muted); line-height:1.35;
+  }
+
+  /* 52px signature bottom dock */
+  .dock-wrap {
+    position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:30;
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+    max-width:calc(100% - 32px); pointer-events:none;
+  }
+  .tool-dock {
+    pointer-events:auto; height:52px; padding:0 8px;
+    display:inline-flex; align-items:center; gap:4px; max-width:100%;
+    background:var(--bg-white); border:1px solid var(--hairline-strong);
+    border-radius:8px; box-shadow:var(--shadow-panel);
+  }
+  .dock-tool {
+    display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    height:36px; padding:0 12px; border-radius:4px;
+    background:transparent; border:1px solid transparent;
+    color:var(--ink); font-size:13px; font-weight:600; line-height:1; white-space:nowrap;
+    transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  .dock-tool svg { flex:none }
+  .dock-tool:hover:not(.active) { background:var(--bg-mineral) }
+  .dock-tool.active {
+    background:var(--blue-tint); border-color:var(--blue-border); color:var(--blue);
+  }
+  .dock-divider { width:1px; height:24px; background:var(--hairline); margin:0 8px; flex:none }
+  .dock-zoom-label {
+    font-size:12px; font-weight:600; color:var(--muted); margin-right:4px; white-space:nowrap;
+  }
+  .dock-zoom-btn {
+    height:32px; min-width:32px; padding:0; display:inline-grid; place-items:center;
+    background:var(--bg-white); border:1px solid var(--hairline); border-radius:4px;
+    color:var(--ink); font:600 14px/1 var(--font-mono);
+    transition:background 120ms ease, border-color 120ms ease;
+  }
+  .dock-zoom-btn:hover { background:var(--bg-mineral); border-color:var(--hairline-strong) }
+  .dock-zoom-pct {
+    height:32px; min-width:56px; padding:0 8px; display:inline-grid; place-items:center;
+    background:var(--bg-white); border:1px solid var(--hairline); border-radius:4px;
+    color:var(--ink); font:600 12px/1 var(--font-mono); white-space:nowrap;
+    transition:background 120ms ease, border-color 120ms ease;
+  }
+  .dock-zoom-pct:hover { background:var(--bg-mineral); border-color:var(--hairline-strong) }
+  .dock-fit-btn {
+    height:32px; min-width:44px; padding:0 10px; margin-left:4px;
+    display:inline-grid; place-items:center;
+    background:var(--bg-white); border:1px solid var(--hairline); border-radius:4px;
+    color:var(--ink); font:600 12px/1 var(--font-sans); white-space:nowrap;
+    transition:background 120ms ease, border-color 120ms ease;
+  }
+  .dock-fit-btn:hover { background:var(--bg-mineral); border-color:var(--hairline-strong) }
+  .dock-open-btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    height:36px; padding:0 16px; border-radius:4px; border:0;
+    background:var(--ink); color:var(--bg-white);
+    font:600 13px/1 var(--font-sans); white-space:nowrap;
+    transition:opacity 120ms ease;
+  }
+  .dock-open-btn svg { flex:none }
+  .dock-open-btn:hover:not(:disabled) { opacity:0.88 }
+  .dock-open-btn:disabled { opacity:0.4; cursor:not-allowed }
+  .dock-open-short { display:none }
+  .dock-hint {
+    margin:0; font:500 11px/1.25 var(--font-sans); color:var(--muted);
+    text-align:center; white-space:nowrap;
+  }
+
+  /* Minimap */
+  .minimap {
+    position:absolute; right:20px; bottom:36px; width:168px; height:104px; z-index:25;
+    padding:8px; background:var(--bg-white); border:1px solid var(--hairline-strong);
+    border-radius:8px; box-shadow:var(--shadow-panel);
+  }
+  .minimap-mat {
+    position:relative; width:100%; height:100%;
+    background:var(--bg-mat); border-radius:4px; overflow:hidden; cursor:pointer;
+    touch-action:none;
+  }
+  .mm-item {
+    position:absolute; background:var(--bg-white);
+    border:1px solid var(--hairline); border-radius:0;
+    pointer-events:none;
+  }
+  .mm-item.active { border-color:var(--blue-border) }
+  .mm-viewport {
+    position:absolute; border:1.5px solid var(--blue); border-radius:4px;
+    background:rgba(29,78,216,0.06); pointer-events:none;
+  }
+
+  /* Grid overview & detail views */
+  body.is-canvas main.shell { display:none }
+  .shell { margin-inline:auto; width:min(calc(100% - 96px),1200px) }
   main { padding-bottom:36px }
 
   .project-intro {
@@ -58,7 +308,7 @@
     background:var(--bg-white); border:1px solid var(--hairline); border-radius:12px; text-align:left;
     transition:border-color 140ms ease, box-shadow 140ms ease;
   }
-  .card:hover { border-color:var(--blue-border); box-shadow:0 8px 24px rgba(15,23,42,0.06) }
+  .card:hover { border-color:var(--blue-border); box-shadow:var(--shadow-ambient) }
   .landscape { flex:684 1 0 }
   .portrait { flex:340 1 0 }
   .landscape:only-child { max-width:780px }
@@ -76,7 +326,7 @@
   }
   .card-art img {
     display:block; max-width:100%; max-height:100%; width:auto; height:auto; min-width:0; min-height:0; object-fit:contain;
-    background:var(--bg-white); border-radius:4px; box-shadow:0 4px 16px rgba(15,23,42,0.08);
+    background:var(--bg-white); border-radius:4px; box-shadow:var(--shadow-ambient);
   }
   .overview-hint { margin:20px 0 0; color:var(--muted); font-size:13px; font-weight:500 }
 
@@ -98,7 +348,7 @@
   .zoom-readout { color:var(--muted); font:600 12px/1.4 var(--font-mono); margin-bottom:2px }
 
   .stage {
-    height:clamp(320px,calc(100dvh - 260px),740px);
+    height:clamp(320px,calc(100dvh - 240px),740px);
     overflow:auto; touch-action:none; scrollbar-width:none; overscroll-behavior:contain;
     border-radius:12px; border:1px solid var(--hairline); background:var(--bg-mat);
   }
@@ -107,7 +357,7 @@
   .stage-inner { display:grid; place-items:center; min-height:100%; min-width:100%; padding:24px }
   .stage img {
     display:block; pointer-events:none; user-select:none;
-    background:var(--bg-white); border-radius:6px; box-shadow:0 8px 28px rgba(15,23,42,0.09);
+    background:var(--bg-white); border-radius:4px; box-shadow:var(--shadow-panel);
   }
   .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
   .hint { margin:14px 0 0; color:var(--muted); font-size:13px; font-weight:500 }
@@ -117,6 +367,24 @@
     .touch-hint { display:inline }
   }
   @media (max-width:760px) {
+    .topbar { padding:0 16px }
+    .bar-count, .topbar-right .bar-divider, .mode-switch { display:none }
+    .views-toggle svg { display:none }
+    .views-toggle { min-width:68px; color:var(--blue) }
+    .views-panel { left:16px; right:16px; width:auto; top:16px; max-height:calc(100% - 116px) }
+    .minimap { display:none }
+    .dock-wrap { width:calc(100% - 32px); bottom:12px }
+    .tool-dock { width:100%; justify-content:space-between; gap:4px; padding:0 8px }
+    .dock-tool { flex:0 1 auto; padding:0 12px; min-width:0 }
+    .dock-tool svg, .dock-zoom-label, .dock-zoom-btn, .dock-divider-open,
+    .dock-open-btn svg, .dock-open-long { display:none }
+    .dock-open-short { display:inline }
+    .dock-divider { margin:0 2px }
+    .dock-zoom-pct { min-width:50px; padding:0 6px }
+    .dock-fit-btn { min-width:40px; padding:0 8px; margin-left:2px }
+    .dock-open-btn { flex:1 1 auto; max-width:104px; padding:0 12px }
+    .dock-hint .mouse-hint { display:none }
+    .dock-hint .touch-hint { display:inline }
     .shell { width:calc(100% - 32px) }
     .project-intro { padding:24px 0 16px; margin-bottom:20px }
     .project-intro h1 { font-size:38px; letter-spacing:-1.4px }
@@ -126,17 +394,98 @@
     .portrait .card-art { height:260px }
     .detail-header { margin:8px 0 14px }
     .detail-heading h1 { font-size:26px }
-    .stage { height:clamp(240px,calc(100dvh - 250px),620px) }
+    .stage { height:clamp(240px,calc(100dvh - 230px),620px) }
   }
 </style>
 <!--
 {{licenses}}
 -->
 </head>
-<body>
-<header><div class="shell"><span class="brand">duka.</span><span class="meta">overview.html</span></div></header>
+<body class="is-canvas">
+<header class="topbar">
+  <div class="topbar-left">
+    <span class="brand">duka.</span>
+    <span class="bar-divider" aria-hidden="true"></span>
+    <span class="bar-project">{{project}}</span>
+    <span class="bar-count">{{count}}</span>
+  </div>
+  <div class="topbar-right">
+    <div id="mode-switch" class="mode-switch" role="group" aria-label="Overview mode">
+      <button id="btn-mode-canvas" class="switch-btn active" type="button" aria-pressed="true">Canvas</button>
+      <button id="btn-mode-grid" class="switch-btn" type="button" aria-pressed="false">Grid</button>
+    </div>
+    <span id="views-divider" class="bar-divider" aria-hidden="true"></span>
+    <button id="btn-views-toggle" class="views-toggle" type="button" aria-expanded="false" aria-controls="views-panel">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 6h18"/><path d="M3 12h12"/><path d="M3 18h16"/>
+      </svg>
+      <span>Views</span>
+    </button>
+  </div>
+</header>
+
+<section id="canvas-view" aria-label="Infinite canvas overview">
+  <div id="canvas-stage" class="mode-select" tabindex="0" role="region" aria-label="Interactive canvas" aria-describedby="canvas-hint canvas-kb-help">
+    <div id="canvas-world"></div>
+    <div id="canvas-chrome" aria-hidden="true"></div>
+  </div>
+
+  <aside id="views-panel" class="views-panel" hidden aria-label="Views on canvas">
+    <div class="views-panel-head">
+      <h2 class="views-panel-title">Views on canvas</h2>
+      <button id="btn-views-close" class="icon-close" type="button" aria-label="Close views panel">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+        </svg>
+      </button>
+    </div>
+    <div id="views-list" class="views-list"></div>
+    <p class="views-panel-foot">Click a view to center it on the canvas.</p>
+  </aside>
+
+  <div class="dock-wrap">
+    <div class="tool-dock" role="toolbar" aria-label="Canvas controls">
+      <button id="btn-tool-select" class="dock-tool active" type="button" aria-pressed="true" title="Select (V)">
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/>
+        </svg>
+        <span>Select</span>
+      </button>
+      <button id="btn-tool-pan" class="dock-tool" type="button" aria-pressed="false" title="Pan (H or hold Space)">
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+        </svg>
+        <span>Pan</span>
+      </button>
+      <span class="dock-divider" aria-hidden="true"></span>
+      <span class="dock-zoom-label" aria-hidden="true">Zoom</span>
+      <button id="btn-zoom-out" class="dock-zoom-btn" type="button" aria-label="Zoom out">-</button>
+      <button id="btn-zoom-pct" class="dock-zoom-pct" type="button" aria-label="Reset zoom to 100%" title="Reset to 100%">100%</button>
+      <button id="btn-zoom-in" class="dock-zoom-btn" type="button" aria-label="Zoom in">+</button>
+      <button id="btn-zoom-fit" class="dock-fit-btn" type="button" aria-label="Fit all views" title="Fit all views (0)">Fit</button>
+      <span class="dock-divider dock-divider-open" aria-hidden="true"></span>
+      <button id="btn-open-view" class="dock-open-btn" type="button">
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 7h10v10"/><path d="M7 17 17 7"/>
+        </svg>
+        <span class="dock-open-long">Open view</span>
+        <span class="dock-open-short">Open</span>
+      </button>
+    </div>
+    <p id="canvas-hint" class="dock-hint">
+      <span class="mouse-hint">Hold Space to pan or scroll to zoom. Double-click any view to open.</span>
+      <span class="touch-hint">Drag to pan, pinch to zoom.</span>
+    </p>
+  </div>
+
+  <div id="canvas-minimap" class="minimap" aria-hidden="true">
+    <div id="minimap-mat" class="minimap-mat"></div>
+  </div>
+  <p id="canvas-kb-help" class="sr-only">Press V for Select, H or hold Space to Pan, plus and minus to zoom, zero to fit all views, one for 100 percent, arrow keys to pan, and Enter to open the selected view.</p>
+</section>
+
 <main class="shell">
-<section id="overview" aria-labelledby="project-title">
+<section id="overview" hidden aria-labelledby="project-title">
   <div class="project-intro">
     <p class="project-label">Project overview</p>
     <div class="project-title-row">
@@ -169,6 +518,7 @@
 </section>
 </main>
 <script>
+const cards = [...document.querySelectorAll(".card")];
 const overview = document.querySelector("#overview");
 const detail = document.querySelector("#detail");
 const title = document.querySelector("#view-title");
@@ -179,26 +529,71 @@ const surface = document.querySelector(".stage-inner");
 const image = document.querySelector("#active-image");
 const back = document.querySelector(".back");
 const announcement = document.querySelector("#zoom-announcement");
-const pointers = new Map();
+
+const modeSwitch = document.querySelector("#mode-switch");
+const btnModeCanvas = document.querySelector("#btn-mode-canvas");
+const btnModeGrid = document.querySelector("#btn-mode-grid");
+const viewsDivider = document.querySelector("#views-divider");
+const btnViewsToggle = document.querySelector("#btn-views-toggle");
+const viewsPanel = document.querySelector("#views-panel");
+const btnViewsClose = document.querySelector("#btn-views-close");
+const viewsList = document.querySelector("#views-list");
+
+const canvasView = document.querySelector("#canvas-view");
+const canvasStage = document.querySelector("#canvas-stage");
+const canvasWorld = document.querySelector("#canvas-world");
+const canvasChrome = document.querySelector("#canvas-chrome");
+const btnToolSelect = document.querySelector("#btn-tool-select");
+const btnToolPan = document.querySelector("#btn-tool-pan");
+const btnZoomOut = document.querySelector("#btn-zoom-out");
+const btnZoomPct = document.querySelector("#btn-zoom-pct");
+const btnZoomIn = document.querySelector("#btn-zoom-in");
+const btnZoomFit = document.querySelector("#btn-zoom-fit");
+const btnOpenView = document.querySelector("#btn-open-view");
+const minimap = document.querySelector("#canvas-minimap");
+const minimapMat = document.querySelector("#minimap-mat");
+
+const ARTBOARD_GAP = 120;
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 4;
+
+let currentMode = "canvas";
+let returnMode = "canvas";
 let activeCard;
-let overviewScroll;
+let overviewScroll = 0;
+
+/* ---------------- Detail view ---------------- */
+const pointers = new Map();
 let scale = 1;
 
 function center() {
   const box = stage.getBoundingClientRect();
   return { x: box.left + stage.clientWidth / 2, y: box.top + stage.clientHeight / 2 };
 }
-
 function localPoint(point) {
   const box = stage.getBoundingClientRect();
   return { x: point.x - box.left - stage.clientLeft, y: point.y - box.top - stage.clientTop };
 }
+function position(event) {
+  return { x: event.clientX, y: event.clientY };
+}
+function distance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+function midpoint(a, b) {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+function isCompact() {
+  return window.innerWidth <= 760;
+}
 
-function layout(reset = false, previousPoint = center(), nextPoint = previousPoint) {
+function layoutDetail(reset = false, previousPoint = center(), nextPoint = previousPoint) {
   if (!activeCard) return;
   const before = localPoint(previousPoint);
   const after = localPoint(nextPoint);
-  // Keep the point on the drawing under the pointer as the centered gutters change.
   const previousWidth = image.width || 1;
   const previousHeight = image.height || 1;
   const anchorX = reset
@@ -226,26 +621,31 @@ function layout(reset = false, previousPoint = center(), nextPoint = previousPoi
   if (announcement.value !== message) announcement.value = message;
 }
 
-function zoom(multiplier, previousPoint, nextPoint) {
-  scale = Math.min(8, Math.max(1, scale * multiplier));
-  layout(false, previousPoint, nextPoint);
+function zoomDetail(multiplier, previousPoint, nextPoint) {
+  scale = clamp(scale * multiplier, 1, 8);
+  layoutDetail(false, previousPoint, nextPoint);
 }
 
-for (const card of document.querySelectorAll(".card")) {
-  card.addEventListener("click", () => {
-    overviewScroll = window.scrollY;
-    activeCard = card;
-    title.textContent = card.querySelector("strong").textContent;
-    size.textContent = card.querySelector(".meta").textContent;
-    image.src = card.querySelector("img").src;
-    image.alt = title.textContent;
-    scale = 1;
-    overview.hidden = true;
-    detail.hidden = false;
-    window.scrollTo(0, 0);
-    layout(true);
-    stage.focus({ preventScroll: true });
-  });
+function openCard(card, fromMode) {
+  if (!card) return;
+  returnMode = fromMode || currentMode;
+  if (returnMode === "grid") overviewScroll = window.scrollY;
+  activeCard = card;
+  title.textContent = card.querySelector("strong").textContent;
+  size.textContent = card.querySelector(".meta").textContent;
+  image.src = card.querySelector("img").src;
+  image.alt = title.textContent;
+  scale = 1;
+  document.body.classList.remove("is-canvas");
+  canvasView.hidden = true;
+  overview.hidden = true;
+  detail.hidden = false;
+  modeSwitch.hidden = true;
+  viewsDivider.hidden = true;
+  btnViewsToggle.hidden = true;
+  window.scrollTo(0, 0);
+  layoutDetail(true);
+  stage.focus({ preventScroll: true });
 }
 
 function closeDetail() {
@@ -255,15 +655,20 @@ function closeDetail() {
   pointers.clear();
   stage.classList.remove("dragging");
   detail.hidden = true;
-  overview.hidden = false;
-  window.scrollTo(0, overviewScroll);
-  lastCard.focus({ preventScroll: true });
+  modeSwitch.hidden = false;
+  setMode(returnMode, false);
+  if (returnMode === "grid") {
+    window.scrollTo(0, overviewScroll);
+    lastCard.focus({ preventScroll: true });
+  } else {
+    canvasStage.focus({ preventScroll: true });
+  }
+}
+
+for (const card of cards) {
+  card.addEventListener("click", () => openCard(card, "grid"));
 }
 back.addEventListener("click", closeDetail);
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") closeDetail();
-});
-window.addEventListener("resize", () => layout());
 
 stage.addEventListener(
   "wheel",
@@ -271,8 +676,8 @@ stage.addEventListener(
     if (!activeCard || event.deltaY === 0) return;
     event.preventDefault();
     const units = [1, 16, stage.clientHeight][event.deltaMode] || 1;
-    const delta = Math.min(120, Math.max(-120, event.deltaY * units));
-    zoom(Math.exp(-delta * 0.0025), { x: event.clientX, y: event.clientY });
+    const delta = clamp(event.deltaY * units, -120, 120);
+    zoomDetail(Math.exp(-delta * 0.0025), { x: event.clientX, y: event.clientY });
   },
   { passive: false },
 );
@@ -280,25 +685,15 @@ stage.addEventListener(
 stage.addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const pan = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] };
-  if (event.key === "+" || event.key === "=") zoom(1.25);
-  else if (event.key === "-") zoom(0.8);
+  if (event.key === "+" || event.key === "=") zoomDetail(1.25);
+  else if (event.key === "-") zoomDetail(0.8);
   else if (event.key === "0") {
     scale = 1;
-    layout(true);
+    layoutDetail(true);
   } else if (pan[event.key]) stage.scrollBy(...pan[event.key]);
   else return;
   event.preventDefault();
 });
-
-function position(event) {
-  return { x: event.clientX, y: event.clientY };
-}
-function distance(a, b) {
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
-function midpoint(a, b) {
-  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-}
 
 stage.addEventListener("pointerdown", (event) => {
   if (!activeCard || event.button !== 0 || pointers.size >= 2) return;
@@ -309,7 +704,6 @@ stage.addEventListener("pointerdown", (event) => {
   pointers.set(event.pointerId, position(event));
   stage.classList.add("dragging");
 });
-
 stage.addEventListener("pointermove", (event) => {
   const previous = pointers.get(event.pointerId);
   if (!previous) return;
@@ -322,16 +716,592 @@ stage.addEventListener("pointermove", (event) => {
   }
   const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)[1];
   const ratio = distance(next, other) / Math.max(distance(previous, other), 1);
-  zoom(ratio, midpoint(previous, other), midpoint(next, other));
+  zoomDetail(ratio, midpoint(previous, other), midpoint(next, other));
 });
-
-function releasePointer(event) {
+function releaseDetailPointer(event) {
   pointers.delete(event.pointerId);
   if (pointers.size === 0) stage.classList.remove("dragging");
 }
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-  stage.addEventListener(type, releasePointer);
+  stage.addEventListener(type, releaseDetailPointer);
 }
+
+/* ---------------- Infinite canvas ---------------- */
+const views = cards.map((card, index) => ({
+  index,
+  card,
+  name: card.querySelector("strong").textContent,
+  dim: card.querySelector(".meta").textContent,
+  version: card.dataset.version || "",
+  width: Number(card.dataset.width) || 1,
+  height: Number(card.dataset.height) || 1,
+  src: card.querySelector("img").src,
+  x: 0,
+  y: 0,
+  el: null,
+  labelEl: null,
+  rowEl: null,
+  mmEl: null,
+}));
+
+let worldBounds = { width: 0, height: 0 };
+let selectedIndex = views.length ? 0 : -1;
+let tool = "select";
+let spaceHeld = false;
+let viewsOpen = false;
+let panX = 0;
+let panY = 0;
+let zoom = 1;
+let canvasInitialized = false;
+let mmTransform = { scale: 1, offsetX: 0, offsetY: 0 };
+
+const selectionBox = document.createElement("div");
+selectionBox.className = "selection-box";
+selectionBox.hidden = true;
+const selectionBadge = document.createElement("div");
+selectionBadge.className = "selection-badge";
+selectionBox.appendChild(selectionBadge);
+for (const cls of ["sel-tl", "sel-tr", "sel-bl", "sel-br"]) {
+  const h = document.createElement("span");
+  h.className = "sel-handle " + cls;
+  selectionBox.appendChild(h);
+}
+
+const mmViewport = document.createElement("div");
+mmViewport.className = "mm-viewport";
+
+function buildCanvas() {
+  let cursorX = 0;
+  let maxH = 0;
+  for (const v of views) {
+    v.x = cursorX;
+    v.y = 0;
+    cursorX += v.width + ARTBOARD_GAP;
+    if (v.height > maxH) maxH = v.height;
+
+    const ab = document.createElement("div");
+    ab.className = "artboard" + (v.height > v.width ? " portrait" : "");
+    ab.dataset.index = String(v.index);
+    ab.style.width = v.width + "px";
+    ab.style.height = v.height + "px";
+    ab.style.transform = `translate(${v.x}px, ${v.y}px)`;
+    const img = document.createElement("img");
+    img.alt = v.name;
+    img.draggable = false;
+    img.src = v.src;
+    ab.appendChild(img);
+    canvasWorld.appendChild(ab);
+    v.el = ab;
+
+    const label = document.createElement("div");
+    label.className = "ab-label";
+    const lname = document.createElement("span");
+    lname.className = "ab-label-name";
+    lname.textContent = v.name;
+    const ldim = document.createElement("span");
+    ldim.className = "ab-label-dim";
+    ldim.textContent = v.dim;
+    label.append(lname, ldim);
+    canvasChrome.appendChild(label);
+    v.labelEl = label;
+
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "view-row";
+    const info = document.createElement("span");
+    info.className = "view-row-info";
+    const rname = document.createElement("span");
+    rname.className = "view-row-name";
+    rname.textContent = v.name;
+    const rdim = document.createElement("span");
+    rdim.className = "view-row-dim";
+    rdim.textContent = v.dim;
+    info.append(rname, rdim);
+    row.appendChild(info);
+    if (v.version) {
+      const rver = document.createElement("span");
+      rver.className = "view-row-ver";
+      rver.textContent = v.version;
+      row.appendChild(rver);
+    }
+    row.addEventListener("click", () => {
+      selectView(v.index);
+      centerView(v.index);
+      if (isCompact()) setViewsOpen(false);
+    });
+    viewsList.appendChild(row);
+    v.rowEl = row;
+
+    const mmItem = document.createElement("div");
+    mmItem.className = "mm-item";
+    minimapMat.appendChild(mmItem);
+    v.mmEl = mmItem;
+  }
+  worldBounds = { width: Math.max(0, cursorX - ARTBOARD_GAP), height: maxH };
+  canvasChrome.appendChild(selectionBox);
+  minimapMat.appendChild(mmViewport);
+  btnOpenView.disabled = views.length === 0;
+  minimap.hidden = views.length === 0;
+  updateSelectionUI();
+}
+
+function stageSize() {
+  return { width: canvasStage.clientWidth || 1, height: canvasStage.clientHeight || 1 };
+}
+
+function updateSelectionUI() {
+  for (const v of views) {
+    const isSel = v.index === selectedIndex;
+    v.rowEl.classList.toggle("active", isSel);
+    v.rowEl.setAttribute("aria-current", isSel ? "true" : "false");
+    v.mmEl.classList.toggle("active", isSel);
+    v.labelEl.hidden = isSel;
+  }
+  const active = views[selectedIndex];
+  btnOpenView.disabled = !active;
+  if (active) {
+    selectionBadge.textContent = active.name + "  " + active.dim;
+    selectionBox.hidden = false;
+  } else {
+    selectionBox.hidden = true;
+  }
+  renderCanvas();
+}
+
+function selectView(index) {
+  if (index < 0 || index >= views.length) return;
+  selectedIndex = index;
+  updateSelectionUI();
+}
+
+function renderCanvas() {
+  canvasWorld.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+  const { width: vw, height: vh } = stageSize();
+  for (const v of views) {
+    const sx = v.x * zoom + panX;
+    const sy = v.y * zoom + panY;
+    const sw = v.width * zoom;
+    const sh = v.height * zoom;
+    if (v.index === selectedIndex) {
+      selectionBox.style.transform = `translate(${sx}px, ${sy}px)`;
+      selectionBox.style.width = sw + "px";
+      selectionBox.style.height = sh + "px";
+    } else {
+      v.labelEl.style.transform = `translate(${sx}px, ${sy - 22}px)`;
+    }
+  }
+  const pct = Math.round(zoom * 100);
+  btnZoomPct.textContent = pct + "%";
+
+  if (!views.length || isCompact()) return;
+  const mw = minimapMat.clientWidth || 152;
+  const mh = minimapMat.clientHeight || 88;
+  const pad = 16;
+  const s = Math.min((mw - pad * 2) / Math.max(worldBounds.width, 1), (mh - pad * 2) / Math.max(worldBounds.height, 1));
+  const ox = (mw - worldBounds.width * s) / 2;
+  const oy = (mh - worldBounds.height * s) / 2;
+  mmTransform = { scale: s, offsetX: ox, offsetY: oy };
+
+  for (const v of views) {
+    v.mmEl.style.left = ox + v.x * s + "px";
+    v.mmEl.style.top = oy + v.y * s + "px";
+    v.mmEl.style.width = Math.max(4, v.width * s) + "px";
+    v.mmEl.style.height = Math.max(4, v.height * s) + "px";
+  }
+  const visX = (-panX) / zoom;
+  const visY = (-panY) / zoom;
+  const visW = vw / zoom;
+  const visH = vh / zoom;
+  const vx = clamp(ox + visX * s, 0, mw - 8);
+  const vy = clamp(oy + visY * s, 0, mh - 8);
+  const vx2 = clamp(ox + (visX + visW) * s, vx + 8, mw);
+  const vy2 = clamp(oy + (visY + visH) * s, vy + 8, mh);
+  mmViewport.style.left = vx + "px";
+  mmViewport.style.top = vy + "px";
+  mmViewport.style.width = vx2 - vx + "px";
+  mmViewport.style.height = vy2 - vy + "px";
+}
+
+function zoomAt(nextZoom, clientX, clientY) {
+  const box = canvasStage.getBoundingClientRect();
+  const px = clientX - box.left;
+  const py = clientY - box.top;
+  const clamped = clamp(nextZoom, MIN_ZOOM, MAX_ZOOM);
+  const worldX = (px - panX) / zoom;
+  const worldY = (py - panY) / zoom;
+  zoom = clamped;
+  panX = px - worldX * zoom;
+  panY = py - worldY * zoom;
+  renderCanvas();
+  announcement.value = "Canvas zoom " + Math.round(zoom * 100) + " percent";
+}
+
+function zoomCenter(nextZoom) {
+  const box = canvasStage.getBoundingClientRect();
+  zoomAt(nextZoom, box.left + box.width / 2, box.top + box.height / 2);
+}
+
+function fitAll() {
+  if (!views.length) return;
+  const { width: vw, height: vh } = stageSize();
+  const compact = isCompact();
+  const leftInset = !compact && viewsOpen ? 308 : compact ? 24 : 80;
+  const rightInset = compact ? 24 : 80;
+  const topInset = compact ? 56 : 72;
+  const bottomInset = compact ? 112 : 124;
+  const availW = Math.max(80, vw - leftInset - rightInset);
+  const availH = Math.max(80, vh - topInset - bottomInset);
+  zoom = clamp(Math.min(availW / worldBounds.width, availH / worldBounds.height, 1), MIN_ZOOM, MAX_ZOOM);
+  panX = leftInset + (availW - worldBounds.width * zoom) / 2;
+  panY = topInset + (availH - worldBounds.height * zoom) / 2;
+  renderCanvas();
+}
+
+function centerView(index, targetZoom) {
+  const v = views[index];
+  if (!v) return;
+  const { width: vw, height: vh } = stageSize();
+  const compact = isCompact();
+  const leftInset = !compact && viewsOpen ? 308 : compact ? 24 : 64;
+  const rightInset = compact ? 24 : 64;
+  const topInset = compact ? 64 : 68;
+  const bottomInset = compact ? 112 : 120;
+  const availW = Math.max(80, vw - leftInset - rightInset);
+  const availH = Math.max(80, vh - topInset - bottomInset);
+  if (typeof targetZoom === "number") {
+    zoom = clamp(targetZoom, MIN_ZOOM, MAX_ZOOM);
+  } else {
+    const fitOne = Math.min(availW / v.width, availH / v.height, 1);
+    if (zoom < fitOne * 0.6) zoom = clamp(fitOne, MIN_ZOOM, MAX_ZOOM);
+  }
+  panX = leftInset + (availW - v.width * zoom) / 2 - v.x * zoom;
+  panY = topInset + (availH - v.height * zoom) / 2 - v.y * zoom;
+  renderCanvas();
+}
+
+function initialFrame() {
+  if (!views.length) return;
+  const { width: vw, height: vh } = stageSize();
+  if (views.length === 1) {
+    fitAll();
+    return;
+  }
+  const first = views[0];
+  if (isCompact()) {
+    const availW = Math.max(120, vw - 110);
+    const availH = Math.max(160, vh - 210);
+    const z = clamp(Math.min(availW / first.width, availH / first.height, 0.85), MIN_ZOOM, MAX_ZOOM);
+    centerView(0, z);
+    return;
+  }
+  const fitAllScale = Math.min((vw - 160) / worldBounds.width, (vh - 196) / worldBounds.height, 1);
+  if (fitAllScale >= 0.55) {
+    fitAll();
+    return;
+  }
+  const availH = Math.max(200, vh - 200);
+  zoom = clamp(Math.min((vw * 0.56) / first.width, availH / first.height, 0.68), MIN_ZOOM, MAX_ZOOM);
+  panX = 88;
+  panY = 72 + (availH - first.height * zoom) / 2;
+  renderCanvas();
+}
+
+function isPanMode() {
+  return tool === "pan" || spaceHeld;
+}
+
+function updateToolUI() {
+  const panning = isPanMode();
+  canvasStage.classList.toggle("mode-pan", panning);
+  canvasStage.classList.toggle("mode-select", !panning);
+  btnToolSelect.classList.toggle("active", !panning);
+  btnToolSelect.setAttribute("aria-pressed", String(!panning));
+  btnToolPan.classList.toggle("active", panning);
+  btnToolPan.setAttribute("aria-pressed", String(panning));
+}
+
+function setTool(next) {
+  tool = next;
+  updateToolUI();
+}
+
+function setViewsOpen(open) {
+  viewsOpen = open;
+  viewsPanel.hidden = !open;
+  btnViewsToggle.classList.toggle("active", open);
+  btnViewsToggle.setAttribute("aria-expanded", String(open));
+}
+
+function setMode(mode, resetScroll = true) {
+  currentMode = mode;
+  const isCanvas = mode === "canvas";
+  document.body.classList.toggle("is-canvas", isCanvas);
+  canvasView.hidden = !isCanvas;
+  overview.hidden = isCanvas;
+  viewsDivider.hidden = !isCanvas;
+  btnViewsToggle.hidden = !isCanvas;
+  btnModeCanvas.classList.toggle("active", isCanvas);
+  btnModeCanvas.setAttribute("aria-pressed", String(isCanvas));
+  btnModeGrid.classList.toggle("active", !isCanvas);
+  btnModeGrid.setAttribute("aria-pressed", String(!isCanvas));
+  if (isCanvas) {
+    if (!canvasInitialized) {
+      canvasInitialized = true;
+      initialFrame();
+    } else {
+      renderCanvas();
+    }
+  } else if (resetScroll) {
+    window.scrollTo(0, 0);
+  }
+}
+
+btnModeCanvas.addEventListener("click", () => setMode("canvas"));
+btnModeGrid.addEventListener("click", () => setMode("grid"));
+btnViewsToggle.addEventListener("click", () => setViewsOpen(!viewsOpen));
+btnViewsClose.addEventListener("click", () => {
+  setViewsOpen(false);
+  btnViewsToggle.focus({ preventScroll: true });
+});
+btnToolSelect.addEventListener("click", () => setTool("select"));
+btnToolPan.addEventListener("click", () => setTool("pan"));
+btnZoomOut.addEventListener("click", () => zoomCenter(zoom * 0.8));
+btnZoomIn.addEventListener("click", () => zoomCenter(zoom * 1.25));
+btnZoomPct.addEventListener("click", () => zoomCenter(1));
+btnZoomFit.addEventListener("click", () => fitAll());
+btnOpenView.addEventListener("click", () => {
+  const v = views[selectedIndex];
+  if (v) openCard(v.card, "canvas");
+});
+
+/* Canvas pointer & wheel interactions */
+const cPointers = new Map();
+let dragState = null;
+let lastTap = { time: 0, index: -1 };
+
+function artboardIndexFromTarget(target) {
+  const ab = target && target.closest ? target.closest(".artboard") : null;
+  return ab ? Number(ab.dataset.index) : -1;
+}
+
+canvasStage.addEventListener("pointerdown", (event) => {
+  if (activeCard || currentMode !== "canvas") return;
+  if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 1) return;
+  if (cPointers.size >= 2) return;
+  canvasStage.focus({ preventScroll: true });
+  const pt = position(event);
+  cPointers.set(event.pointerId, pt);
+  const hitIndex = artboardIndexFromTarget(event.target);
+
+  if (cPointers.size === 1) {
+    const startPan = isPanMode() || event.button === 1 || event.pointerType === "touch";
+    dragState = {
+      pointerId: event.pointerId,
+      startX: pt.x,
+      startY: pt.y,
+      moved: false,
+      panning: startPan,
+      hitIndex,
+      pointerType: event.pointerType,
+    };
+    if (startPan && event.pointerType === "mouse") {
+      canvasStage.classList.add("is-panning");
+    }
+    canvasStage.setPointerCapture(event.pointerId);
+  } else if (dragState) {
+    dragState.panning = false;
+    dragState.moved = true;
+    canvasStage.classList.remove("is-panning");
+  }
+});
+
+canvasStage.addEventListener("pointermove", (event) => {
+  const previous = cPointers.get(event.pointerId);
+  if (!previous) return;
+  const next = position(event);
+  cPointers.set(event.pointerId, next);
+
+  if (cPointers.size === 2) {
+    const other = [...cPointers.entries()].find(([id]) => id !== event.pointerId)[1];
+    const prevMid = midpoint(previous, other);
+    const nextMid = midpoint(next, other);
+    const ratio = distance(next, other) / Math.max(distance(previous, other), 1);
+    const box = canvasStage.getBoundingClientRect();
+    const worldX = (prevMid.x - box.left - panX) / zoom;
+    const worldY = (prevMid.y - box.top - panY) / zoom;
+    zoom = clamp(zoom * ratio, MIN_ZOOM, MAX_ZOOM);
+    panX = nextMid.x - box.left - worldX * zoom;
+    panY = nextMid.y - box.top - worldY * zoom;
+    renderCanvas();
+    return;
+  }
+
+  if (!dragState || dragState.pointerId !== event.pointerId) return;
+  const dx = next.x - previous.x;
+  const dy = next.y - previous.y;
+  if (!dragState.moved && Math.hypot(next.x - dragState.startX, next.y - dragState.startY) > 4) {
+    dragState.moved = true;
+    if (dragState.panning) canvasStage.classList.add("is-panning");
+  }
+  if (dragState.panning && dragState.moved) {
+    panX += dx;
+    panY += dy;
+    renderCanvas();
+  }
+});
+
+function releaseCanvasPointer(event) {
+  const had = cPointers.delete(event.pointerId);
+  if (!had) return;
+  if (dragState && dragState.pointerId === event.pointerId) {
+    const ds = dragState;
+    dragState = null;
+    canvasStage.classList.remove("is-panning");
+    if (!ds.moved && event.type === "pointerup" && ds.hitIndex >= 0 && !isPanMode()) {
+      selectView(ds.hitIndex);
+      if (ds.pointerType === "touch") {
+        const now = Date.now();
+        if (lastTap.index === ds.hitIndex && now - lastTap.time < 320) {
+          lastTap = { time: 0, index: -1 };
+          openCard(views[ds.hitIndex].card, "canvas");
+        } else {
+          lastTap = { time: now, index: ds.hitIndex };
+        }
+      }
+    }
+  }
+  if (cPointers.size === 0) canvasStage.classList.remove("is-panning");
+}
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  canvasStage.addEventListener(type, releaseCanvasPointer);
+}
+
+canvasStage.addEventListener("dblclick", (event) => {
+  if (activeCard || currentMode !== "canvas" || isPanMode()) return;
+  const idx = artboardIndexFromTarget(event.target);
+  if (idx >= 0) {
+    selectView(idx);
+    openCard(views[idx].card, "canvas");
+  }
+});
+
+canvasStage.addEventListener(
+  "wheel",
+  (event) => {
+    if (activeCard || currentMode !== "canvas") return;
+    event.preventDefault();
+    const units = [1, 16, stageSize().height][event.deltaMode] || 1;
+    const deltaY = clamp(event.deltaY * units, -120, 120);
+    if (deltaY !== 0) {
+      const factor = event.ctrlKey ? 0.008 : 0.0025;
+      zoomAt(zoom * Math.exp(-deltaY * factor), event.clientX, event.clientY);
+    }
+  },
+  { passive: false },
+);
+
+/* Minimap click/drag navigation */
+let mmDragging = false;
+function panToMinimapEvent(event) {
+  const box = minimapMat.getBoundingClientRect();
+  const mx = event.clientX - box.left;
+  const my = event.clientY - box.top;
+  const worldX = (mx - mmTransform.offsetX) / mmTransform.scale;
+  const worldY = (my - mmTransform.offsetY) / mmTransform.scale;
+  const { width: vw, height: vh } = stageSize();
+  panX = vw / 2 - worldX * zoom;
+  panY = vh / 2 - worldY * zoom;
+  renderCanvas();
+}
+minimapMat.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || !views.length) return;
+  event.preventDefault();
+  mmDragging = true;
+  minimapMat.setPointerCapture(event.pointerId);
+  panToMinimapEvent(event);
+});
+minimapMat.addEventListener("pointermove", (event) => {
+  if (!mmDragging) return;
+  panToMinimapEvent(event);
+});
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  minimapMat.addEventListener(type, () => { mmDragging = false; });
+}
+
+/* Global keyboard shortcuts */
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    if (activeCard) {
+      closeDetail();
+      return;
+    }
+    if (currentMode === "canvas" && viewsOpen) {
+      setViewsOpen(false);
+      btnViewsToggle.focus({ preventScroll: true });
+    }
+    return;
+  }
+  if (activeCard || currentMode !== "canvas") return;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.code === "Space") {
+    event.preventDefault();
+    if (!event.repeat) {
+      spaceHeld = true;
+      updateToolUI();
+    }
+    return;
+  }
+  const tag = event.target && event.target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA") return;
+  const key = event.key.toLowerCase();
+  if (key === "v") setTool("select");
+  else if (key === "h") setTool("pan");
+  else if (event.key === "+" || event.key === "=") {
+    event.preventDefault();
+    zoomCenter(zoom * 1.25);
+  } else if (event.key === "-") {
+    event.preventDefault();
+    zoomCenter(zoom * 0.8);
+  } else if (event.key === "0") {
+    event.preventDefault();
+    fitAll();
+  } else if (event.key === "1") {
+    event.preventDefault();
+    zoomCenter(1);
+  } else if (event.key === "Enter" && event.target === canvasStage && views[selectedIndex]) {
+    event.preventDefault();
+    openCard(views[selectedIndex].card, "canvas");
+  } else if (event.target === canvasStage) {
+    const step = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[event.key];
+    if (step) {
+      event.preventDefault();
+      panX += step[0];
+      panY += step[1];
+      renderCanvas();
+    }
+  }
+});
+
+document.addEventListener("keyup", (event) => {
+  if (event.code === "Space" && spaceHeld) {
+    spaceHeld = false;
+    updateToolUI();
+  }
+});
+window.addEventListener("blur", () => {
+  if (spaceHeld) {
+    spaceHeld = false;
+    updateToolUI();
+  }
+});
+
+window.addEventListener("resize", () => {
+  if (activeCard) layoutDetail();
+  else if (currentMode === "canvas") renderCanvas();
+});
+
+buildCanvas();
+setMode("canvas");
 </script>
 </body>
 </html>

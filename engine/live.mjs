@@ -923,7 +923,7 @@ export async function startLiveServer(options = {}) {
         const views = entries.map(([key, r]) => {
           const p = folder(key, r.latest) + "/design.duka";
           const data = files.get(p) ?? bytes(p);
-          return overviewView(validate(JSON.parse(data)));
+          return { ...overviewView(validate(JSON.parse(data))), version: r.latest };
         });
         const projectName = project.name || basename(process.cwd()) || "duka";
         files.set("previews/overview.html", overview(projectName, views));

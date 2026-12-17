@@ -1987,3 +1987,56 @@ test("live-ask routes clarifying questions to web UI and resumes live-wait on re
     await live.stop();
   }
 });
+
+test("static overview.html ships infinite canvas, dock, views panel, minimap and strict offline tokens", (t) => {
+  const { run, dir } = workspace(t);
+  let res = run("edit", {
+    base: 0,
+    id: "desktop",
+    operations: [...sample.operations, update("screen", { width: 1440, height: 900, name: "Today Desktop" })],
+  });
+  res = run("edit", {
+    base: res.revision,
+    id: "desktop",
+    operations: [update("screen", { name: "Today Desktop" })],
+  });
+  run("edit", {
+    base: res.revision,
+    id: "mobile",
+    operations: [...sample.operations, update("screen", { width: 390, height: 844, name: "Today Mobile" })],
+  });
+
+  const html = readFileSync(join(dir, "previews/overview.html"), "utf8");
+  assert.match(html, /<body class="is-canvas">/);
+  assert.match(html, /id="canvas-view"/);
+  assert.match(html, /id="btn-mode-canvas"[^>]*>Canvas</);
+  assert.match(html, /id="btn-mode-grid"[^>]*>Grid</);
+  assert.match(html, /id="btn-views-toggle"/);
+  assert.match(html, /id="views-panel"[^>]*hidden/);
+  assert.match(html, /Views on canvas/);
+  assert.match(html, /id="btn-tool-select"/);
+  assert.match(html, /id="btn-tool-pan"/);
+  assert.match(html, /id="btn-zoom-out"/);
+  assert.match(html, /id="btn-zoom-pct"/);
+  assert.match(html, /id="btn-zoom-in"/);
+  assert.match(html, /id="btn-zoom-fit"/);
+  assert.match(html, /id="btn-open-view"/);
+  assert.match(html, /id="canvas-minimap"/);
+  assert.match(html, /data-version="v2"/);
+  assert.match(html, /data-version="v1"/);
+  assert.match(html, /--shadow-ambient:[^;]*#0F172A12/i);
+  assert.match(html, /--shadow-panel:[^;]*#0F172A1A/i);
+  assert.match(html, /--hairline-strong:#D1D5DB/i);
+  assert.match(html, /default-src 'none'; img-src data:/);
+  assert.doesNotMatch(html, /connect-src/);
+  assert.doesNotMatch(html, /(?:src|href)="(?!data:)|url\(["']?(?:https?:|\/)/);
+
+  const images = [...html.matchAll(/<img alt="" src="data:image\/svg\+xml;base64,([^"]+)"/g)];
+  assert.equal(images.length, 2);
+
+  const styleBlock = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const radii = [...styleBlock.matchAll(/border-radius\s*:\s*([^;}\n]+)/g)].map((m) => m[1].trim());
+  for (const r of radii) {
+    assert.ok(["0", "0px", "4px", "8px", "12px", "inherit"].includes(r), `unexpected border-radius: ${r}`);
+  }
+});
