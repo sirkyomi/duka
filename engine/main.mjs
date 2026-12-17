@@ -15,6 +15,7 @@ import {
   validate,
   resolveScreen,
   resolveOperationEmbeds,
+  verifyDocumentImages,
 } from "./document.mjs";
 import { readLocalImageAsDataUrl } from "./images.mjs";
 import {
@@ -168,7 +169,7 @@ async function run(input) {
     files.has(componentPath(name))
       ? JSON.parse(files.get(componentPath(name)))
       : validate(read(componentPath(name)));
-  function save(key, state) {
+  async function save(key, state) {
     const row = (screens[slug(key)] ??= {
       latest: 0,
       approved: null,
@@ -183,6 +184,7 @@ async function run(input) {
           tokens,
           state.styles,
         );
+    await verifyDocumentImages(resolved);
     const { png, svg, audit } = render(resolved);
     const v = ++row.latest;
     const dir = folder(key, v);
@@ -218,9 +220,9 @@ async function run(input) {
       if (input.relink) state.frozen = false;
       if (state.frozen && (Object.keys(state.bindings).length || state.styles))
         throw Error("Relink before binding");
-      const resolvedOps = resolveOperationEmbeds(state.source, operations);
+      const resolvedOps = await resolveOperationEmbeds(state.source, operations);
       state.source = edit(state.source, id, resolvedOps);
-      save(id, state);
+      await save(id, state);
       break;
     }
     case "import": {
@@ -244,7 +246,7 @@ async function run(input) {
         for (const child of nodes[key].children ?? []) copy(child, depth + 1);
       }
       copy(target, 1);
-      save(id, {
+      await save(id, {
         source: {
           ...doc,
           meta: { ...doc.meta, activePageId: page.id },
@@ -260,19 +262,20 @@ async function run(input) {
       const old = snapshot(id, input.version);
       if (old.sha256 !== screens[id]?.versions[input.version - 1]?.sha256)
         throw Error("Unknown or altered version");
-      save(id, { source: old.document, bindings: {}, frozen: true });
+      await save(id, { source: old.document, bindings: {}, frozen: true });
       break;
     }
     case "component": {
       const existing = components[slug(id)] ? component(id) : null;
-      const resolvedOps = resolveOperationEmbeds(existing, operations);
+      const resolvedOps = await resolveOperationEmbeds(existing, operations);
       const doc = edit(existing, id, resolvedOps);
       doc.tokens = tokens;
+      await verifyDocumentImages(doc);
       render(doc);
       put(componentPath(id), doc);
       components[id] = (components[id] ?? 0) + 1;
       for (const [key, row] of Object.entries(screens))
-        if (Object.values(row.bindings).includes(id)) save(key, current(key));
+        if (Object.values(row.bindings).includes(id)) await save(key, current(key));
       break;
     }
     case "tokens": {
@@ -305,7 +308,7 @@ async function run(input) {
           !isDeepStrictEqual(candidate.nodes, doc.nodes) ||
           usesChangedColor(doc.nodes)
         )
-          save(key, state);
+          await save(key, state);
       }
       break;
     }
@@ -484,7 +487,7 @@ try {
     if (typeof input.path !== "string" || !input.path.trim()) {
       throw Error("Provide a local image file path");
     }
-    console.log(json(readLocalImageAsDataUrl(input.path)));
+    console.log(json(await readLocalImageAsDataUrl(input.path)));
   } else {
     const input = file
       ? JSON.parse(readFileSync(file === "-" ? 0 : file, "utf8"))

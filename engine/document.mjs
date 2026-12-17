@@ -4,7 +4,8 @@ import {
   DukaDocumentSchema,
 } from "@duka/schema";
 import {
-  decodeEmbeddedImage,
+  parseEmbeddedImageDataUrl,
+  verifyEmbeddedImage,
   MAX_DOC_IMAGE_BYTES,
   readLocalImageAsDataUrl,
 } from "./images.mjs";
@@ -23,7 +24,7 @@ export function validate(input) {
     seen.add(id);
     const node = doc.nodes[id];
     if (node.type === "image") {
-      const decoded = decodeEmbeddedImage(node.src);
+      const decoded = parseEmbeddedImageDataUrl(node.src);
       totalImageBytes += decoded.bytes;
       if (totalImageBytes > MAX_DOC_IMAGE_BYTES) {
         throw Error("Embedded images exceed 4 MB per screen");
@@ -37,7 +38,23 @@ export function validate(input) {
   return doc;
 }
 
-export function resolveOperationEmbeds(source, ops, baseDir = process.cwd()) {
+export async function verifyDocumentImages(doc) {
+  const srcs = new Set();
+  for (const node of Object.values(doc.nodes)) {
+    if (node.type === "image" && typeof node.src === "string") {
+      srcs.add(node.src);
+    }
+  }
+  for (const src of srcs) {
+    await verifyEmbeddedImage(src);
+  }
+}
+
+export async function resolveOperationEmbeds(
+  source,
+  ops,
+  baseDir = process.cwd(),
+) {
   if (!Array.isArray(ops) || ops.length > MAX_EDIT_OPS) {
     throw Error("Provide up to 500 operations");
   }
@@ -45,7 +62,8 @@ export function resolveOperationEmbeds(source, ops, baseDir = process.cwd()) {
     Object.entries(source?.nodes ?? {}).map(([k, n]) => [k, n.type]),
   );
   let embeddedTotalBytes = 0;
-  return ops.map((op) => {
+  const resolved = [];
+  for (const op of ops) {
     if (op && typeof op === "object" && op.embedFile !== undefined) {
       if (typeof op.embedFile !== "string" || !op.embedFile.trim()) {
         throw Error("Provide a valid local image file path");
@@ -57,7 +75,7 @@ export function resolveOperationEmbeds(source, ops, baseDir = process.cwd()) {
         if (typeof op.node.src === "string" && op.node.src.length > 0) {
           throw Error("Provide either src or embedFile, not both");
         }
-        const embedded = readLocalImageAsDataUrl(op.embedFile, baseDir);
+        const embedded = await readLocalImageAsDataUrl(op.embedFile, baseDir);
         embeddedTotalBytes += embedded.bytes;
         if (embeddedTotalBytes > MAX_DOC_IMAGE_BYTES) {
           throw Error("Embedded images exceed 4 MB per screen");
@@ -69,7 +87,8 @@ export function resolveOperationEmbeds(source, ops, baseDir = process.cwd()) {
           nodeTypes.set(nextNode.id, "image");
         }
         const { embedFile: _embedFile, ...rest } = op;
-        return { ...rest, node: nextNode };
+        resolved.push({ ...rest, node: nextNode });
+        continue;
       }
       if (op.op === "update") {
         if (
@@ -90,16 +109,17 @@ export function resolveOperationEmbeds(source, ops, baseDir = process.cwd()) {
         ) {
           throw Error("Provide either src or embedFile, not both");
         }
-        const embedded = readLocalImageAsDataUrl(op.embedFile, baseDir);
+        const embedded = await readLocalImageAsDataUrl(op.embedFile, baseDir);
         embeddedTotalBytes += embedded.bytes;
         if (embeddedTotalBytes > MAX_DOC_IMAGE_BYTES) {
           throw Error("Embedded images exceed 4 MB per screen");
         }
         const { embedFile: _embedFile, ...rest } = op;
-        return {
+        resolved.push({
           ...rest,
           patch: { ...(op.patch ?? {}), src: embedded.src },
-        };
+        });
+        continue;
       }
       throw Error("embedFile is only supported on insert or update operations");
     }
@@ -109,8 +129,9 @@ export function resolveOperationEmbeds(source, ops, baseDir = process.cwd()) {
     } else if (op?.op === "delete" && typeof op.nodeId === "string") {
       nodeTypes.delete(op.nodeId);
     }
-    return op;
-  });
+    resolved.push(op);
+  }
+  return resolved;
 }
 
 function measureNonImageOpsSize(source, ops) {

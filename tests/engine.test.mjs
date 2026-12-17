@@ -25,7 +25,12 @@ function workspace(t) {
     const p = spawnSync(
       process.execPath,
       [resolve("dist/duka.mjs"), cmd, "-"],
-      { cwd, input: JSON.stringify(payload), encoding: "utf8" },
+      {
+        cwd,
+        input: JSON.stringify(payload),
+        encoding: "utf8",
+        maxBuffer: 16 * 1024 * 1024,
+      },
     );
     if (fails) {
       assert.notEqual(p.status, 0);
@@ -2625,5 +2630,386 @@ test("live preview server supports embedded images, discard restore, and variant
     assert.equal(okComplete.request.reviewVariants.length, 2);
   } finally {
     await live.stop();
+  }
+});
+
+function crc32Bytes(buf, start, end) {
+  let c = 0xffffffff;
+  for (let i = start; i < end; i++) {
+    c ^= buf[i];
+    for (let k = 0; k < 8; k++) {
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+async function makeNoisyPng(seed, width = 520, height = 520) {
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const c = createCanvas(width, height);
+  const ctx = c.getContext("2d");
+  const imgData = ctx.createImageData(width, height);
+  let s = seed >>> 0;
+  for (let p = 0; p < imgData.data.length; p += 4) {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    imgData.data[p] = s & 255;
+    imgData.data[p + 1] = (s >> 8) & 255;
+    imgData.data[p + 2] = (s >> 16) & 255;
+    imgData.data[p + 3] = 255;
+  }
+  ctx.putImageData(imgData, 0, 0);
+  const buffer = c.toBuffer("image/png");
+  return {
+    buffer,
+    dataUrl: `data:image/png;base64,${buffer.toString("base64")}`,
+  };
+}
+
+test("corrupt or truncated PNG, WebP, GIF, and JPEG images are rejected across edit, embed-image, embedFile, import, and live review", async (t) => {
+  const { run, dir } = workspace(t);
+  const cwd = resolve(dir, "..");
+  const assetsDir = join(cwd, "assets");
+  mkdirSync(assetsDir, { recursive: true });
+
+  const png = await makeTestRaster("png", 64, 64);
+  const webp = await makeTestRaster("webp", 64, 64);
+  const jpeg = await makeTestRaster("jpeg", 64, 64);
+  const gifBuf = Buffer.from(
+    "R0lGODlhAQABAPAAAP8AAP///yH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==",
+    "base64",
+  );
+
+  // PNG with corrupted IDAT byte and intact chunk lengths (stale CRC)
+  const corruptPngBadCrc = Buffer.from(png.buffer);
+  const idatOffset = corruptPngBadCrc.indexOf(Buffer.from("IDAT"));
+  assert.ok(idatOffset > 8);
+  corruptPngBadCrc[idatOffset + 10] ^= 0xff;
+
+  // PNG with corrupted IDAT byte and recomputed valid CRC (requires zlib check)
+  const corruptPngValidCrc = Buffer.from(corruptPngBadCrc);
+  const idatLen = corruptPngValidCrc.readUInt32BE(idatOffset - 4);
+  corruptPngValidCrc.writeUInt32BE(
+    crc32Bytes(corruptPngValidCrc, idatOffset, idatOffset + 4 + idatLen),
+    idatOffset + 4 + idatLen,
+  );
+
+  // Truncated WebP / GIF / JPEG and corrupt WebP with intact RIFF/VP8 headers
+  const truncWebp40 = webp.buffer.subarray(0, Math.floor(webp.buffer.length * 0.4));
+  const truncWebp80 = webp.buffer.subarray(0, Math.floor(webp.buffer.length * 0.8));
+  const corruptWebp = Buffer.from(webp.buffer);
+  corruptWebp.fill(0xaa, 32);
+  const truncGif = gifBuf.subarray(0, Math.floor(gifBuf.length * 0.5));
+  const truncJpeg40 = jpeg.buffer.subarray(0, Math.floor(jpeg.buffer.length * 0.4));
+  const truncJpeg80 = jpeg.buffer.subarray(0, Math.floor(jpeg.buffer.length * 0.8));
+
+  const badCases = [
+    ["corrupt-png-crc", "image/png", "png", corruptPngBadCrc],
+    ["corrupt-png-zlib", "image/png", "png", corruptPngValidCrc],
+    ["trunc-webp-40", "image/webp", "webp", truncWebp40],
+    ["trunc-webp-80", "image/webp", "webp", truncWebp80],
+    ["corrupt-webp-data", "image/webp", "webp", corruptWebp],
+    ["trunc-gif-50", "image/gif", "gif", truncGif],
+    ["trunc-jpeg-40", "image/jpeg", "jpg", truncJpeg40],
+    ["trunc-jpeg-80", "image/jpeg", "jpg", truncJpeg80],
+  ];
+
+  run("edit", {
+    id: "host",
+    base: 0,
+    operations: [
+      {
+        op: "insert",
+        parentId: "root_main",
+        node: { type: "frame", id: "screen", name: "Host", width: 200, height: 200 },
+      },
+    ],
+  });
+
+  for (const [label, mime, ext, buf] of badCases) {
+    const src = `data:${mime};base64,${buf.toString("base64")}`;
+    assert.match(
+      run(
+        "edit",
+        {
+          id: "host",
+          base: 1,
+          operations: [
+            {
+              op: "insert",
+              parentId: "screen",
+              node: { type: "image", id: "bad", name: label, src, width: 64, height: 64 },
+            },
+          ],
+        },
+        true,
+      ),
+      /Corrupt or unreadable embedded image/,
+      `edit src should reject ${label}`,
+    );
+
+    const fileName = `assets/${label}.${ext}`;
+    writeFileSync(join(cwd, fileName), buf);
+    assert.match(
+      run("embed-image", { path: fileName }, true),
+      /Corrupt or unreadable embedded image/,
+      `embed-image should reject ${label}`,
+    );
+    assert.match(
+      run(
+        "edit",
+        {
+          id: "host",
+          base: 1,
+          operations: [
+            {
+              op: "insert",
+              parentId: "screen",
+              embedFile: fileName,
+              node: { type: "image", id: "bad_file", name: label },
+            },
+          ],
+        },
+        true,
+      ),
+      /Corrupt or unreadable embedded image/,
+      `embedFile should reject ${label}`,
+    );
+  }
+
+  // Import must also reject truncated WebP
+  const importDoc = structuredClone(run("read", { id: "host" }).document);
+  importDoc.nodes.screen.children = ["bad_imp"];
+  importDoc.nodes.bad_imp = {
+    type: "image",
+    id: "bad_imp",
+    name: "Bad Import",
+    src: `data:image/webp;base64,${truncWebp40.toString("base64")}`,
+    width: 64,
+    height: 64,
+    visible: true,
+    opacity: 1,
+    locked: false,
+    x: 0,
+    y: 0,
+    fills: [],
+    strokes: [],
+    effects: [],
+    objectFit: "cover",
+    cornerRadius: 0,
+  };
+  assert.match(
+    run("import", { id: "imported-bad", base: 1, document: importDoc }, true),
+    /Corrupt or unreadable embedded image/,
+  );
+
+  // Live variant completion must reject corrupt PNG (valid CRC, corrupt IDAT) with 400
+  const live = await startLive(cwd, ["--ack-timeout", "4000"]);
+  try {
+    const fb = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: "host",
+        nodeId: "screen",
+        variants: 1,
+        prompt: "Test corrupt variant",
+      }),
+    }).then((r) => r.json());
+
+    const badDoc = structuredClone(run("read", { id: "host" }).document);
+    badDoc.nodes.screen.children = ["bad_live"];
+    badDoc.nodes.bad_live = {
+      type: "image",
+      id: "bad_live",
+      name: "Bad Live",
+      src: `data:image/png;base64,${corruptPngValidCrc.toString("base64")}`,
+      width: 64,
+      height: 64,
+      visible: true,
+      opacity: 1,
+      locked: false,
+      x: 0,
+      y: 0,
+      fills: [],
+      strokes: [],
+      effects: [],
+      objectFit: "cover",
+      cornerRadius: 0,
+    };
+
+    const res = await fetch(live.url + "/api/agent/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestId: fb.request.id,
+        variants: [{ id: "v1", document: badDoc }],
+      }),
+    });
+    assert.equal(res.status, 400);
+  } finally {
+    await live.stop();
+  }
+});
+
+test("live server accepts 4 variants at full 4 MB screen image budget and returns clean 413 without socket reset when over limit", async (t) => {
+  const { run, dir } = workspace(t);
+  const cwd = resolve(dir, "..");
+
+  const ops = [
+    {
+      op: "insert",
+      parentId: "root_main",
+      node: {
+        type: "frame",
+        id: "screen",
+        name: "Budget Screen",
+        width: 400,
+        height: 400,
+        fills: [{ type: "solid", color: "#ffffff" }],
+      },
+    },
+  ];
+  let totalRawBytes = 0;
+  for (let i = 0; i < 4; i++) {
+    const noisy = await makeNoisyPng((i + 1) * 9876543, 520, 520);
+    assert.ok(
+      noisy.buffer.length > 850 * 1024 && noisy.buffer.length <= 1024 * 1024,
+      `unexpected noisy PNG size: ${noisy.buffer.length}`,
+    );
+    totalRawBytes += noisy.buffer.length;
+    ops.push({
+      op: "insert",
+      parentId: "screen",
+      node: {
+        type: "image",
+        id: `img_${i}`,
+        name: `Image ${i}`,
+        src: noisy.dataUrl,
+        x: (i % 2) * 180,
+        y: Math.floor(i / 2) * 180,
+        width: 160,
+        height: 160,
+      },
+    });
+  }
+  assert.ok(
+    totalRawBytes > 3.3 * 1024 * 1024 && totalRawBytes <= 4 * 1024 * 1024,
+    `unexpected total raw bytes: ${totalRawBytes}`,
+  );
+
+  run("edit", { id: "budget-screen", base: 0, operations: ops });
+  const baseDoc = run("read", { id: "budget-screen" }).document;
+
+  const live = await startLive(cwd, ["--ack-timeout", "5000"]);
+  try {
+    const fb = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: "budget-screen",
+        nodeId: "screen",
+        variants: 4,
+        prompt: "Review 4 full-budget variants",
+      }),
+    }).then((r) => r.json());
+
+    const variants = [0, 1, 2, 3].map((idx) => {
+      const doc = structuredClone(baseDoc);
+      doc.nodes.screen.name = `Budget V${idx + 1}`;
+      return { id: `v${idx + 1}`, summary: `Variant ${idx + 1}`, document: doc };
+    });
+
+    const payload = JSON.stringify({
+      requestId: fb.request.id,
+      summary: "4 variants at budget",
+      variants,
+    });
+    assert.ok(payload.length > 18 * 1024 * 1024, `payload too small: ${payload.length}`);
+
+    const okRes = await fetch(live.url + "/api/agent/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+    });
+    assert.equal(okRes.status, 200);
+    const okBody = await okRes.json();
+    assert.equal(okBody.request.status, "review");
+    assert.equal(okBody.request.reviewVariants.length, 4);
+
+    await fetch(`${live.url}/api/feedback/${fb.request.id}/cancel`, {
+      method: "POST",
+    });
+
+    // Oversized body (> 33 MiB MAX_BODY_BYTES) must return HTTP 413 JSON cleanly without ECONNRESET
+    const overBody = JSON.stringify({
+      requestId: "oversized",
+      pad: "x".repeat(34 * 1024 * 1024),
+    });
+    const overRes = await fetch(live.url + "/api/agent/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: overBody,
+    });
+    assert.equal(overRes.status, 413);
+    const overJson = await overRes.json();
+    assert.equal(overJson.error, "Payload too large");
+  } finally {
+    await live.stop();
+  }
+});
+
+test("decode cache enforces 32 MP pixel budget and LRU eviction", async () => {
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const {
+    decodeEmbeddedImage,
+    verifyEmbeddedImage,
+    clearEmbeddedImageCache,
+    getEmbeddedImageCacheStats,
+    MAX_CACHE_PIXELS,
+  } = await import("../engine/images.mjs");
+
+  const makeSolidPngUrl = (w, h, seed) => {
+    const c = createCanvas(w, h);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = `rgb(${seed}, 120, 180)`;
+    ctx.fillRect(0, 0, w, h);
+    return `data:image/png;base64,${c.toBuffer("image/png").toString("base64")}`;
+  };
+
+  clearEmbeddedImageCache();
+  try {
+    // Each 4096x4096 bitmap is 16,777,216 px; at 32 MP max, at most 1 fits at a time
+    for (let i = 0; i < 4; i++) {
+      const url = makeSolidPngUrl(4096, 4096, i + 10);
+      await verifyEmbeddedImage(url);
+      const stats = getEmbeddedImageCacheStats();
+      assert.ok(stats.pixels <= MAX_CACHE_PIXELS, `pixels exceeded budget: ${stats.pixels}`);
+      assert.equal(stats.entries, 1);
+      assert.equal(stats.pixels, 4096 * 4096);
+    }
+
+    // 3000x3000 = 9,000,000 px: 3 fit (27 MP <= 32 MP); promoting #0 evicts #1 when adding #3
+    clearEmbeddedImageCache();
+    const mediumUrls = [0, 1, 2, 3].map((i) => makeSolidPngUrl(3000, 3000, i + 50));
+    decodeEmbeddedImage(mediumUrls[0]);
+    decodeEmbeddedImage(mediumUrls[1]);
+    decodeEmbeddedImage(mediumUrls[2]);
+    let stats = getEmbeddedImageCacheStats();
+    assert.equal(stats.entries, 3);
+    assert.equal(stats.pixels, 27_000_000);
+
+    // Promote mediumUrls[0] so mediumUrls[1] becomes least recently used
+    decodeEmbeddedImage(mediumUrls[0]);
+    decodeEmbeddedImage(mediumUrls[3]);
+    stats = getEmbeddedImageCacheStats();
+    assert.equal(stats.entries, 3);
+    assert.equal(stats.pixels, 27_000_000);
+
+    clearEmbeddedImageCache();
+    stats = getEmbeddedImageCacheStats();
+    assert.equal(stats.entries, 0);
+    assert.equal(stats.pixels, 0);
+  } finally {
+    clearEmbeddedImageCache();
   }
 });

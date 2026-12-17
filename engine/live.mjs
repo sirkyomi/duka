@@ -14,17 +14,22 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
-import { validate } from "./document.mjs";
+import { validate, verifyDocumentImages } from "./document.mjs";
+import { MAX_DOC_IMAGE_BYTES, clearEmbeddedImageCache } from "./images.mjs";
 import { overview, liveOverview } from "./overview.mjs";
 import { render, overviewView } from "./render.mjs";
 import { bytes, read, exists, json, publish, locked } from "./store.mjs";
 
 const LIVE_CSP =
   "default-src 'none'; connect-src 'self'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'";
-const MAX_BODY_BYTES = 16 * 1024 * 1024;
 const ALLOWED_QUICK_EFFECTS = new Set(["Layout", "Spacing", "Contrast", "Copy"]);
 const MIN_VARIANTS = 1;
 const MAX_VARIANTS = 4;
+const MAX_VARIANT_FILE_BYTES = Math.max(
+  8 * 1024 * 1024,
+  Math.ceil((MAX_DOC_IMAGE_BYTES * 4) / 3) + 2 * 1024 * 1024,
+);
+const MAX_BODY_BYTES = MAX_VARIANTS * MAX_VARIANT_FILE_BYTES + 1024 * 1024;
 const MAX_QUESTIONS = 10;
 const MAX_QUESTION_OPTIONS = 8;
 
@@ -59,44 +64,80 @@ async function lockedWithRetry(action, attempts = 20, delayMs = 75) {
   }
 }
 
-function readJsonBody(req) {
+function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolveBody, rejectBody) => {
     const chunks = [];
     let total = 0;
+    let tooLarge = false;
+    let settled = false;
+    const hardCap = maxBytes * 2;
+
+    function settleError(err) {
+      if (settled) return;
+      settled = true;
+      rejectBody(err);
+    }
+
+    const contentLength = Number(req.headers["content-length"]);
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      tooLarge = true;
+    }
+
     req.on("data", (chunk) => {
+      if (settled) return;
       total += chunk.length;
-      if (total > MAX_BODY_BYTES) {
-        rejectBody(Object.assign(Error("Payload too large"), { status: 413 }));
-        req.destroy();
+      if (tooLarge || total > maxBytes) {
+        tooLarge = true;
+        chunks.length = 0;
+        if (total > hardCap) {
+          req.pause();
+          settleError(Object.assign(Error("Payload too large"), { status: 413 }));
+        }
         return;
       }
       chunks.push(chunk);
     });
     req.on("end", () => {
-      if (!chunks.length) return resolveBody({});
+      if (settled) return;
+      if (tooLarge) {
+        return settleError(
+          Object.assign(Error("Payload too large"), { status: 413 }),
+        );
+      }
+      if (!chunks.length) {
+        settled = true;
+        return resolveBody({});
+      }
       try {
         const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
         if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-          return rejectBody(
+          return settleError(
             Object.assign(Error("Expected JSON object"), { status: 400 }),
           );
         }
+        settled = true;
         resolveBody(parsed);
       } catch {
-        rejectBody(Object.assign(Error("Invalid JSON"), { status: 400 }));
+        settleError(Object.assign(Error("Invalid JSON"), { status: 400 }));
       }
     });
-    req.on("error", rejectBody);
+    req.on("error", settleError);
   });
 }
 
-function sendJson(res, status, data) {
+function sendJson(res, status, data, extraHeaders = {}) {
+  if (res.headersSent || res.writableEnded || res.destroyed) return;
   const body = JSON.stringify(data);
-  res.writeHead(status, {
+  const headers = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     "X-Content-Type-Options": "nosniff",
-  });
+    ...extraHeaders,
+  };
+  if (status === 413 && !headers.Connection) {
+    headers.Connection = "close";
+  }
+  res.writeHead(status, headers);
   res.end(body);
 }
 
@@ -550,46 +591,50 @@ export async function startLiveServer(options = {}) {
   }
 
   function loadProjectState() {
-    const project = read("project.json");
-    if (project.format !== 1 || !Number.isSafeInteger(project.revision)) {
-      throw Error("Unsupported project format");
-    }
-    const name = project.name || basename(process.cwd()) || "duka";
-    const views = [];
-    for (const [id, row] of Object.entries(project.screens)) {
-      const screenKey = slug(id);
-      const historyPath = folder(screenKey, row.latest) + "/design.duka";
-      const screenPath = "screens/" + screenKey + ".duka";
-      const data = exists(screenPath) ? bytes(screenPath) : bytes(historyPath);
-      const sha256 = hash(data);
-      const cacheKey = `${screenKey}:${row.latest}:${sha256}`;
-      let entry = viewCache.get(cacheKey);
-      if (!entry) {
-        const rendered = overviewView(validate(JSON.parse(data)));
-        entry = {
-          id: screenKey,
-          name: rendered.name,
-          width: rendered.width,
-          height: rendered.height,
-          version: row.latest,
-          sha256,
-          svgDataUrl:
-            "data:image/svg+xml;base64," +
-            Buffer.from(rendered.svg).toString("base64"),
-          boxes: rendered.boxes,
-        };
-        viewCache.set(cacheKey, entry);
+    try {
+      const project = read("project.json");
+      if (project.format !== 1 || !Number.isSafeInteger(project.revision)) {
+        throw Error("Unsupported project format");
       }
-      views.push(entry);
+      const name = project.name || basename(process.cwd()) || "duka";
+      const views = [];
+      for (const [id, row] of Object.entries(project.screens)) {
+        const screenKey = slug(id);
+        const historyPath = folder(screenKey, row.latest) + "/design.duka";
+        const screenPath = "screens/" + screenKey + ".duka";
+        const data = exists(screenPath) ? bytes(screenPath) : bytes(historyPath);
+        const sha256 = hash(data);
+        const cacheKey = `${screenKey}:${row.latest}:${sha256}`;
+        let entry = viewCache.get(cacheKey);
+        if (!entry) {
+          const rendered = overviewView(validate(JSON.parse(data)));
+          entry = {
+            id: screenKey,
+            name: rendered.name,
+            width: rendered.width,
+            height: rendered.height,
+            version: row.latest,
+            sha256,
+            svgDataUrl:
+              "data:image/svg+xml;base64," +
+              Buffer.from(rendered.svg).toString("base64"),
+            boxes: rendered.boxes,
+          };
+          viewCache.set(cacheKey, entry);
+        }
+        views.push(entry);
+      }
+      // Trim stale cache entries to avoid unbounded memory growth.
+      const activeKeys = new Set(
+        views.map((v) => `${v.id}:${v.version}:${v.sha256}`),
+      );
+      for (const key of viewCache.keys()) {
+        if (!activeKeys.has(key)) viewCache.delete(key);
+      }
+      return { projectName: name, revision: project.revision, views };
+    } finally {
+      clearEmbeddedImageCache();
     }
-    // Trim stale cache entries to avoid unbounded memory growth.
-    const activeKeys = new Set(
-      views.map((v) => `${v.id}:${v.version}:${v.sha256}`),
-    );
-    for (const key of viewCache.keys()) {
-      if (!activeKeys.has(key)) viewCache.delete(key);
-    }
-    return { projectName: name, revision: project.revision, views };
   }
 
   function diskSignature() {
@@ -620,7 +665,7 @@ export async function startLiveServer(options = {}) {
     }
   }
 
-  function stageReviewVariants(request, rawVariants) {
+  async function stageReviewVariants(request, rawVariants) {
     if (!Array.isArray(rawVariants) || rawVariants.length === 0) {
       throw Object.assign(Error("variants must be a non-empty array"), {
         status: 400,
@@ -703,14 +748,14 @@ export async function startLiveServer(options = {}) {
               { status: 400 },
             );
           }
-          if (st.size > MAX_BODY_BYTES) {
+          if (st.size > MAX_VARIANT_FILE_BYTES) {
             throw Object.assign(
               Error("Variant file exceeds maximum allowed size"),
               { status: 400 },
             );
           }
           docBytes = bytes(rel);
-          if (docBytes.length > MAX_BODY_BYTES) {
+          if (docBytes.length > MAX_VARIANT_FILE_BYTES) {
             throw Object.assign(
               Error("Variant file exceeds maximum allowed size"),
               { status: 400 },
@@ -724,6 +769,7 @@ export async function startLiveServer(options = {}) {
           );
         }
 
+        await verifyDocumentImages(docObj);
         const rendered = overviewView(docObj);
         const fileName = `v${i + 1}.duka`;
         const tempFilePath = join(tempDir, fileName);
@@ -789,6 +835,8 @@ export async function startLiveServer(options = {}) {
         });
       }
       throw error;
+    } finally {
+      clearEmbeddedImageCache();
     }
     return staged;
   }
@@ -884,55 +932,60 @@ export async function startLiveServer(options = {}) {
     const screenKey = slug(screenId);
     const doc = validate(JSON.parse(screenBytes.toString("utf8")));
 
-    await lockedWithRetry(() => {
-      const project = read("project.json");
-      const row = project.screens[screenKey];
-      if (!row) throw Error("Unknown screen");
-      const { png, svg, audit } = render(doc);
-      const v = ++row.latest;
-      const dir = folder(screenKey, v);
-      if (exists(dir)) throw Error("Revision already exists: " + dir);
+    try {
+      await verifyDocumentImages(doc);
+      await lockedWithRetry(() => {
+        const project = read("project.json");
+        const row = project.screens[screenKey];
+        if (!row) throw Error("Unknown screen");
+        const { png, svg, audit } = render(doc);
+        const v = ++row.latest;
+        const dir = folder(screenKey, v);
+        if (exists(dir)) throw Error("Revision already exists: " + dir);
 
-      const state = sourceState ?? {
-        source: doc,
-        bindings: {},
-        frozen: true,
-      };
-      const page = doc.pages.find((p) => p.id === doc.meta.activePageId);
-      row.name = doc.nodes[doc.nodes[page.rootId].children[0]].name;
-      row.bindings = state.bindings ?? {};
-      row.frozen = !!state.frozen;
-      row.versions.push({
-        version: v,
-        score: audit.score,
-        sha256: hash(screenBytes),
-        date: new Date().toISOString(),
-      });
-
-      const files = new Map();
-      files.set(dir + "/design.duka", screenBytes);
-      files.set(dir + "/preview.png", png);
-      files.set(dir + "/design.svg", svg);
-      files.set(dir + "/source.json", json(state));
-      files.set(dir + "/audit.json", json(audit));
-      files.set("screens/" + screenKey + ".duka", screenBytes);
-      files.set("previews/screens/" + screenKey + ".png", png);
-
-      const entries = Object.entries(project.screens);
-      if (entries.length) {
-        const views = entries.map(([key, r]) => {
-          const p = folder(key, r.latest) + "/design.duka";
-          const data = files.get(p) ?? bytes(p);
-          return { ...overviewView(validate(JSON.parse(data))), version: r.latest };
+        const state = sourceState ?? {
+          source: doc,
+          bindings: {},
+          frozen: true,
+        };
+        const page = doc.pages.find((p) => p.id === doc.meta.activePageId);
+        row.name = doc.nodes[doc.nodes[page.rootId].children[0]].name;
+        row.bindings = state.bindings ?? {};
+        row.frozen = !!state.frozen;
+        row.versions.push({
+          version: v,
+          score: audit.score,
+          sha256: hash(screenBytes),
+          date: new Date().toISOString(),
         });
-        const projectName = project.name || basename(process.cwd()) || "duka";
-        files.set("previews/overview.html", overview(projectName, views));
-      }
 
-      project.revision++;
-      files.set("project.json", json(project));
-      publish(files);
-    });
+        const files = new Map();
+        files.set(dir + "/design.duka", screenBytes);
+        files.set(dir + "/preview.png", png);
+        files.set(dir + "/design.svg", svg);
+        files.set(dir + "/source.json", json(state));
+        files.set(dir + "/audit.json", json(audit));
+        files.set("screens/" + screenKey + ".duka", screenBytes);
+        files.set("previews/screens/" + screenKey + ".png", png);
+
+        const entries = Object.entries(project.screens);
+        if (entries.length) {
+          const views = entries.map(([key, r]) => {
+            const p = folder(key, r.latest) + "/design.duka";
+            const data = files.get(p) ?? bytes(p);
+            return { ...overviewView(validate(JSON.parse(data))), version: r.latest };
+          });
+          const projectName = project.name || basename(process.cwd()) || "duka";
+          files.set("previews/overview.html", overview(projectName, views));
+        }
+
+        project.revision++;
+        files.set("project.json", json(project));
+        publish(files);
+      });
+    } finally {
+      clearEmbeddedImageCache();
+    }
   }
 
   async function restoreScreenFromRequest(req) {
@@ -1100,6 +1153,8 @@ export async function startLiveServer(options = {}) {
             };
           } catch {
             beforeView = null;
+          } finally {
+            clearEmbeddedImageCache();
           }
         }
         const beforeSource = exists(historyDir + "/source.json")
@@ -1242,7 +1297,7 @@ export async function startLiveServer(options = {}) {
           return sendJson(res, 409, { error: "Action already in progress" });
         }
         if (body.variants !== undefined && body.variants !== null) {
-          const staged = stageReviewVariants(activeRequest, body.variants);
+          const staged = await stageReviewVariants(activeRequest, body.variants);
           activeRequest.reviewVariants = staged;
           activeRequest.activeVariantIndex = 0;
         }
