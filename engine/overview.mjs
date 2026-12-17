@@ -1,8 +1,12 @@
 import template from "./overview.html";
 import liveTemplate from "./live.html";
-import geist from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2";
-import mono from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2";
-import geistLicense from "../website/public/licenses/geist.txt";
+import sans400 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2";
+import sans500 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2";
+import sans600 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2";
+import sans700 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2";
+import mono400 from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2";
+import mono600 from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2";
+import sansLicense from "../website/public/licenses/ibm-plex-sans.txt";
 import monoLicense from "../website/public/licenses/ibm-plex-mono.txt";
 import lucideLicense from "../website/public/licenses/lucide.txt";
 
@@ -13,30 +17,27 @@ function escapeText(value) {
     .replaceAll(">", "&gt;");
 }
 
-// The two banks of curves in the project header use different spans on mobile.
-function waves(width, height, span, spread) {
-  const paths = Array.from({ length: 13 }, (_, i) => {
-    const y = (spread * i) / 12;
-    const end = 111 + i * 0.05;
-    const left = `M0 ${82 + y} C${span * 0.25} ${18 + y} ${span * 0.66} ${37 + y * 0.4} ${span} ${end}`;
-    const right = `M${width - span} ${end} C${width - span * 0.69} ${37 + y * 0.4} ${width - span * 0.26} ${18 + y} ${width} ${82 + y}`;
-    return `<path opacity="${0.11 + i / 150}" d="${left} ${right}"/>`;
-  });
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" fill="none" stroke="#346DFF">${paths.join("")}</svg>`;
-  return Buffer.from(svg).toString("base64");
-}
-
 function card({ name, width, height, svg }) {
   return `<button class="card ${height > width ? "portrait" : "landscape"}" data-width="${width}" data-height="${height}">
     <span class="card-heading">
-      <span><strong>${escapeText(name)}</strong><span class="meta">${width} × ${height}</span></span>
-      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <span><strong>${escapeText(name)}</strong><span class="meta">${width} x ${height}</span></span>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M7 7h10v10"/><path d="M7 17 17 7"/>
       </svg>
     </span>
     <span class="card-art"><img alt="" src="data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}"></span>
   </button>`;
 }
+
+const fontFields = {
+  sans400,
+  sans500,
+  sans600,
+  sans700,
+  mono400,
+  mono600,
+  licenses: [sansLicense, monoLicense, lucideLicense].join("\n"),
+};
 
 export function overview(name, views) {
   const rows = [];
@@ -49,14 +50,10 @@ export function overview(name, views) {
     );
   }
   const fields = {
+    ...fontFields,
     project: escapeText(name),
     count: views.length === 1 ? "1 view" : `${views.length} views`,
     rows: rows.join("\n"),
-    geist,
-    mono,
-    desktop: waves(1200, 170, 492, 39),
-    mobile: waves(390, 142, 117, 16),
-    licenses: [geistLicense, monoLicense, lucideLicense].join("\n"),
   };
   // Only substitute template fields once. Project text never enters script or CSS.
   return template.replace(/{{(\w+)}}/g, (_, field) => fields[field]);
@@ -64,12 +61,8 @@ export function overview(name, views) {
 
 export function liveOverview(name) {
   const fields = {
+    ...fontFields,
     project: escapeText(name),
-    geist,
-    mono,
-    desktop: waves(1200, 170, 492, 39),
-    mobile: waves(390, 142, 117, 16),
-    licenses: [geistLicense, monoLicense, lucideLicense].join("\n"),
   };
   return liveTemplate.replace(/{{(\w+)}}/g, (_, field) => fields[field]);
 }

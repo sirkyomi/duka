@@ -1,8 +1,9 @@
-import { createServer } from "node:http";
+import { createServer, get as httpGet } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
+  readFileSync,
   rmSync,
   statSync,
   watch,
@@ -136,6 +137,28 @@ function sanitizeSketches(raw) {
   });
 }
 
+function formatStructuredRequest(req) {
+  const lines = [
+    `Screen: ${req.screenName} (${req.screenId})`,
+    `Element: ${req.nodeId}${req.nodeName && req.nodeName !== req.nodeId ? " (" + req.nodeName + ")" : ""}`,
+  ];
+  if (req.quickEffects && req.quickEffects.length) {
+    lines.push(`Quick effects: ${req.quickEffects.join(", ")}`);
+  }
+  if (req.sketches && req.sketches.length) {
+    const sketchDesc = req.sketches
+      .map((s) =>
+        s.bounds
+          ? `Sketch #${s.id} [x:${Math.round(s.bounds.x)}, y:${Math.round(s.bounds.y)}, w:${Math.round(s.bounds.width)}, h:${Math.round(s.bounds.height)}]`
+          : `Sketch #${s.id}`,
+      )
+      .join("; ");
+    lines.push(`Sketches: ${sketchDesc}`);
+  }
+  if (req.prompt) lines.push(`Request: ${req.prompt}`);
+  return lines.join("\n");
+}
+
 function publicRequest(req) {
   if (!req) return null;
   return {
@@ -147,6 +170,7 @@ function publicRequest(req) {
     prompt: req.prompt,
     quickEffects: req.quickEffects,
     sketches: req.sketches,
+    manual: Boolean(req.manual),
     status: req.status,
     summary: req.summary ?? null,
     createdAt: req.createdAt,
@@ -198,9 +222,11 @@ export async function startLiveServer(options = {}) {
   let activeRequest = null;
   let ackTimer = null;
   let lastAgentActivity = 0;
+  let lastBroadcastAgentConnected = false;
   let lastDiskSignature = "";
   let refreshTimer = null;
   let pollInterval = null;
+  let keepaliveInterval = null;
   let watchers = [];
   let closed = false;
 
@@ -309,7 +335,9 @@ export async function startLiveServer(options = {}) {
   }
 
   function broadcastState() {
-    sendSse(browserClients, "state", clientPayload());
+    const payload = clientPayload();
+    lastBroadcastAgentConnected = payload.agentConnected;
+    sendSse(browserClients, "state", payload);
   }
 
   function refreshFromDisk() {
@@ -465,7 +493,11 @@ export async function startLiveServer(options = {}) {
           Connection: "keep-alive",
           "X-Content-Type-Options": "nosniff",
         });
-        res.write(`event: state\ndata: ${JSON.stringify(clientPayload())}\n\n`);
+        const initialPayload = clientPayload();
+        if (browserClients.size === 0) {
+          lastBroadcastAgentConnected = initialPayload.agentConnected;
+        }
+        res.write(`event: state\ndata: ${JSON.stringify(initialPayload)}\n\n`);
         browserClients.add(res);
         req.on("close", () => browserClients.delete(res));
         return;
@@ -486,6 +518,9 @@ export async function startLiveServer(options = {}) {
         broadcastState();
         req.on("close", () => {
           agentClients.delete(res);
+          if (agentClients.size === 0 && !activeRequest) {
+            lastAgentActivity = 0;
+          }
           broadcastState();
         });
         return;
@@ -547,6 +582,7 @@ export async function startLiveServer(options = {}) {
           ? read(historyDir + "/source.json")
           : null;
 
+        const manual = Boolean(body.manual);
         clearAckTimer();
         const request = {
           id: randomUUID(),
@@ -560,12 +596,13 @@ export async function startLiveServer(options = {}) {
           prompt,
           quickEffects,
           sketches,
-          status: "queued",
+          manual,
+          status: manual ? "timeout" : "queued",
           summary: null,
           createdAt: new Date().toISOString(),
           startedAt: null,
           completedAt: null,
-          timedOutAt: null,
+          timedOutAt: manual ? new Date().toISOString() : null,
           ackTimeoutMs,
           beforeVersion: row.latest,
           beforeSha256: hash(beforeScreenBytes),
@@ -578,20 +615,24 @@ export async function startLiveServer(options = {}) {
         activeRequest = request;
         writePendingFile(request);
 
-        ackTimer = setTimeout(() => {
-          if (
-            activeRequest &&
-            activeRequest.id === request.id &&
-            activeRequest.status === "queued"
-          ) {
-            activeRequest.status = "timeout";
-            activeRequest.timedOutAt = new Date().toISOString();
-            ackTimer = null;
-            broadcastState();
-          }
-        }, ackTimeoutMs);
+        if (!manual) {
+          ackTimer = setTimeout(() => {
+            if (
+              activeRequest &&
+              activeRequest.id === request.id &&
+              activeRequest.status === "queued"
+            ) {
+              activeRequest.status = "timeout";
+              activeRequest.timedOutAt = new Date().toISOString();
+              ackTimer = null;
+              broadcastState();
+            }
+          }, ackTimeoutMs);
+        }
 
-        sendSse(agentClients, "feedback-created", publicRequest(request));
+        if (!manual) {
+          sendSse(agentClients, "feedback-created", publicRequest(request));
+        }
         broadcastState();
         return sendJson(res, 201, { request: publicRequest(request) });
       }
@@ -605,6 +646,7 @@ export async function startLiveServer(options = {}) {
         ) {
           return sendJson(res, 404, { error: "No matching active request" });
         }
+        let claimed = false;
         if (
           activeRequest.status === "queued" ||
           activeRequest.status === "timeout"
@@ -613,10 +655,12 @@ export async function startLiveServer(options = {}) {
           activeRequest.status = "generating";
           activeRequest.startedAt = new Date().toISOString();
           activeRequest.timedOutAt = null;
+          claimed = true;
           broadcastState();
         }
         return sendJson(res, 200, {
           ok: true,
+          claimed,
           request: publicRequest(activeRequest),
         });
       }
@@ -764,12 +808,35 @@ export async function startLiveServer(options = {}) {
   }, 400);
   pollInterval.unref?.();
 
+  keepaliveInterval = setInterval(() => {
+    const hadAgentClients = agentClients.size > 0;
+    for (const set of [browserClients, agentClients]) {
+      for (const res of set) {
+        try {
+          res.write(": keepalive\n\n");
+        } catch {
+          set.delete(res);
+        }
+      }
+    }
+    if (agentClients.size > 0) {
+      lastAgentActivity = Date.now();
+    } else if (hadAgentClients && !activeRequest) {
+      lastAgentActivity = 0;
+    }
+    if (isAgentConnected() !== lastBroadcastAgentConnected) {
+      broadcastState();
+    }
+  }, 15000);
+  keepaliveInterval.unref?.();
+
   async function close() {
     if (closed) return;
     closed = true;
     clearAckTimer();
     if (refreshTimer) clearTimeout(refreshTimer);
     if (pollInterval) clearInterval(pollInterval);
+    if (keepaliveInterval) clearInterval(keepaliveInterval);
     for (const w of watchers) {
       try {
         w.close();
@@ -793,4 +860,292 @@ export async function startLiveServer(options = {}) {
   }
 
   return { url, host, port: actualPort, liveDir: ".duka/live", close };
+}
+
+function assertLocalLiveUrl(raw) {
+  let parsed;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw Error("Invalid live server URL");
+  }
+  const okHost =
+    parsed.hostname === "127.0.0.1" ||
+    parsed.hostname === "localhost" ||
+    parsed.hostname === "::1" ||
+    parsed.hostname === "[::1]";
+  if (parsed.protocol !== "http:" || !okHost) {
+    throw Error("Live server URL must be a local http:// loopback address");
+  }
+  return parsed.origin;
+}
+
+export function resolveLiveUrl(explicitUrl) {
+  if (explicitUrl) return assertLocalLiveUrl(explicitUrl);
+  const sessionFile = resolve(".duka", "live", "session.json");
+  if (!existsSync(sessionFile)) {
+    throw Error("No running live server found (.duka/live/session.json missing)");
+  }
+  let session;
+  try {
+    session = JSON.parse(readFileSync(sessionFile, "utf8"));
+  } catch {
+    throw Error("Invalid .duka/live/session.json");
+  }
+  if (!session?.url) {
+    throw Error("Missing url in .duka/live/session.json");
+  }
+  return assertLocalLiveUrl(session.url);
+}
+
+export async function waitForLiveFeedback(options = {}) {
+  const timeoutSeconds =
+    options.timeoutSeconds !== undefined && options.timeoutSeconds !== null
+      ? Number(options.timeoutSeconds)
+      : 1800;
+  if (!Number.isFinite(timeoutSeconds) || timeoutSeconds < 0) {
+    throw Error("Invalid timeout");
+  }
+  const ack = options.ack !== false;
+  const stream = Boolean(options.stream);
+  const rawPollMs =
+    options.pollMs !== undefined && options.pollMs !== null
+      ? Number(options.pollMs)
+      : 500;
+  if (!Number.isFinite(rawPollMs) || rawPollMs < 0) {
+    throw Error("Invalid poll interval");
+  }
+  const reconnectMs = Math.max(50, Math.round(rawPollMs));
+  const signal = options.signal;
+  const onEvent = typeof options.onEvent === "function" ? options.onEvent : () => {};
+
+  let baseUrl = resolveLiveUrl(options.url);
+  const seenIds = new Set();
+  const inFlightIds = new Set();
+  let finished = false;
+  let timedOut = false;
+  let activeReq = null;
+  let timeoutTimer = null;
+  let reconnectTimer = null;
+  let consecutiveFailures = 0;
+
+  return await new Promise((resolveWait, rejectWait) => {
+    function cleanup() {
+      if (timeoutTimer) {
+        clearTimeout(timeoutTimer);
+        timeoutTimer = null;
+      }
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (activeReq) {
+        try {
+          activeReq.destroy();
+        } catch {}
+        activeReq = null;
+      }
+      signal?.removeEventListener("abort", onAbort);
+    }
+
+    function finish(result) {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      resolveWait(result);
+    }
+
+    function onAbort() {
+      finish({ event: "aborted" });
+    }
+
+    if (signal?.aborted) {
+      return finish({ event: "aborted" });
+    }
+    signal?.addEventListener("abort", onAbort, { once: true });
+
+    function emitTimeoutIfPending() {
+      if (!finished && timedOut && inFlightIds.size === 0) {
+        const evt = { event: "timeout", url: baseUrl };
+        onEvent(evt);
+        finish(evt);
+      }
+    }
+
+    if (timeoutSeconds > 0) {
+      timeoutTimer = setTimeout(() => {
+        timeoutTimer = null;
+        timedOut = true;
+        emitTimeoutIfPending();
+      }, Math.round(timeoutSeconds * 1000));
+    }
+
+    async function handleCandidate(candidate) {
+      if (finished || timedOut || !candidate?.id) return;
+      if (candidate.status !== "queued") return;
+      if (seenIds.has(candidate.id) || inFlightIds.has(candidate.id)) return;
+      inFlightIds.add(candidate.id);
+      try {
+        let finalReq = candidate;
+        if (ack) {
+          const res = await fetch(`${baseUrl}/api/agent/ack`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ requestId: candidate.id }),
+          });
+          if (finished) return;
+          if (res.status === 404) {
+            seenIds.add(candidate.id);
+            return;
+          }
+          if (!res.ok) return;
+          const data = await res.json();
+          if (finished) return;
+          if (data.claimed === false) {
+            seenIds.add(candidate.id);
+            return;
+          }
+          if (data.request) finalReq = data.request;
+        }
+        if (finished) return;
+        seenIds.add(candidate.id);
+        const evt = {
+          event: "feedback",
+          url: baseUrl,
+          request: finalReq,
+          structuredRequest: formatStructuredRequest(finalReq),
+        };
+        onEvent(evt);
+        if (!stream) {
+          finish(evt);
+        }
+      } catch {
+        // Ignore transient network errors; reconnect/SSE will retry if still queued.
+      } finally {
+        inFlightIds.delete(candidate.id);
+        emitTimeoutIfPending();
+      }
+    }
+
+    function scheduleReconnect() {
+      if (finished || timedOut || reconnectTimer) return;
+      consecutiveFailures++;
+      if (!options.url) {
+        try {
+          const nextUrl = resolveLiveUrl();
+          if (nextUrl !== baseUrl) {
+            baseUrl = nextUrl;
+            consecutiveFailures = 0;
+          }
+        } catch {
+          const evt = { event: "closed", url: baseUrl };
+          onEvent(evt);
+          return finish(evt);
+        }
+      }
+      if (consecutiveFailures >= 3) {
+        const evt = { event: "closed", url: baseUrl };
+        onEvent(evt);
+        return finish(evt);
+      }
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        connect();
+      }, reconnectMs);
+    }
+
+    function connect() {
+      if (finished) return;
+      let req;
+      try {
+        req = httpGet(`${baseUrl}/api/agent/events`, {
+          headers: { Accept: "text/event-stream" },
+        });
+      } catch (err) {
+        cleanup();
+        return rejectWait(err);
+      }
+      activeReq = req;
+      req.on("response", (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          if (activeReq === req) activeReq = null;
+          return scheduleReconnect();
+        }
+        consecutiveFailures = 0;
+        let buffer = "";
+        let eventName = "message";
+        let dataLines = [];
+
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          buffer += chunk;
+          let idx;
+          while ((idx = buffer.indexOf("\n")) !== -1) {
+            const line = buffer.slice(0, idx).replace(/\r$/, "");
+            buffer = buffer.slice(idx + 1);
+            if (line === "") {
+              if (dataLines.length) {
+                const raw = dataLines.join("\n");
+                const name = eventName;
+                dataLines = [];
+                eventName = "message";
+                try {
+                  const payload = JSON.parse(raw);
+                  if (name === "connected" && payload?.pending) {
+                    void handleCandidate(payload.pending);
+                  } else if (name === "feedback-created") {
+                    void handleCandidate(payload);
+                  }
+                } catch {}
+              } else {
+                eventName = "message";
+              }
+            } else if (line.startsWith(":")) {
+              // Keepalive comment.
+            } else if (line.startsWith("event:")) {
+              eventName = line.slice(6).trim();
+            } else if (line.startsWith("data:")) {
+              dataLines.push(line.slice(5).trimStart());
+            }
+          }
+        });
+        res.on("end", () => {
+          if (activeReq === req) activeReq = null;
+          scheduleReconnect();
+        });
+        res.on("error", () => {
+          if (activeReq === req) activeReq = null;
+          scheduleReconnect();
+        });
+      });
+      req.on("error", () => {
+        if (activeReq === req) activeReq = null;
+        scheduleReconnect();
+      });
+    }
+
+    connect();
+  });
+}
+
+export async function completeLiveFeedback(options = {}) {
+  const baseUrl = resolveLiveUrl(options.url);
+  const payload = {};
+  if (typeof options.requestId === "string" && options.requestId.trim()) {
+    payload.requestId = options.requestId.trim();
+  }
+  if (typeof options.summary === "string" && options.summary.trim()) {
+    payload.summary = options.summary.trim().slice(0, 240);
+  }
+  const res = await fetch(`${baseUrl}/api/agent/complete`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw Error(data.error || `Failed to complete feedback (${res.status})`);
+  }
+  return data;
 }

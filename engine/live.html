@@ -4,107 +4,139 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>{{project}} · Project overview</title>
+<title>{{project}} - Project overview</title>
 <style>
-@font-face{font-family:Geist;src:url(data:font/woff2;base64,{{geist}}) format("woff2");font-weight:100 900}
-@font-face{font-family:Mono;src:url(data:font/woff2;base64,{{mono}}) format("woff2")}
+@font-face{font-family:"IBM Plex Sans";src:url(data:font/woff2;base64,{{sans400}}) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:"IBM Plex Sans";src:url(data:font/woff2;base64,{{sans500}}) format("woff2");font-weight:500;font-style:normal}
+@font-face{font-family:"IBM Plex Sans";src:url(data:font/woff2;base64,{{sans600}}) format("woff2");font-weight:600;font-style:normal}
+@font-face{font-family:"IBM Plex Sans";src:url(data:font/woff2;base64,{{sans700}}) format("woff2");font-weight:700;font-style:normal}
+@font-face{font-family:"IBM Plex Mono";src:url(data:font/woff2;base64,{{mono400}}) format("woff2");font-weight:400;font-style:normal}
+@font-face{font-family:"IBM Plex Mono";src:url(data:font/woff2;base64,{{mono600}}) format("woff2");font-weight:600;font-style:normal}
   :root {
-    color-scheme: dark;
-    --canvas:#06070a; --paper:#10151f; --surface-elevated:#151c2a;
-    --line:#353e50; --line-subtle:#232b3b; --ink:#fafbff;
-    --quiet:#bbc0cb; --muted:#8c95a6; --blue:#70a2ff; --primary:#285ff4;
-    --primary-text:#ffffff; --tint:#172447; --tint-strong:#1e3161; --mat:#0b101a;
-    --live:#34d399; --live-wash:#0e2921; --live-border:#1d5a46;
-    --sketch:#f59e0b; --sketch-wash:#2e220d;
+    color-scheme: light;
+    --bg-chalk:#F7F7F5; --bg-mat:#EAECEF; --bg-mineral:#FAFAFB; --bg-white:#FFFFFF;
+    --hairline:#E2E4E9; --hairline-strong:#D1D5DB;
+    --ink:#111113; --muted:#52525B;
+    --blue:#1D4ED8; --blue-tint:#EFF6FF; --blue-border:#93C5FD; --blue-beam:#3B82F6;
+    --pine:#0F5132; --pine-tint:#ECFDF3; --pine-border:#A7F3D0;
+    --amber:#B45309; --amber-tint:#FEF3C7; --amber-border:#F59E0B;
+    --crimson:#B91C1C;
+    --shadow-ambient:0 8px 24px rgba(15,23,42,0.07);
+    --shadow-panel:0 12px 32px rgba(15,23,42,0.10);
+    --font-sans:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+    --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,monospace;
   }
   * { box-sizing:border-box }
-  body { margin:0; overflow-x:clip; background:var(--canvas); color:var(--ink); font:16px/1.45 Geist,system-ui,sans-serif }
+  body {
+    margin:0; overflow-x:clip; background:var(--bg-chalk); color:var(--ink);
+    font:400 15px/1.45 var(--font-sans); -webkit-font-smoothing:antialiased;
+  }
   [hidden] { display:none!important }
   :focus-visible { outline:2px solid var(--blue); outline-offset:2px }
   button { color:inherit; font:inherit; cursor:pointer }
   textarea { color:inherit; font:inherit }
   h1, .card-heading strong { overflow-wrap:anywhere }
-  header { border-bottom:1px solid var(--line) }
-  .shell { margin-inline:auto; width:min(calc(100% - 128px),1160px) }
-  header .shell { display:flex; align-items:center; justify-content:space-between; height:63px }
-  .brand { font-size:30px; font-weight:700; letter-spacing:-1.2px }
-  .brand-dot { display:inline-block; background:var(--blue); width:4px; height:4px }
-  .meta { color:var(--quiet); font:600 13px/1.45 Mono,monospace }
-  main { padding-bottom:28px }
 
-  #overview { position:relative; isolation:isolate; --waves:url("data:image/svg+xml;base64,{{desktop}}") }
-  #overview::before {
-    content:""; position:absolute; top:0; left:50%; transform:translateX(-50%);
-    width:100vw; height:170px; z-index:-1;
-    background: linear-gradient(to bottom,transparent 72%,var(--canvas)),
-      var(--waves) center / 100% 100% no-repeat,
-      radial-gradient(ellipse at 50% 20px,var(--tint) 0%,transparent 72%);
+  header { background:var(--bg-chalk); border-bottom:1px solid var(--hairline) }
+  .shell { margin-inline:auto; width:min(calc(100% - 96px),1200px) }
+  header .shell { display:flex; align-items:center; justify-content:space-between; height:64px; gap:16px }
+  .brand { font-size:24px; font-weight:700; letter-spacing:-0.8px; color:var(--ink) }
+  .header-right { display:inline-flex; align-items:center; gap:12px }
+  .meta { color:var(--muted); font:600 12px/1.4 var(--font-mono) }
+  .agent-pill {
+    display:inline-flex; align-items:center; gap:6px;
+    padding:4px 9px; border-radius:999px;
+    background:var(--bg-mineral); border:1px solid var(--hairline);
+    color:var(--muted); font:600 11px/1.2 var(--font-mono); white-space:nowrap;
   }
-  .project-intro { text-align:center; min-height:176px; padding:26px 0 20px }
-  .project-label { margin:0; color:var(--quiet); font:600 14px/1.45 Mono,monospace }
-  .project-intro h1 { margin:14px 0 0; font-size:65px; line-height:.94; font-weight:600; letter-spacing:-3.4px }
-  .count { margin:8px 0 0; color:var(--quiet); font-size:14px }
-  .row { display:flex; gap:16px }
-  .row + .row { margin-top:16px }
+  .agent-pill.connected {
+    background:var(--pine-tint); border-color:var(--pine-border); color:var(--pine);
+  }
+  .agent-dot { width:6px; height:6px; border-radius:50%; background:var(--hairline-strong); flex:none }
+  .agent-pill.connected .agent-dot { background:var(--pine) }
+  main { padding-bottom:36px }
+
+  .project-intro {
+    padding:40px 0 20px; margin-bottom:28px;
+    border-bottom:1px solid var(--hairline);
+  }
+  .project-label { margin:0 0 8px; color:var(--muted); font-size:13px; font-weight:600 }
+  .project-title-row {
+    display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap;
+  }
+  .project-intro h1 {
+    margin:0; font-size:52px; line-height:1.02; font-weight:700; letter-spacing:-2px; color:var(--ink);
+  }
+  .count { margin:0 0 6px; color:var(--muted); font:600 13px/1.3 var(--font-mono) }
+
+  .row { display:flex; gap:20px }
+  .row + .row { margin-top:20px }
   .card {
-    display:flex; flex-direction:column; min-width:0; padding:0 7px 7px;
-    background:var(--paper); border:1px solid var(--line); border-radius:8px; text-align:left;
-    transition:border-color 120ms ease;
+    display:flex; flex-direction:column; min-width:0; padding:0 12px 12px;
+    background:var(--bg-white); border:1px solid var(--hairline); border-radius:12px; text-align:left;
+    transition:border-color 140ms ease, box-shadow 140ms ease;
   }
-  .card:hover { border-color:var(--blue) }
+  .card:hover { border-color:var(--blue-border); box-shadow:0 8px 24px rgba(15,23,42,0.06) }
   .landscape { flex:684 1 0 }
   .portrait { flex:340 1 0 }
-  .landscape:only-child { max-width:700px }
-  .portrait:only-child { max-width:356px }
+  .landscape:only-child { max-width:780px }
+  .portrait:only-child { max-width:390px }
   .card-heading {
-    width:100%; min-height:61px; flex:auto; display:flex; align-items:center;
-    justify-content:space-between; padding:7px 8px; gap:12px;
+    width:100%; min-height:66px; flex:auto; display:flex; align-items:center;
+    justify-content:space-between; padding:12px 6px; gap:12px;
   }
-  .card-heading strong { display:block; font-size:17px; font-weight:600; line-height:1.25 }
+  .card-heading strong { display:block; font-size:16px; font-weight:700; line-height:1.25; color:var(--ink) }
   .card-heading .meta { display:block; margin-top:3px }
   .card-heading svg, .back svg { color:var(--blue); flex:none }
   .card-art {
-    width:100%; height:min(36vw,432px); background:var(--mat); padding:14px 15px; border-radius:4px;
+    width:100%; height:min(36vw,440px); background:var(--bg-mat); padding:20px; border-radius:8px;
+    display:flex; align-items:center; justify-content:center; overflow:hidden;
   }
-  .card-art img { display:block; width:100%; height:100%; object-fit:contain }
-  .overview-hint { margin:16px 0 0; color:var(--muted); font-size:13px }
+  .card-art img {
+    display:block; max-width:100%; max-height:100%; width:auto; height:auto; min-width:0; min-height:0; object-fit:contain;
+    background:var(--bg-white); border-radius:4px; box-shadow:0 4px 16px rgba(15,23,42,0.08);
+  }
+  .overview-hint { margin:20px 0 0; color:var(--muted); font-size:13px; font-weight:500 }
 
-  #detail { padding-top:10px }
+  #detail { padding-top:20px }
   .back {
-    display:inline-flex; align-items:center; gap:6px; min-height:38px;
-    background:transparent; border:0; padding:0; color:var(--blue); font-weight:600;
+    display:inline-flex; align-items:center; gap:6px; min-height:32px;
+    background:transparent; border:0; padding:0; color:var(--blue); font-size:13px; font-weight:600;
   }
+  .back:hover { text-decoration:underline }
   .detail-header {
     display:flex; align-items:flex-end; justify-content:space-between;
-    gap:16px; margin:8px 0 20px; flex-wrap:wrap;
+    gap:16px; margin:10px 0 20px; flex-wrap:wrap;
   }
   .detail-heading { min-width:0 }
-  .detail-heading .meta { font-size:14px }
-  .detail-heading h1 { margin:0 0 6px; line-height:1.15; font-size:36px; letter-spacing:-0.6px }
+  .detail-heading .meta { font-size:12px }
+  .detail-heading h1 {
+    margin:0 0 4px; line-height:1.15; font-size:32px; font-weight:700; letter-spacing:-0.8px; color:var(--ink);
+  }
 
   .mode-switch {
     display:inline-flex; align-items:center; gap:4px; padding:4px;
-    background:var(--paper); border:1px solid var(--line); border-radius:8px;
+    background:var(--bg-white); border:1px solid var(--hairline); border-radius:8px;
     flex:none;
   }
   .mode-btn {
-    display:inline-flex; align-items:center; gap:7px; padding:7px 14px;
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    min-width:74px; padding:7px 14px;
     background:transparent; border:1px solid transparent; border-radius:6px;
-    color:var(--quiet); font-size:14px; font-weight:600; line-height:1;
+    color:var(--muted); font-size:13px; font-weight:600; line-height:1;
     transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
   }
   .mode-btn:hover { color:var(--ink) }
   .mode-btn.active {
-    background:var(--tint); border-color:var(--blue); color:var(--blue);
+    background:var(--blue-tint); border-color:var(--blue-border); color:var(--blue);
   }
-  .mode-btn svg { width:15px; height:15px; flex:none }
 
   .stage-wrap { position:relative }
   .stage {
     position:relative;
-    height:clamp(340px,calc(100dvh - 265px),740px);
+    height:clamp(340px,calc(100dvh - 260px),740px);
     overflow:auto; touch-action:none; scrollbar-width:none; overscroll-behavior:contain;
-    border-radius:10px; border:1px solid var(--line); background:var(--mat);
+    border-radius:12px; border:1px solid var(--hairline); background:var(--bg-mat);
   }
   .stage.mode-select { cursor:default }
   .stage.mode-sketch { cursor:crosshair }
@@ -112,196 +144,176 @@
   .stage.dragging { cursor:grabbing; user-select:none }
   .stage-inner {
     display:grid; place-items:center; min-height:100%; min-width:100%;
-    padding:24px; transition:padding-right 160ms ease;
+    padding:28px; transition:padding-right 160ms ease;
   }
-  .stage-wrap.panel-open .stage-inner { padding-right:360px }
-  .stage-wrap.review-open .stage-inner { padding-bottom:88px }
+  .stage-wrap.panel-open .stage-inner { padding-right:372px }
+  .stage-wrap.review-open .stage-inner { padding-bottom:92px }
 
   .canvas-frame {
     position:relative; display:inline-block; line-height:0;
-    border-radius:6px; box-shadow:0 16px 40px rgba(0,0,0,0.45);
+    background:var(--bg-white); border-radius:6px; box-shadow:0 8px 28px rgba(15,23,42,0.09);
   }
-  .canvas-frame img { display:block; pointer-events:none; user-select:none; border-radius:4px }
+  .canvas-frame img { display:block; pointer-events:none; user-select:none; border-radius:6px }
 
-  .overlay-layer {
-    position:absolute; inset:0; pointer-events:none; user-select:none;
-  }
-  .sketch-layer {
-    position:absolute; inset:0; width:100%; height:100%;
-    pointer-events:none; overflow:visible;
-  }
+  .overlay-layer { position:absolute; inset:0; pointer-events:none; user-select:none }
+  .sketch-layer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible }
   .sketch-badges { position:absolute; inset:0; pointer-events:none }
   .sketch-badge {
     position:absolute; transform:translateY(6px);
-    padding:3px 8px; border-radius:5px;
-    background:var(--sketch-wash); border:1px solid var(--sketch);
-    color:var(--sketch); font:600 11px/1.2 Mono,monospace; white-space:nowrap;
-    box-shadow:0 4px 12px rgba(0,0,0,0.4);
+    padding:3px 8px; border-radius:4px;
+    background:var(--amber-tint); border:1px solid var(--amber-border);
+    color:var(--amber); font:600 11px/1.2 var(--font-mono); white-space:nowrap;
+    box-shadow:0 2px 8px rgba(15,23,42,0.08);
   }
 
   .hover-box {
-    position:absolute; border:1.5px dashed rgba(112,162,255,0.75);
-    background:rgba(40,95,244,0.06); border-radius:4px;
-    pointer-events:none;
+    position:absolute; border:1.5px dashed rgba(29,78,216,0.65);
+    background:rgba(29,78,216,0.04); border-radius:3px; pointer-events:none;
   }
   .selection-box {
-    position:absolute; border:1.5px solid var(--primary);
-    background:rgba(40,95,244,0.10); border-radius:3px;
-    box-shadow:0 0 0 1px rgba(112,162,255,0.35);
+    position:absolute; border:1.5px solid var(--blue);
+    background:rgba(29,78,216,0.05); border-radius:2px;
   }
   .selection-box .handle {
-    position:absolute; width:7px; height:7px; background:#fff;
-    border:1.5px solid var(--primary); border-radius:1.5px;
+    position:absolute; width:7px; height:7px; background:var(--bg-white);
+    border:1.5px solid var(--blue); border-radius:1px;
   }
   .handle-tl { top:-4px; left:-4px }
   .handle-tr { top:-4px; right:-4px }
   .handle-bl { bottom:-4px; left:-4px }
   .handle-br { bottom:-4px; right:-4px }
   .node-badge {
-    position:absolute; top:-26px; left:-1px;
-    padding:3px 9px; border-radius:5px;
-    background:var(--primary); color:var(--primary-text);
-    font:600 11px/1.3 Mono,monospace; white-space:nowrap;
-    box-shadow:0 4px 12px rgba(40,95,244,0.35);
+    position:absolute; top:-25px; left:-1.5px;
+    padding:3px 8px; border-radius:4px;
+    background:var(--blue); color:var(--bg-white);
+    font:600 11px/1.25 var(--font-mono); white-space:nowrap;
+    box-shadow:0 4px 12px rgba(29,78,216,0.22);
   }
 
   .generating-box {
     position:absolute; border:1.5px solid var(--blue); border-radius:6px;
-    background:rgba(17,29,56,0.56);
-    box-shadow:0 0 0 3px rgba(112,162,255,0.22), 0 8px 24px rgba(10,18,38,0.45);
+    background:rgba(239,246,255,0.58);
+    box-shadow:0 0 0 3px rgba(59,130,246,0.14);
     overflow:visible;
   }
-  .generating-clip {
-    position:absolute; inset:0; border-radius:5px; overflow:hidden;
-  }
+  .generating-clip { position:absolute; inset:0; border-radius:5px; overflow:hidden }
   .scan-beam {
-    position:absolute; top:0; bottom:0; width:36%; left:-36%;
-    background:linear-gradient(90deg, rgba(40,95,244,0) 0%, rgba(112,162,255,0.34) 72%, rgba(250,251,255,0.92) 97%, rgba(112,162,255,0) 100%);
+    position:absolute; top:0; bottom:0; width:34%; left:-34%;
+    background:linear-gradient(90deg, rgba(59,130,246,0) 0%, rgba(59,130,246,0.28) 76%, rgba(29,78,216,0.75) 97%, rgba(59,130,246,0) 100%);
     animation:duka-scan 1.75s ease-in-out infinite;
   }
   @keyframes duka-scan {
-    0% { left:-38% }
-    100% { left:108% }
+    0% { left:-36% }
+    100% { left:106% }
   }
   .generating-pill {
     position:absolute; left:50%; bottom:-14px; transform:translateX(-50%);
-    display:inline-flex; align-items:center; gap:7px;
-    padding:4px 12px; border-radius:999px;
-    background:var(--mat); border:1px solid var(--line);
-    color:var(--ink); font:600 11px/1.3 Mono,monospace; white-space:nowrap;
-    box-shadow:0 6px 18px rgba(0,0,0,0.55);
-  }
-  .pulse-dot {
-    width:7px; height:7px; border-radius:50%; background:var(--blue);
-    animation:duka-pulse 1.2s ease-in-out infinite;
-  }
-  @keyframes duka-pulse {
-    0%, 100% { opacity:1; transform:scale(1) }
-    50% { opacity:0.45; transform:scale(0.8) }
+    display:inline-flex; align-items:center; gap:6px;
+    padding:4px 12px; border-radius:6px;
+    background:var(--ink); color:var(--bg-white);
+    font:600 11px/1.25 var(--font-mono); white-space:nowrap;
+    box-shadow:0 6px 16px rgba(15,23,42,0.18);
   }
 
   .updated-box {
-    position:absolute; border:1.5px solid var(--live); border-radius:6px;
-    background:rgba(52,211,153,0.06);
-    box-shadow:0 0 0 2px rgba(52,211,153,0.16);
+    position:absolute; border:1.5px solid var(--pine); border-radius:6px;
+    background:rgba(236,253,243,0.32);
+    box-shadow:0 0 0 2px rgba(15,81,50,0.10);
   }
   .updated-pill {
-    position:absolute; top:-28px; left:0;
+    position:absolute; top:-25px; left:-1.5px;
     display:inline-flex; align-items:center; gap:6px;
-    padding:3px 10px; border-radius:999px;
-    background:var(--live-wash); border:1px solid var(--live-border);
-    color:var(--live); font:600 11px/1.3 Mono,monospace; white-space:nowrap;
-    box-shadow:0 4px 12px rgba(0,0,0,0.4);
+    padding:3px 10px; border-radius:4px;
+    background:var(--pine); color:var(--bg-white);
+    font:600 11px/1.25 var(--font-sans); white-space:nowrap;
+    box-shadow:0 4px 12px rgba(15,81,50,0.20);
   }
-  .live-dot { width:6px; height:6px; border-radius:50%; background:var(--live); flex:none }
 
   .feedback-panel {
-    position:absolute; top:28px; right:24px; width:320px; z-index:20;
-    background:var(--paper); border:1px solid var(--line); border-radius:12px;
-    padding:16px; box-shadow:0 18px 44px rgba(0,0,0,0.55);
+    position:absolute; top:24px; right:24px; width:320px; z-index:20;
+    background:var(--bg-white); border:1px solid var(--hairline); border-radius:12px;
+    padding:18px; box-shadow:var(--shadow-panel);
   }
-  .feedback-panel.is-generating { border-color:rgba(112,162,255,0.6) }
+  .feedback-panel.is-generating { border-color:var(--blue-border) }
   .sheet-handle { display:none }
   .panel-top {
-    display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px;
+    display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px;
   }
   .node-chip {
     display:inline-flex; align-items:center; gap:6px;
-    padding:3px 10px; border-radius:6px; max-width:200px;
+    padding:4px 10px; border-radius:6px; max-width:190px;
     overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-    background:var(--tint); border:1px solid var(--blue);
-    color:var(--blue); font:600 12px/1.3 Mono,monospace;
+    background:var(--blue-tint); border:1px solid var(--blue-border);
+    color:var(--blue); font:600 12px/1.25 var(--font-mono);
   }
   .status-pill {
-    padding:3px 9px; border-radius:999px;
-    font:600 11px/1.3 Mono,monospace; white-space:nowrap;
+    padding:4px 9px; border-radius:6px;
+    font:600 11px/1.2 var(--font-mono); white-space:nowrap;
   }
-  .status-pill.gen { background:var(--tint); color:var(--blue); border:1px solid rgba(112,162,255,0.35) }
-  .status-pill.warn { background:var(--sketch-wash); color:var(--sketch); border:1px solid rgba(245,158,11,0.5) }
+  .status-pill.gen { background:var(--blue-tint); color:var(--blue) }
+  .status-pill.warn { background:var(--amber-tint); color:var(--amber); border:1px solid var(--amber-border) }
   .icon-close {
     width:28px; height:28px; display:grid; place-items:center;
     background:transparent; border:0; border-radius:6px; color:var(--muted);
   }
-  .icon-close:hover { background:var(--surface-elevated); color:var(--ink) }
-  .panel-title { margin:0 0 10px; font-size:16px; font-weight:600; line-height:1.3 }
+  .icon-close:hover { background:var(--bg-mineral); color:var(--ink) }
+  .panel-title { margin:0 0 12px; font-size:16px; font-weight:700; line-height:1.3; color:var(--ink) }
 
   .prompt-input {
     width:100%; min-height:92px; resize:vertical; padding:11px 12px;
-    background:var(--mat); border:1px solid var(--line); border-radius:8px;
-    color:var(--ink); font-size:14px; line-height:1.45;
+    background:var(--bg-mineral); border:1px solid var(--hairline); border-radius:8px;
+    color:var(--ink); font-size:13px; line-height:1.45;
   }
-  .prompt-input:focus { outline:none; border-color:var(--blue) }
+  .prompt-input:focus { outline:none; border-color:var(--blue); background:var(--bg-white) }
   .prompt-input::placeholder { color:var(--muted) }
 
-  .effects-label {
-    margin:14px 0 8px; color:var(--muted);
-    font:600 11px/1.2 Mono,monospace; letter-spacing:0.6px; text-transform:uppercase;
-  }
+  .effects-label { margin:14px 0 8px; color:var(--ink); font-size:12px; font-weight:600 }
   .effects-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px }
   .effect-btn {
     padding:7px 4px; border-radius:6px; text-align:center;
-    background:var(--surface-elevated); border:1px solid var(--line);
-    color:var(--quiet); font-size:12px; font-weight:500;
+    background:var(--bg-mineral); border:1px solid var(--hairline);
+    color:var(--ink); font-size:12px; font-weight:500;
     transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
   }
-  .effect-btn:hover { border-color:var(--blue); color:var(--ink) }
+  .effect-btn:hover { border-color:var(--blue-border); color:var(--blue) }
   .effect-btn.active {
-    background:var(--tint); border-color:var(--blue); color:var(--blue); font-weight:600;
+    background:var(--blue-tint); border-color:var(--blue-border); color:var(--blue); font-weight:600;
   }
 
-  .panel-divider { height:1px; background:var(--line-subtle); margin:14px 0 }
-  .panel-footer {
-    display:flex; align-items:center; justify-content:space-between; gap:10px;
-  }
+  .panel-divider { height:1px; background:var(--hairline); margin:16px 0 14px }
+  .panel-footer { display:flex; align-items:center; justify-content:space-between; gap:10px }
   .sketch-status {
     display:inline-flex; align-items:center; gap:6px;
-    color:var(--quiet); font-size:12px; min-width:0;
+    color:var(--amber); font-size:12px; font-weight:600; min-width:0;
   }
-  .sketch-dot { width:7px; height:7px; border-radius:50%; background:var(--sketch); flex:none }
   .link-clear {
     background:transparent; border:0; padding:0 2px; color:var(--muted);
-    font-size:11px; text-decoration:underline;
+    font-size:12px; font-weight:500;
   }
-  .link-clear:hover { color:var(--ink) }
+  .link-clear:hover { color:var(--ink); text-decoration:underline }
 
   .btn-primary {
     padding:9px 16px; border-radius:8px; border:0;
-    background:var(--primary); color:var(--primary-text);
-    font-size:13px; font-weight:600; line-height:1.2;
-    transition:filter 120ms ease, opacity 120ms ease;
+    background:var(--ink); color:var(--bg-white);
+    font-size:13px; font-weight:600; line-height:1.2; white-space:nowrap;
+    transition:opacity 120ms ease, background 120ms ease;
   }
-  .btn-primary:hover:not(:disabled) { filter:brightness(1.1) }
-  .btn-primary:disabled { opacity:0.5; cursor:not-allowed }
+  .btn-primary:hover:not(:disabled) { opacity:0.88 }
+  .btn-primary:disabled { opacity:0.45; cursor:not-allowed }
+  .btn-accept { background:var(--pine) }
   .btn-secondary {
     padding:8px 14px; border-radius:8px;
-    background:var(--surface-elevated); border:1px solid var(--line);
-    color:var(--ink); font-size:13px; font-weight:500; line-height:1.2;
+    background:var(--bg-white); border:1px solid var(--hairline-strong);
+    color:var(--ink); font-size:13px; font-weight:600; line-height:1.2; white-space:nowrap;
   }
-  .btn-secondary:hover { border-color:var(--blue) }
+  .btn-secondary:hover:not(:disabled) { background:var(--bg-mineral) }
+  .btn-secondary:disabled { opacity:0.5; cursor:not-allowed }
+
+  .compose-caption { margin:10px 0 0; color:var(--muted); font-size:11px; line-height:1.4 }
 
   .gen-progress-track {
-    position:relative; height:4px; border-radius:999px;
-    background:var(--tint); overflow:hidden; margin:10px 0 14px;
+    position:relative; height:3px; border-radius:999px;
+    background:var(--hairline); overflow:hidden; margin:12px 0 14px;
   }
   .gen-progress-bar {
     position:absolute; top:0; bottom:0; width:42%; left:-42%;
@@ -313,79 +325,78 @@
     100% { left:100% }
   }
   .gen-summary-box {
-    padding:11px 12px; border-radius:8px;
-    background:var(--mat); border:1px solid var(--line-subtle);
-    font-size:13px; color:var(--quiet); line-height:1.45;
+    padding:12px; border-radius:8px;
+    background:var(--bg-mineral); border:1px solid var(--hairline);
+    font-size:13px; font-weight:500; color:var(--ink); line-height:1.45;
   }
   .gen-summary-meta {
-    margin-top:8px; color:var(--muted); font:500 11px/1.3 Mono,monospace;
+    margin-top:10px; color:var(--muted); font:600 11px/1.3 var(--font-mono);
   }
-  .gen-note { color:var(--muted); font-size:12px }
+  .gen-note { color:var(--muted); font-size:12px; line-height:1.4 }
 
   .fallback-copy-box {
-    margin-top:10px; padding:10px; border-radius:8px; max-height:116px; overflow:auto;
-    background:var(--mat); border:1px solid var(--line-subtle);
-    color:var(--quiet); font:400 11px/1.4 Mono,monospace; white-space:pre-wrap;
+    margin:10px 0 0; padding:10px; border-radius:8px; max-height:124px; overflow:auto;
+    background:var(--bg-mineral); border:1px solid var(--hairline);
+    color:var(--ink); font:400 11px/1.45 var(--font-mono); white-space:pre-wrap;
   }
-  .mobile-caption { display:none }
 
   .review-bar {
-    position:absolute; left:50%; bottom:16px; transform:translateX(-50%); z-index:25;
+    position:absolute; left:50%; bottom:18px; transform:translateX(-50%); z-index:25;
     display:flex; align-items:center; justify-content:space-between; gap:14px;
-    width:min(calc(100% - 32px), 680px); padding:10px 14px;
-    background:var(--paper); border:1px solid var(--line); border-radius:12px;
-    box-shadow:0 14px 36px rgba(0,0,0,0.55);
+    width:min(calc(100% - 32px), 660px); padding:10px 14px;
+    background:var(--bg-white); border:1px solid var(--hairline); border-radius:12px;
+    box-shadow:var(--shadow-panel);
   }
   .review-info { display:flex; align-items:center; gap:12px; min-width:0; flex:1 }
   .review-node-chip {
-    display:inline-flex; align-items:center; gap:6px; flex:none;
-    padding:4px 10px; border-radius:6px;
-    background:var(--live-wash); border:1px solid var(--live-border);
-    color:var(--live); font:600 12px/1.2 Mono,monospace;
+    display:inline-flex; align-items:center; flex:none;
+    padding:5px 10px; border-radius:6px;
+    background:var(--pine-tint); border:1px solid var(--pine-border);
+    color:var(--pine); font:600 12px/1.2 var(--font-mono);
   }
   .review-summary {
-    color:var(--ink); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    color:var(--ink); font:600 12px/1.35 var(--font-mono);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
   }
   .review-actions { display:flex; align-items:center; gap:8px; flex:none }
 
   .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-  .hint { margin:12px 0 0; color:var(--muted); font-size:13px }
+  .hint { margin:14px 0 0; color:var(--muted); font-size:13px; font-weight:500 }
 
-  @media (max-width:700px) {
+  @media (prefers-reduced-motion: reduce) {
+    .scan-beam { animation:none; left:0; width:100%; opacity:0.25 }
+    .gen-progress-bar { animation:none; left:0; width:100% }
+  }
+
+  @media (max-width:760px) {
     .shell { width:calc(100% - 32px) }
-    #overview { --waves:url("data:image/svg+xml;base64,{{mobile}}") }
-    #overview::before { height:142px }
-    .project-intro { min-height:156px; padding:22px 0 20px }
-    .project-intro h1 { margin-top:10px; font-size:48px; letter-spacing:-2.7px }
+    .project-intro { padding:24px 0 16px; margin-bottom:20px }
+    .project-intro h1 { font-size:38px; letter-spacing:-1.4px }
     .row { display:grid; grid-template-columns:minmax(0,1fr) }
     .card:only-child { max-width:none }
-    .card-art { height:194px }
-    .portrait .card-art { height:243px }
-    .detail-header { align-items:center; margin:6px 0 16px }
+    .card-art { height:210px; padding:12px }
+    .portrait .card-art { height:260px }
+    .detail-header { align-items:center; margin:8px 0 14px }
     .detail-heading h1 { font-size:26px }
-    .mode-btn { padding:6px 11px; font-size:13px }
-    .mode-btn svg { display:none }
+    .mode-btn { min-width:64px; padding:7px 11px; font-size:13px }
     .stage { height:clamp(260px,calc(100dvh - 230px),560px) }
-    .stage-wrap.panel-open .stage-inner { padding-right:24px }
+    .stage-wrap.panel-open .stage-inner { padding-right:28px }
     .stage-wrap.panel-open .stage { height:clamp(220px,calc(100dvh - 420px),440px) }
     .feedback-panel {
       position:fixed; left:0; right:0; top:auto; bottom:0; width:100%; z-index:40;
-      border-radius:18px 18px 0 0; border-bottom:0; padding:10px 18px 18px;
-      box-shadow:0 -12px 36px rgba(0,0,0,0.65);
+      border-radius:18px 18px 0 0; border-bottom:0; padding:10px 18px 20px;
+      box-shadow:0 -12px 32px rgba(15,23,42,0.14);
     }
     .sheet-handle {
-      display:block; width:40px; height:4px; margin:0 auto 12px;
-      border-radius:999px; background:var(--line);
+      display:block; width:40px; height:4px; margin:0 auto 14px;
+      border-radius:999px; background:var(--hairline-strong);
     }
     .effects-label { display:none }
     .effects-grid { margin-top:12px }
     .panel-divider { display:none }
     .panel-footer { flex-direction:column; align-items:stretch; margin-top:14px }
-    .panel-footer .btn-primary { width:100%; padding:12px 16px; font-size:15px }
-    .mobile-caption {
-      display:block; margin:10px 0 0; text-align:center;
-      color:var(--muted); font-size:12px;
-    }
+    .panel-footer .btn-primary { width:100%; padding:12px 16px; font-size:14px }
+    .compose-caption { text-align:center; margin-top:10px }
     .review-bar {
       position:fixed; left:12px; right:12px; bottom:12px; transform:none; width:auto;
       flex-direction:column; align-items:stretch; gap:10px;
@@ -399,21 +410,31 @@
 -->
 </head>
 <body>
-<header><div class="shell"><span class="brand">duka<span class="brand-dot" aria-hidden="true"></span></span><span class="meta">overview.html</span></div></header>
+<header>
+  <div class="shell">
+    <span class="brand">duka.</span>
+    <span class="header-right">
+      <span id="agent-pill" class="agent-pill" title="No local agent is currently listening on this session."><span class="agent-dot" aria-hidden="true"></span><span id="agent-pill-text">no agent</span></span>
+      <span class="meta">overview.html</span>
+    </span>
+  </div>
+</header>
 <main class="shell">
 <section id="overview" aria-labelledby="project-title">
   <div class="project-intro">
     <p class="project-label">Project overview</p>
-    <h1 id="project-title">{{project}}</h1>
-    <p id="view-count" class="count"></p>
+    <div class="project-title-row">
+      <h1 id="project-title">{{project}}</h1>
+      <p id="view-count" class="count"></p>
+    </div>
   </div>
   <div id="cards-root"></div>
-  <p class="overview-hint">Open any view to select elements, sketch notes, and request live changes from your agent.</p>
+  <p class="overview-hint">Open any view to inspect at full size, select elements, sketch notes, and request live changes.</p>
 </section>
 
 <section id="detail" hidden aria-labelledby="view-title">
   <button class="back" type="button">
-    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>
     </svg>
     Overview
@@ -424,14 +445,8 @@
       <div id="view-size" class="meta"></div>
     </div>
     <div class="mode-switch" role="group" aria-label="Interaction mode">
-      <button id="mode-select" class="mode-btn active" type="button" aria-pressed="true">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></svg>
-        Select
-      </button>
-      <button id="mode-sketch" class="mode-btn" type="button" aria-pressed="false">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-        Sketch
-      </button>
+      <button id="mode-select" class="mode-btn active" type="button" aria-pressed="true">Select</button>
+      <button id="mode-sketch" class="mode-btn" type="button" aria-pressed="false">Sketch</button>
     </div>
   </div>
 
@@ -451,10 +466,10 @@
             </div>
             <div id="generating-box" class="generating-box" hidden>
               <div class="generating-clip"><div class="scan-beam"></div></div>
-              <div class="generating-pill"><span class="pulse-dot"></span><span id="generating-label"></span></div>
+              <div class="generating-pill"><span id="generating-label"></span></div>
             </div>
             <div id="updated-box" class="updated-box" hidden>
-              <div class="updated-pill"><span class="live-dot"></span>Updated</div>
+              <div class="updated-pill">Updated</div>
             </div>
             <svg id="sketch-layer" class="sketch-layer" aria-hidden="true"></svg>
             <div id="sketch-badges" class="sketch-badges"></div>
@@ -487,7 +502,7 @@
           <div id="sketch-status" class="sketch-status"></div>
           <button id="send-btn" class="btn-primary" type="button">Send to agent</button>
         </div>
-        <p class="mobile-caption">Live preview updates automatically when ready.</p>
+        <p id="compose-caption" class="compose-caption">Updates the live preview automatically.</p>
       </div>
 
       <div id="panel-generating" hidden>
@@ -511,10 +526,10 @@
       <div id="panel-timeout" hidden>
         <div class="panel-top">
           <span id="timeout-node-chip" class="node-chip"></span>
-          <span class="status-pill warn">No agent reply</span>
+          <span id="timeout-status-pill" class="status-pill warn">No agent reply</span>
         </div>
-        <h2 class="panel-title">No start confirmation in 10s</h2>
-        <p class="gen-note" style="margin:0">No local agent confirmed the request. Copy the structured request below and paste it into your agent chat.</p>
+        <h2 id="timeout-title" class="panel-title">No start confirmation in 10s</h2>
+        <p id="timeout-desc" class="gen-note" style="margin:0">No local agent confirmed the request. Copy the structured request below and paste it into your agent chat.</p>
         <pre id="fallback-text" class="fallback-copy-box"></pre>
         <div class="panel-divider"></div>
         <div class="panel-footer">
@@ -526,17 +541,17 @@
 
     <div id="review-bar" class="review-bar" hidden role="region" aria-label="Review live change">
       <div class="review-info">
-        <span class="review-node-chip"><span class="live-dot"></span><span id="review-node-id"></span></span>
+        <span class="review-node-chip"><span id="review-node-id"></span></span>
         <span id="review-summary" class="review-summary"></span>
       </div>
       <div class="review-actions">
         <button id="discard-btn" class="btn-secondary" type="button">Discard</button>
-        <button id="accept-btn" class="btn-primary" type="button">Accept</button>
+        <button id="accept-btn" class="btn-primary btn-accept" type="button">Accept</button>
       </div>
     </div>
   </div>
 
-  <p id="hint" class="hint">Click any element to select · Switch to Sketch to annotate · Scroll to zoom · Drag to pan</p>
+  <p id="hint" class="hint">Click any element to select, or switch to Sketch to annotate. Scroll to zoom, drag to pan.</p>
   <p id="keyboard-help" class="sr-only">Use plus and minus to zoom, zero to fit, and the arrow keys to pan.</p>
   <output id="zoom-announcement" class="sr-only" aria-live="polite"></output>
 </section>
@@ -547,6 +562,8 @@ const detail = document.querySelector("#detail");
 const projectTitle = document.querySelector("#project-title");
 const viewCount = document.querySelector("#view-count");
 const cardsRoot = document.querySelector("#cards-root");
+const agentPill = document.querySelector("#agent-pill");
+const agentPillText = document.querySelector("#agent-pill-text");
 const titleEl = document.querySelector("#view-title");
 const sizeEl = document.querySelector("#view-size");
 const stageWrap = document.querySelector("#stage-wrap");
@@ -569,10 +586,14 @@ const panelTimeout = document.querySelector("#panel-timeout");
 const composeNodeChip = document.querySelector("#compose-node-chip");
 const genNodeChip = document.querySelector("#gen-node-chip");
 const timeoutNodeChip = document.querySelector("#timeout-node-chip");
+const timeoutStatusPill = document.querySelector("#timeout-status-pill");
+const timeoutTitle = document.querySelector("#timeout-title");
+const timeoutDesc = document.querySelector("#timeout-desc");
 const promptInput = document.querySelector("#prompt-input");
 const effectsGrid = document.querySelector("#effects-grid");
 const sketchStatus = document.querySelector("#sketch-status");
 const sendBtn = document.querySelector("#send-btn");
+const composeCaption = document.querySelector("#compose-caption");
 const cancelGenBtn = document.querySelector("#cancel-gen-btn");
 const dismissTimeoutBtn = document.querySelector("#dismiss-timeout-btn");
 const copyFallbackBtn = document.querySelector("#copy-fallback-btn");
@@ -602,10 +623,15 @@ let selectedEffects = new Set();
 let sketches = [];
 let drawingSketch = null;
 let busyAction = false;
+let lastSubmissionCopiedId = null;
 
 const pointers = new Map();
 let pointerDownOrigin = null;
 let pointerDragged = false;
+
+function formatNodeId(id) {
+  return id ? "#" + id : "";
+}
 
 function activeView() {
   return state.views.find((v) => v.id === activeViewId) || null;
@@ -674,9 +700,37 @@ function formatStructuredRequest(req) {
   return lines.join("\n");
 }
 
+async function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  document.body.append(ta);
+  ta.select();
+  document.execCommand("copy");
+  ta.remove();
+}
+
+function renderAgentStatus() {
+  const connected = Boolean(state.agentConnected);
+  agentPill.classList.toggle("connected", connected);
+  agentPillText.textContent = connected ? "agent ready" : "no agent";
+  agentPill.title = connected
+    ? "A local agent listener is connected and ready for live feedback."
+    : "No local agent is currently listening. Requests will copy for chat.";
+  if (!busyAction) {
+    sendBtn.textContent = connected ? "Send to agent" : "Copy for chat";
+  }
+  composeCaption.textContent = connected
+    ? "Updates the live preview automatically."
+    : "No agent listening yet. Copies text for chat and watches for your edit.";
+}
+
 function renderOverviewCards() {
   projectTitle.textContent = state.projectName;
-  document.title = `${state.projectName} · Project overview`;
+  document.title = `${state.projectName} - Project overview`;
   const count = state.views.length;
   viewCount.textContent = count === 1 ? "1 view" : `${count} views`;
   cardsRoot.textContent = "";
@@ -696,13 +750,13 @@ function renderOverviewCards() {
       strong.textContent = view.name;
       const meta = document.createElement("span");
       meta.className = "meta";
-      meta.textContent = `${view.width} × ${view.height}`;
+      meta.textContent = `${view.width} x ${view.height}`;
       left.append(strong, meta);
 
       const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       icon.setAttribute("aria-hidden", "true");
-      icon.setAttribute("width", "24");
-      icon.setAttribute("height", "24");
+      icon.setAttribute("width", "20");
+      icon.setAttribute("height", "20");
       icon.setAttribute("viewBox", "0 0 24 24");
       icon.setAttribute("fill", "none");
       icon.setAttribute("stroke", "currentColor");
@@ -782,8 +836,6 @@ function renderSketches() {
 function updateSketchStatus() {
   sketchStatus.textContent = "";
   if (sketches.length > 0) {
-    const dot = document.createElement("span");
-    dot.className = "sketch-dot";
     const label = document.createElement("span");
     label.textContent = sketches.length === 1 ? "1 sketch attached" : `${sketches.length} sketches attached`;
     const clear = document.createElement("button");
@@ -794,7 +846,7 @@ function updateSketchStatus() {
       sketches = [];
       renderDetailOverlays();
     });
-    sketchStatus.append(dot, label, clear);
+    sketchStatus.append(label, clear);
   }
 }
 
@@ -802,6 +854,7 @@ function resetDraft() {
   selectedEffects.clear();
   sketches = [];
   promptInput.value = "";
+  lastSubmissionCopiedId = null;
   for (const btn of effectsGrid.querySelectorAll(".effect-btn")) {
     btn.classList.remove("active");
   }
@@ -828,16 +881,16 @@ function renderDetailOverlays() {
   if (req && (req.status === "queued" || req.status === "generating")) {
     const box = findBox(view, req.nodeId);
     setBoxRect(generatingBoxEl, box, view);
-    generatingLabelEl.textContent = `Generating · ${req.nodeId}`;
+    generatingLabelEl.textContent = `Updating ${formatNodeId(req.nodeId)}`;
 
-    genNodeChip.textContent = req.nodeId;
-    genPromptText.textContent = req.prompt ? `"${req.prompt}"` : "Applying requested adjustments";
+    genNodeChip.textContent = formatNodeId(req.nodeId);
+    genPromptText.textContent = req.prompt || "Applying requested adjustments.";
     const metaParts = [];
     if (req.quickEffects && req.quickEffects.length) metaParts.push(req.quickEffects.join(", "));
     if (req.sketches && req.sketches.length) {
-      metaParts.push(`+ ${req.sketches.length} ${req.sketches.length === 1 ? "sketch" : "sketches"}`);
+      metaParts.push(`${req.sketches.length} ${req.sketches.length === 1 ? "sketch" : "sketches"} attached`);
     }
-    genMetaText.textContent = metaParts.join(" · ");
+    genMetaText.textContent = metaParts.join("   ");
 
     feedbackPanel.hidden = false;
     feedbackPanel.classList.add("is-generating");
@@ -845,31 +898,47 @@ function renderDetailOverlays() {
     stageWrap.classList.add("panel-open");
     hintEl.textContent =
       req.status === "generating"
-        ? `Connected to local agent session · Generating updated preview for ${req.nodeId}`
-        : `Waiting for local agent confirmation · ${req.nodeId}`;
+        ? "Waiting for updated geometry from the local agent. Live preview refreshes automatically."
+        : `Waiting for local agent confirmation on ${formatNodeId(req.nodeId)}.`;
   } else if (req && req.status === "timeout") {
     const box = findBox(view, req.nodeId);
     setBoxRect(selectionBoxEl, box, view);
-    selectionBadgeEl.textContent = req.nodeId;
+    selectionBadgeEl.textContent = formatNodeId(req.nodeId);
 
-    timeoutNodeChip.textContent = req.nodeId;
+    timeoutNodeChip.textContent = formatNodeId(req.nodeId);
     fallbackTextEl.textContent = formatStructuredRequest(req);
+    if (req.manual) {
+      const copied = lastSubmissionCopiedId === req.id;
+      timeoutStatusPill.textContent = copied ? "Copied for chat" : "Ready to copy";
+      timeoutTitle.textContent = copied ? "Paste into your agent chat" : "Copy and paste into your agent chat";
+      timeoutDesc.textContent = copied
+        ? "No agent listener was running. Paste this request into chat and keep this tab open to review the update."
+        : "No agent listener was running. Copy the request below, paste it into chat, and keep this tab open to review the update.";
+    } else {
+      timeoutStatusPill.textContent = "No agent reply";
+      timeoutTitle.textContent = "No start confirmation in 10s";
+      timeoutDesc.textContent = "No local agent confirmed the request. Copy the structured request below and paste it into your agent chat.";
+    }
     feedbackPanel.hidden = false;
     panelTimeout.hidden = false;
     stageWrap.classList.add("panel-open");
-    hintEl.textContent = "No agent start confirmation received within 10s · Copy the structured request to continue in chat";
+    hintEl.textContent =
+      lastSubmissionCopiedId === req.id
+        ? "Paste the copied request into your agent chat. Keep this tab open to review the updated preview."
+        : "Copy the request below and paste it into your agent chat. Keep this tab open to review the updated preview.";
   } else if (req && req.status === "review") {
     const box = findBox(view, req.nodeId);
     setBoxRect(updatedBoxEl, box, view);
-    reviewNodeIdEl.textContent = req.nodeId;
+    reviewNodeIdEl.textContent = formatNodeId(req.nodeId);
     reviewSummaryEl.textContent = req.summary || "Updated preview ready to review";
     reviewBar.hidden = false;
     stageWrap.classList.add("review-open");
-    hintEl.textContent = "Accept keeps this change in your .duka file · Discard restores the exact previous state";
+    const revLabel = req.afterVersion ? `rev ${req.afterVersion}` : "this change";
+    hintEl.textContent = `Review the updated region. Accept keeps ${revLabel}, or Discard restores the previous state.`;
   } else if (otherReq) {
     selectedNode = null;
     hoveredNode = null;
-    hintEl.textContent = `Active request on "${otherReq.screenName}" (${otherReq.nodeId}) · Return there to finish or cancel before starting another`;
+    hintEl.textContent = `Active request on "${otherReq.screenName}" (${formatNodeId(otherReq.nodeId)}). Return there to finish or cancel before starting another.`;
   } else {
     if (hoveredNode && mode === "select" && (!selectedNode || hoveredNode.id !== selectedNode.id)) {
       setBoxRect(hoverBoxEl, hoveredNode, view);
@@ -879,15 +948,16 @@ function renderDetailOverlays() {
       if (box) {
         selectedNode = box;
         setBoxRect(selectionBoxEl, box, view);
-        selectionBadgeEl.textContent = box.id;
-        composeNodeChip.textContent = box.id;
+        selectionBadgeEl.textContent = formatNodeId(box.id);
+        composeNodeChip.textContent = formatNodeId(box.id);
         updateSketchStatus();
+        renderAgentStatus();
         feedbackPanel.hidden = false;
         panelCompose.hidden = false;
         stageWrap.classList.add("panel-open");
       }
     }
-    hintEl.textContent = "Click any element to select · Switch to Sketch to annotate · Scroll to zoom · Drag to pan";
+    hintEl.textContent = "Click any element to select, or switch to Sketch to annotate. Scroll to zoom, drag to pan.";
   }
 
   renderSketches();
@@ -917,9 +987,9 @@ function layout(reset = false, previousPoint = center(), nextPoint = previousPoi
     ? 0.5
     : (stage.scrollTop + before.y - (surface.offsetHeight - previousHeight) / 2) / previousHeight;
 
-  const panelGutter = stageWrap.classList.contains("panel-open") && window.innerWidth > 700 ? 344 : 0;
-  const availW = Math.max(160, stage.clientWidth - 48 - panelGutter);
-  const availH = Math.max(160, stage.clientHeight - 48);
+  const panelGutter = stageWrap.classList.contains("panel-open") && window.innerWidth > 760 ? 344 : 0;
+  const availW = Math.max(160, stage.clientWidth - 56 - panelGutter);
+  const availH = Math.max(160, stage.clientHeight - 56);
   const fit = Math.min(availW / view.width, availH / view.height);
   const w = Math.max(1, Math.round(view.width * fit * scale));
   const h = Math.max(1, Math.round(view.height * fit * scale));
@@ -927,8 +997,8 @@ function layout(reset = false, previousPoint = center(), nextPoint = previousPoi
   image.height = h;
   canvasFrame.style.width = w + "px";
   canvasFrame.style.height = h + "px";
-  surface.style.width = w + 48 + panelGutter + "px";
-  surface.style.height = h + 48 + "px";
+  surface.style.width = w + 56 + panelGutter + "px";
+  surface.style.height = h + 56 + "px";
   if (reset) {
     stage.scrollLeft = 0;
     stage.scrollTop = 0;
@@ -965,7 +1035,7 @@ function openView(viewId, preserveState = false) {
     history.replaceState(null, "", `#screen=${view.id}`);
   }
   titleEl.textContent = view.name;
-  sizeEl.textContent = `${view.width} × ${view.height}`;
+  sizeEl.textContent = `${view.width} x ${view.height}`;
   image.src = view.svgDataUrl;
   image.alt = view.name;
   overview.hidden = true;
@@ -990,6 +1060,10 @@ function closeDetail() {
 
 function applyServerState(next) {
   state = next;
+  if (!state.activeRequest || state.activeRequest.id !== lastSubmissionCopiedId) {
+    lastSubmissionCopiedId = null;
+  }
+  renderAgentStatus();
   renderOverviewCards();
   if (activeViewId) {
     const view = activeView();
@@ -998,7 +1072,7 @@ function applyServerState(next) {
       return;
     }
     titleEl.textContent = view.name;
-    sizeEl.textContent = `${view.width} × ${view.height}`;
+    sizeEl.textContent = `${view.width} x ${view.height}`;
     if (image.src !== view.svgDataUrl) image.src = view.svgDataUrl;
     renderDetailOverlays();
     layout(false);
@@ -1052,6 +1126,8 @@ async function submitFeedback() {
     promptInput.focus();
     return;
   }
+  const manual = !state.agentConnected;
+  lastSubmissionCopiedId = null;
   busyAction = true;
   sendBtn.disabled = true;
   try {
@@ -1062,16 +1138,31 @@ async function submitFeedback() {
       prompt,
       quickEffects,
       sketches,
+      manual,
     });
     state.activeRequest = data.request;
     sketches = [];
+    if (manual) {
+      try {
+        await copyText(formatStructuredRequest(data.request));
+        lastSubmissionCopiedId = data.request.id;
+        copyFallbackBtn.textContent = "Copied!";
+        setTimeout(() => {
+          copyFallbackBtn.textContent = "Copy request";
+        }, 1800);
+      } catch {
+        lastSubmissionCopiedId = null;
+      }
+    }
     renderDetailOverlays();
     layout(false);
   } catch (error) {
+    lastSubmissionCopiedId = null;
     hintEl.textContent = error.message;
   } finally {
     busyAction = false;
     sendBtn.disabled = false;
+    renderAgentStatus();
   }
 }
 
@@ -1090,6 +1181,7 @@ async function cancelActiveRequest() {
   try {
     await apiPost(`/api/feedback/${encodeURIComponent(req.id)}/cancel`);
     state.activeRequest = null;
+    lastSubmissionCopiedId = null;
     renderDetailOverlays();
     layout(false);
   } catch (error) {
@@ -1102,24 +1194,18 @@ cancelGenBtn.addEventListener("click", cancelActiveRequest);
 dismissTimeoutBtn.addEventListener("click", cancelActiveRequest);
 
 copyFallbackBtn.addEventListener("click", async () => {
-  const text = fallbackTextEl.textContent;
   try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-    } else {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      document.body.append(ta);
-      ta.select();
-      document.execCommand("copy");
-      ta.remove();
+    await copyText(fallbackTextEl.textContent);
+    if (state.activeRequest) {
+      lastSubmissionCopiedId = state.activeRequest.id;
+      renderDetailOverlays();
     }
     copyFallbackBtn.textContent = "Copied!";
     setTimeout(() => {
       copyFallbackBtn.textContent = "Copy request";
     }, 1800);
   } catch {
-    copyFallbackBtn.textContent = "Select & copy above";
+    copyFallbackBtn.textContent = "Select and copy above";
   }
 });
 
@@ -1275,7 +1361,6 @@ function safeCapture(pointerId) {
 stage.addEventListener("pointerdown", (event) => {
   if (!activeViewId || event.button !== 0) return;
   if (state.activeRequest) {
-    // Allow panning/zooming while a request is active, skip selection/sketching.
     if (pointers.size < 2 && stage.classList.contains("can-pan")) {
       event.preventDefault();
       safeCapture(event.pointerId);

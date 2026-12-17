@@ -161,6 +161,7 @@ The importer handles text and vector layers and does not import server history, 
 | Symptom | What to check |
 | --- | --- |
 | The client ignores `/duka` | Reload the `duka` skill folder, remove any retired `duka-init` copy, then invoke `/duka`. |
+| Live preview shows `no agent` or **Copy for chat** | Your agent is not currently running a background `live-wait` listener (for example after a 30-minute idle timeout or in a client without reactive background tasks). Run `/duka` again to reattach, or click **Copy for chat**, paste into your agent chat, and keep the tab open so `Accept` / `Discard` appears automatically after the edit. |
 | Live preview does not open or connect | Check `.duka/live/server.log` for the bound `http://127.0.0.1:<port>` URL or run `/duka` again to restart the background server on a free port. |
 | Release unavailable | Check GitHub connectivity or use the offline `DUKA_PACKAGES` instructions above. |
 | Archive missing or checksum mismatch | Confirm OS, CPU, and folder path. Download a fresh matching `.tar.gz` + `.sha256` pair. Never skip verification. |
