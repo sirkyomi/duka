@@ -9,6 +9,10 @@ import {
   type Viewport,
 } from "@duka/schema";
 import type { LayoutBox as WorldBounds } from "@duka/schema";
+export type RenderImage = CanvasImageSource & {
+  readonly width: number;
+  readonly height: number;
+};
 const makeBounds = (x: number, y: number, width: number, height: number) => ({
   x,
   y,
@@ -143,6 +147,7 @@ function drawNode(
   isTopLevel: boolean,
   visited: Set<NodeId>,
   captionColor = "#adb8b7",
+  images?: ReadonlyMap<string, RenderImage>,
 ): void {
   if (visited.has(nodeId)) return;
   visited.add(nodeId);
@@ -217,12 +222,32 @@ function drawNode(
         );
         ctx.clip();
         for (const childId of node.children) {
-          drawNode(ctx, doc, childId, boundsMap, viewport, false, visited);
+          drawNode(
+            ctx,
+            doc,
+            childId,
+            boundsMap,
+            viewport,
+            false,
+            visited,
+            captionColor,
+            images,
+          );
         }
         ctx.restore();
       } else {
         for (const childId of node.children) {
-          drawNode(ctx, doc, childId, boundsMap, viewport, false, visited);
+          drawNode(
+            ctx,
+            doc,
+            childId,
+            boundsMap,
+            viewport,
+            false,
+            visited,
+            captionColor,
+            images,
+          );
         }
       }
       break;
@@ -230,7 +255,17 @@ function drawNode(
 
     case "group": {
       for (const childId of node.children) {
-        drawNode(ctx, doc, childId, boundsMap, viewport, false, visited);
+        drawNode(
+          ctx,
+          doc,
+          childId,
+          boundsMap,
+          viewport,
+          false,
+          visited,
+          captionColor,
+          images,
+        );
       }
       break;
     }
@@ -425,6 +460,107 @@ function drawNode(
       }
       break;
     }
+
+    case "image": {
+      const radii = normalizeCornerRadius(node.cornerRadius);
+      const hasRadius = radii.some((r) => r > 0);
+      const hasFills = node.fills.length > 0;
+      if (hasFills) {
+        traceRoundedRect(
+          ctx,
+          bounds.x,
+          bounds.y,
+          bounds.width,
+          bounds.height,
+          radii,
+        );
+        for (const fill of node.fills) {
+          ctx.save();
+          ctx.globalAlpha *= fill.opacity;
+          ctx.fillStyle = createFillStyle(ctx, fill, doc.tokens, bounds);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      const img = images?.get(node.src);
+      if (
+        img &&
+        img.width > 0 &&
+        img.height > 0 &&
+        bounds.width > 0 &&
+        bounds.height > 0
+      ) {
+        const iw = img.width;
+        const ih = img.height;
+        const bw = bounds.width;
+        const bh = bounds.height;
+        let sx = 0;
+        let sy = 0;
+        let sw = iw;
+        let sh = ih;
+        let dx = bounds.x;
+        let dy = bounds.y;
+        let dw = bw;
+        let dh = bh;
+
+        if (node.objectFit === "contain") {
+          const fitScale = Math.min(bw / iw, bh / ih);
+          dw = iw * fitScale;
+          dh = ih * fitScale;
+          dx = bounds.x + (bw - dw) / 2;
+          dy = bounds.y + (bh - dh) / 2;
+        } else if (node.objectFit === "cover") {
+          const coverScale = Math.max(bw / iw, bh / ih);
+          sw = bw / coverScale;
+          sh = bh / coverScale;
+          sx = (iw - sw) / 2;
+          sy = (ih - sh) / 2;
+        }
+
+        ctx.save();
+        if (hasFills) {
+          ctx.shadowColor = "transparent";
+        }
+        if (hasRadius) {
+          traceRoundedRect(
+            ctx,
+            bounds.x,
+            bounds.y,
+            bounds.width,
+            bounds.height,
+            radii,
+          );
+          ctx.clip();
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+        ctx.restore();
+      }
+
+      ctx.shadowColor = "transparent";
+      ctx.filter = "none";
+      if (node.strokes.length > 0) {
+        traceRoundedRect(
+          ctx,
+          bounds.x,
+          bounds.y,
+          bounds.width,
+          bounds.height,
+          radii,
+        );
+        for (const stroke of node.strokes) {
+          if (stroke.width <= 0) continue;
+          ctx.save();
+          ctx.globalAlpha *= stroke.opacity;
+          ctx.strokeStyle = resolveColor(stroke.color, doc.tokens);
+          ctx.lineWidth = stroke.width;
+          if (stroke.dashPattern) ctx.setLineDash(stroke.dashPattern);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      break;
+    }
   }
 
   ctx.restore();
@@ -436,6 +572,7 @@ export function renderNodeToContext(
   nodeId: NodeId,
   boundsMap: Map<NodeId, WorldBounds>,
   scale: number,
+  images?: ReadonlyMap<string, RenderImage>,
 ): void {
   const visited = new Set<NodeId>();
   drawNode(
@@ -446,5 +583,7 @@ export function renderNodeToContext(
     { x: 0, y: 0, zoom: scale },
     false,
     visited,
+    "#adb8b7",
+    images,
   );
 }

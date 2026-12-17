@@ -75,4 +75,112 @@ describe("SVG & Code export engines", () => {
     expect(jsx).toContain('className="');
     expect(jsx).toContain("flex flex-row");
   });
+
+  it("exports embedded image layers with objectFit, cornerRadius, fills, strokes, and escaped attributes", () => {
+    const sampleDataUrl =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const starter = createStarterDocument();
+    const { document } = applyOperations(starter, [
+      {
+        op: "insert",
+        parentId: "frame_hero",
+        node: {
+          id: "img_cover",
+          type: "image",
+          name: 'Hero "Cover" & Art',
+          src: sampleDataUrl,
+          objectFit: "cover",
+          cornerRadius: 12,
+          width: 320,
+          height: 180,
+          fills: [{ type: "solid", color: "$colors.surface", opacity: 1 }],
+          strokes: [
+            {
+              color: "$colors.primary",
+              width: 2,
+              opacity: 1,
+              align: "inside",
+              cap: "butt",
+              join: "miter",
+            },
+          ],
+          effects: [],
+          x: 0,
+          y: 0,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: false,
+        },
+      },
+      {
+        op: "insert",
+        parentId: "frame_hero",
+        node: {
+          id: "img_contain",
+          type: "image",
+          name: "Logo Mark",
+          src: sampleDataUrl,
+          objectFit: "contain",
+          cornerRadius: [8, 4, 8, 4],
+          width: 120,
+          height: 80,
+          fills: [],
+          strokes: [],
+          effects: [],
+          x: 0,
+          y: 0,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: false,
+        },
+      },
+      {
+        op: "insert",
+        parentId: "frame_hero",
+        node: {
+          id: "img_fill",
+          type: "image",
+          name: "Stretch Banner",
+          src: sampleDataUrl,
+          objectFit: "fill",
+          cornerRadius: 0,
+          width: 200,
+          height: 60,
+          fills: [],
+          strokes: [],
+          effects: [],
+          x: 0,
+          y: 0,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: false,
+        },
+      },
+    ]);
+
+    const svg = exportNodeToSvg(document, "frame_hero");
+    expect(svg).toContain(`href="${sampleDataUrl}"`);
+    expect(svg).toContain('preserveAspectRatio="xMidYMid slice"');
+    expect(svg).toContain('preserveAspectRatio="xMidYMid meet"');
+    expect(svg).toContain('preserveAspectRatio="none"');
+    expect(svg).toContain('<clipPath id="duka_clip_');
+    expect(svg).toContain('stroke="#6366F1"');
+    expect(svg).toContain('<path d="M 88 508 L 196 508');
+
+    const html = exportNodeToCode(document, "frame_hero", "html");
+    expect(html).toContain(`<img src="${sampleDataUrl}"`);
+    expect(html).toContain('alt="Hero &quot;Cover&quot; &amp; Art"');
+    expect(html).toContain("object-cover");
+    expect(html).toContain("object-contain");
+    expect(html).toContain("object-fill");
+    expect(html).toContain("rounded-[12px]");
+
+    const jsx = exportNodeToCode(document, "frame_hero", "jsx");
+    expect(jsx).toContain(`src="${sampleDataUrl}"`);
+    expect(jsx).toContain("object-fill");
+    expect(jsx).toContain(" />");
+  });
 });

@@ -152,7 +152,7 @@ Commit `.duka/` to Git to share editable designs with your team (excluding runti
 
 Back up the originals first. Locate the desired `design.duka` file and ask `/duka` to import each top-level frame into an unused screen ID. Imported and restored screens start as independent snapshots with their original tokens; reconnect shared styles deliberately.
 
-The importer handles text and vector layers and does not import server history, approvals, or bitmap image layers. Check text wrapping and effects after migration and keep the original PNG as visual reference where needed.
+The importer handles text, vector, and embedded raster image layers (`data:image/(png|jpeg|webp|gif);base64,...`, up to 1 MB per image / 4 MB per screen) and does not import server history, approvals, or external image URLs. Check text wrapping and effects after migration and keep the original PNG as visual reference where needed.
 
 ## Troubleshooting
 
@@ -165,7 +165,7 @@ The importer handles text and vector layers and does not import server history, 
 | Archive missing or checksum mismatch | Confirm OS, CPU, and folder path. Download a fresh matching `.tar.gz` + `.sha256` pair. Never skip verification. |
 | Project revision conflict | Reload the screen list and reconcile edits before retrying. |
 | A lock remains after an interruption | Verify no engine process is running, back up `.duka/`, and compare pending changes with Git before clearing a stale lock. |
-| A screen cannot be imported | Select a single top-level frame without bitmap images, under 3,000 layers and 4,096 px per side. |
+| A screen cannot be imported | Select a single top-level frame with only embedded `data:image/(png|jpeg|webp|gif);base64,...` images (<= 1 MB each, <= 4 MB total, no external URLs), under 3,000 layers and 4,096 px per side. |
 
 ## Development
 

@@ -7,8 +7,17 @@ import {
   DukaDocumentSchema,
   DukaTokensSchema,
   applyOperations,
+  exportNodeToCode,
+  exportNodeToSvg,
 } from "@duka/schema";
-import { edit, validate, resolveScreen } from "./document.mjs";
+import {
+  edit,
+  validate,
+  resolveScreen,
+  resolveOperationEmbeds,
+  verifyDocumentImages,
+} from "./document.mjs";
+import { readLocalImageAsDataUrl } from "./images.mjs";
 import {
   startLiveServer,
   waitForLiveFeedback,
@@ -95,7 +104,7 @@ async function run(input) {
   if (["init", "list"].includes(command)) return list();
   if (command === "system") return tokens;
   if (command === "component-read") return read(componentPath(id));
-  if (["read", "approved", "history", "compare"].includes(command)) {
+  if (["read", "approved", "history", "compare", "export"].includes(command)) {
     const row = screens[slug(id)];
     if (!row) throw Error("Unknown screen");
     if (command === "history") return row.versions;
@@ -115,7 +124,9 @@ async function run(input) {
       publish(new Map([[key, await sheet(items)]]));
       return { preview: ".duka/" + key };
     }
-    const approved = command === "approved";
+    const approved =
+      command === "approved" ||
+      (command === "export" && Boolean(input.approved));
     if (approved && !row.approved) throw Error("No approved version");
     const v = approved ? row.approved : (input.version ?? row.latest);
     const result = snapshot(id, v);
@@ -124,7 +135,32 @@ async function run(input) {
     if (approved) {
       const receipt = read("approvals/" + id + "/" + v + ".json");
       if (receipt.sha256 !== result.sha256) throw Error("Approval mismatch");
-    } else Object.assign(result, read(folder(id, v) + "/source.json"));
+    }
+    if (command === "export") {
+      const format = input.format ?? "html";
+      if (!["html", "jsx", "svg"].includes(format)) {
+        throw Error("Unsupported export format (use html, jsx, or svg)");
+      }
+      const page = result.document.pages.find(
+        (p) => p.id === result.document.meta.activePageId,
+      );
+      const frameId = result.document.nodes[page?.rootId]?.children?.[0];
+      if (!frameId) throw Error("Expected one top-level frame");
+      const code =
+        format === "svg"
+          ? exportNodeToSvg(result.document, frameId, {
+              includeXmlDeclaration: true,
+            })
+          : exportNodeToCode(result.document, frameId, format);
+      return {
+        id,
+        version: v,
+        sha256: result.sha256,
+        format,
+        code,
+      };
+    }
+    if (!approved) Object.assign(result, read(folder(id, v) + "/source.json"));
     return result;
   }
   if (base !== project.revision)
@@ -133,7 +169,7 @@ async function run(input) {
     files.has(componentPath(name))
       ? JSON.parse(files.get(componentPath(name)))
       : validate(read(componentPath(name)));
-  function save(key, state) {
+  async function save(key, state) {
     const row = (screens[slug(key)] ??= {
       latest: 0,
       approved: null,
@@ -148,6 +184,7 @@ async function run(input) {
           tokens,
           state.styles,
         );
+    await verifyDocumentImages(resolved);
     const { png, svg, audit } = render(resolved);
     const v = ++row.latest;
     const dir = folder(key, v);
@@ -183,8 +220,9 @@ async function run(input) {
       if (input.relink) state.frozen = false;
       if (state.frozen && (Object.keys(state.bindings).length || state.styles))
         throw Error("Relink before binding");
-      state.source = edit(state.source, id, operations);
-      save(id, state);
+      const resolvedOps = await resolveOperationEmbeds(state.source, operations);
+      state.source = edit(state.source, id, resolvedOps);
+      await save(id, state);
       break;
     }
     case "import": {
@@ -208,7 +246,7 @@ async function run(input) {
         for (const child of nodes[key].children ?? []) copy(child, depth + 1);
       }
       copy(target, 1);
-      save(id, {
+      await save(id, {
         source: {
           ...doc,
           meta: { ...doc.meta, activePageId: page.id },
@@ -224,21 +262,20 @@ async function run(input) {
       const old = snapshot(id, input.version);
       if (old.sha256 !== screens[id]?.versions[input.version - 1]?.sha256)
         throw Error("Unknown or altered version");
-      save(id, { source: old.document, bindings: {}, frozen: true });
+      await save(id, { source: old.document, bindings: {}, frozen: true });
       break;
     }
     case "component": {
-      const doc = edit(
-        components[slug(id)] ? component(id) : null,
-        id,
-        operations,
-      );
+      const existing = components[slug(id)] ? component(id) : null;
+      const resolvedOps = await resolveOperationEmbeds(existing, operations);
+      const doc = edit(existing, id, resolvedOps);
       doc.tokens = tokens;
+      await verifyDocumentImages(doc);
       render(doc);
       put(componentPath(id), doc);
       components[id] = (components[id] ?? 0) + 1;
       for (const [key, row] of Object.entries(screens))
-        if (Object.values(row.bindings).includes(id)) save(key, current(key));
+        if (Object.values(row.bindings).includes(id)) await save(key, current(key));
       break;
     }
     case "tokens": {
@@ -271,7 +308,7 @@ async function run(input) {
           !isDeepStrictEqual(candidate.nodes, doc.nodes) ||
           usesChangedColor(doc.nodes)
         )
-          save(key, state);
+          await save(key, state);
       }
       break;
     }
@@ -443,6 +480,14 @@ try {
     const options = parseLiveCompleteOptions(process.argv.slice(3));
     const result = await completeLiveFeedback(options);
     console.log(JSON.stringify(result));
+  } else if (command === "embed-image") {
+    const input = file
+      ? JSON.parse(readFileSync(file === "-" ? 0 : file, "utf8"))
+      : {};
+    if (typeof input.path !== "string" || !input.path.trim()) {
+      throw Error("Provide a local image file path");
+    }
+    console.log(json(await readLocalImageAsDataUrl(input.path)));
   } else {
     const input = file
       ? JSON.parse(readFileSync(file === "-" ? 0 : file, "utf8"))
