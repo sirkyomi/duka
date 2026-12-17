@@ -25,6 +25,8 @@ const MAX_BODY_BYTES = 8 * 1024 * 1024;
 const ALLOWED_QUICK_EFFECTS = new Set(["Layout", "Spacing", "Contrast", "Copy"]);
 const MIN_VARIANTS = 1;
 const MAX_VARIANTS = 4;
+const MAX_QUESTIONS = 10;
+const MAX_QUESTION_OPTIONS = 8;
 
 function hash(data) {
   return createHash("sha256")
@@ -214,6 +216,151 @@ function sanitizeVariantCount(raw) {
   return raw;
 }
 
+function sanitizeQuestionPayload(body) {
+  const message =
+    typeof body.message === "string" && body.message.trim()
+      ? body.message.trim().slice(0, 4000)
+      : null;
+  const rawQuestion =
+    typeof body.question === "string" && body.question.trim()
+      ? body.question.trim().slice(0, 2000)
+      : null;
+  const questions = [];
+  const seenIds = new Set();
+
+  if (body.questions !== undefined && body.questions !== null) {
+    if (!Array.isArray(body.questions)) {
+      throw Object.assign(Error("questions must be an array"), { status: 400 });
+    }
+    if (body.questions.length > MAX_QUESTIONS) {
+      throw Object.assign(
+        Error(`At most ${MAX_QUESTIONS} questions are supported`),
+        { status: 400 },
+      );
+    }
+    for (let i = 0; i < body.questions.length; i++) {
+      const item = body.questions[i];
+      let id = `q${i + 1}`;
+      let label = null;
+      let prompt = "";
+      let placeholder = null;
+      let options = [];
+
+      if (typeof item === "string") {
+        prompt = item.trim().slice(0, 2000);
+      } else if (item && typeof item === "object" && !Array.isArray(item)) {
+        const promptRaw = item.prompt ?? item.question ?? item.text;
+        prompt = typeof promptRaw === "string" ? promptRaw.trim().slice(0, 2000) : "";
+        if (
+          typeof item.id === "string" &&
+          /^[a-z0-9][a-z0-9_-]{0,39}$/i.test(item.id.trim())
+        ) {
+          id = item.id.trim();
+        }
+        if (typeof item.label === "string" && item.label.trim()) {
+          label = item.label.trim().slice(0, 120);
+        }
+        if (typeof item.placeholder === "string" && item.placeholder.trim()) {
+          placeholder = item.placeholder.trim().slice(0, 200);
+        }
+        if (Array.isArray(item.options)) {
+          options = [
+            ...new Set(
+              item.options
+                .filter((o) => typeof o === "string")
+                .map((o) => o.trim().slice(0, 200))
+                .filter(Boolean),
+            ),
+          ].slice(0, MAX_QUESTION_OPTIONS);
+        }
+      } else {
+        throw Object.assign(Error(`Invalid question at index ${i}`), {
+          status: 400,
+        });
+      }
+
+      if (!prompt) {
+        throw Object.assign(Error(`Question ${i + 1} requires text`), {
+          status: 400,
+        });
+      }
+      if (seenIds.has(id)) {
+        id = `${id}_${i + 1}`;
+      }
+      seenIds.add(id);
+      questions.push({ id, label, prompt, placeholder, options });
+    }
+  } else if (rawQuestion) {
+    questions.push({
+      id: "q1",
+      label: null,
+      prompt: rawQuestion,
+      placeholder: null,
+      options: [],
+    });
+  }
+
+  if (!message && questions.length === 0) {
+    throw Object.assign(Error("Provide a message or at least one question"), {
+      status: 400,
+    });
+  }
+
+  return {
+    id: randomUUID(),
+    message,
+    questions,
+    askedAt: new Date().toISOString(),
+  };
+}
+
+function sanitizeAnswerPayload(body, pendingQuestion) {
+  const rawAnswer =
+    typeof body.answer === "string" ? body.answer.trim().slice(0, 10000) : "";
+  const questionById = new Map(
+    (pendingQuestion?.questions ?? []).map((q) => [q.id, q]),
+  );
+  const answers = [];
+
+  if (Array.isArray(body.answers)) {
+    for (const item of body.answers.slice(0, MAX_QUESTIONS)) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const value =
+        typeof item.value === "string" ? item.value.trim().slice(0, 10000) : "";
+      if (!value) continue;
+      const id =
+        typeof item.id === "string" && item.id.trim()
+          ? item.id.trim().slice(0, 60)
+          : `q${answers.length + 1}`;
+      const matched = questionById.get(id);
+      answers.push({
+        id,
+        label: matched?.label ?? null,
+        prompt: matched?.prompt ?? null,
+        value,
+      });
+    }
+  }
+
+  if (!rawAnswer && answers.length === 0) {
+    throw Object.assign(Error("Provide an answer"), { status: 400 });
+  }
+
+  let answer = rawAnswer;
+  if (!answer) {
+    const totalQuestions = pendingQuestion?.questions?.length ?? 0;
+    if (answers.length === 1 && totalQuestions <= 1 && !answers[0].label) {
+      answer = answers[0].value;
+    } else {
+      answer = answers
+        .map((a, idx) => `${idx + 1}. ${a.label || a.id}: ${a.value}`)
+        .join("\n");
+    }
+  }
+
+  return { answer, answers };
+}
+
 function formatStructuredRequest(req) {
   const lines = [`Screen: ${req.screenName} (${req.screenId})`];
   if (req.targetRegion) {
@@ -230,12 +377,15 @@ function formatStructuredRequest(req) {
     );
   }
   const variants = Number.isInteger(req.variants) ? req.variants : 1;
+  const hasQa = Array.isArray(req.qaHistory) && req.qaHistory.length > 0;
   if (variants > 1) {
     lines.push(`Variants: ${variants}`);
     if (req.id) lines.push(`Request ID: ${req.id}`);
     lines.push(
       `Delivery: submit candidate variants via \`duka live-complete -\` JSON stdin ({"requestId":"${req.id || "..."}","variants":[...]}); a single disk edit will not enter review.`,
     );
+  } else if (hasQa && req.id) {
+    lines.push(`Request ID: ${req.id}`);
   }
   if (req.quickEffects && req.quickEffects.length) {
     lines.push(`Quick effects: ${req.quickEffects.join(", ")}`);
@@ -251,6 +401,21 @@ function formatStructuredRequest(req) {
     lines.push(`Sketches: ${sketchDesc}`);
   }
   if (req.prompt) lines.push(`Request: ${req.prompt}`);
+  if (hasQa) {
+    lines.push("Clarifications:");
+    for (let i = 0; i < req.qaHistory.length; i++) {
+      const entry = req.qaHistory[i];
+      const askedParts = [];
+      if (entry.message) askedParts.push(entry.message);
+      if (Array.isArray(entry.questions)) {
+        for (const q of entry.questions) {
+          askedParts.push(q.label ? `${q.label}: ${q.prompt}` : q.prompt);
+        }
+      }
+      if (askedParts.length) lines.push(`Q${i + 1}: ${askedParts.join(" | ")}`);
+      if (entry.answer) lines.push(`A${i + 1}: ${entry.answer}`);
+    }
+  }
   return lines.join("\n");
 }
 
@@ -292,6 +457,10 @@ function publicRequest(req, { includeVariantMedia = false } = {}) {
     sketches: req.sketches,
     manual: Boolean(req.manual),
     status: req.status,
+    turn: Number.isInteger(req.turn) ? req.turn : 0,
+    question: req.question ?? null,
+    qaHistory: Array.isArray(req.qaHistory) ? req.qaHistory : [],
+    latestAnswer: req.latestAnswer ?? null,
     summary: req.summary ?? null,
     createdAt: req.createdAt,
     startedAt: req.startedAt ?? null,
@@ -678,6 +847,7 @@ export async function startLiveServer(options = {}) {
         (activeRequest.variants ?? 1) === 1 &&
         (activeRequest.status === "queued" ||
           activeRequest.status === "generating" ||
+          activeRequest.status === "awaiting_input" ||
           activeRequest.status === "timeout")
       ) {
         const updatedView = next.views.find(
@@ -686,6 +856,7 @@ export async function startLiveServer(options = {}) {
         if (updatedView && updatedView.sha256 !== activeRequest.beforeSha256) {
           clearAckTimer();
           activeRequest.status = "review";
+          activeRequest.question = null;
           activeRequest.afterVersion = updatedView.version;
           activeRequest.afterSha256 = updatedView.sha256;
           activeRequest.completedAt = new Date().toISOString();
@@ -956,6 +1127,10 @@ export async function startLiveServer(options = {}) {
           sketches,
           manual,
           status: manual ? "timeout" : "queued",
+          turn: 0,
+          question: null,
+          qaHistory: [],
+          latestAnswer: null,
           summary: null,
           createdAt: new Date().toISOString(),
           startedAt: null,
@@ -1024,6 +1199,36 @@ export async function startLiveServer(options = {}) {
         });
       }
 
+      if (method === "POST" && pathname === "/api/agent/question") {
+        const body = await readJsonBody(req);
+        lastAgentActivity = Date.now();
+        if (
+          !activeRequest ||
+          (body.requestId && body.requestId !== activeRequest.id)
+        ) {
+          return sendJson(res, 404, { error: "No matching active request" });
+        }
+        if (activeRequest.accepting || activeRequest.discarding) {
+          return sendJson(res, 409, { error: "Action already in progress" });
+        }
+        if (activeRequest.status === "review") {
+          return sendJson(res, 409, { error: "Request is already in review" });
+        }
+        const question = sanitizeQuestionPayload(body);
+        clearAckTimer();
+        activeRequest.status = "awaiting_input";
+        activeRequest.question = question;
+        activeRequest.timedOutAt = null;
+        writePendingFile(activeRequest);
+        sendSse(agentClients, "feedback-question", publicRequest(activeRequest));
+        broadcastState();
+        return sendJson(res, 200, {
+          ok: true,
+          question,
+          request: publicRequest(activeRequest),
+        });
+      }
+
       if (method === "POST" && pathname === "/api/agent/complete") {
         const body = await readJsonBody(req);
         lastAgentActivity = Date.now();
@@ -1051,6 +1256,7 @@ export async function startLiveServer(options = {}) {
             (v) => v.id === activeRequest.screenId,
           );
           activeRequest.status = "review";
+          activeRequest.question = null;
           activeRequest.afterVersion = updatedView?.version ?? null;
           activeRequest.afterSha256 =
             activeRequest.reviewVariants?.[0]?.sha256 ??
@@ -1069,7 +1275,7 @@ export async function startLiveServer(options = {}) {
       }
 
       const feedbackAction = pathname.match(
-        /^\/api\/feedback\/([^/]+)\/(cancel|accept|discard|variant)$/,
+        /^\/api\/feedback\/([^/]+)\/(cancel|accept|discard|variant|answer)$/,
       );
       if (method === "POST" && feedbackAction) {
         const [, requestId, action] = feedbackAction;
@@ -1112,6 +1318,69 @@ export async function startLiveServer(options = {}) {
           return sendJson(res, 200, {
             ok: true,
             activeVariantIndex: nextIdx,
+            request: publicRequest(current),
+          });
+        }
+        if (action === "answer") {
+          if (current.accepting || current.discarding) {
+            return sendJson(res, 409, { error: "Action already in progress" });
+          }
+          if (current.status !== "awaiting_input") {
+            return sendJson(res, 409, { error: "Request is not awaiting input" });
+          }
+          const body = await readJsonBody(req);
+          if (activeRequest?.id !== current.id) {
+            return sendJson(res, 404, { error: "No matching active request" });
+          }
+          if (current.accepting || current.discarding) {
+            return sendJson(res, 409, { error: "Action already in progress" });
+          }
+          if (current.status !== "awaiting_input") {
+            return sendJson(res, 409, { error: "Request is not awaiting input" });
+          }
+          const { answer, answers } = sanitizeAnswerPayload(body, current.question);
+          const manual = Boolean(body.manual);
+          const entry = {
+            id: current.question?.id || randomUUID(),
+            message: current.question?.message ?? null,
+            questions: current.question?.questions ?? [],
+            askedAt: current.question?.askedAt ?? null,
+            answer,
+            answers,
+            answeredAt: new Date().toISOString(),
+          };
+          if (!Array.isArray(current.qaHistory)) current.qaHistory = [];
+          current.qaHistory.push(entry);
+          current.latestAnswer = entry;
+          current.question = null;
+          current.turn = (Number.isInteger(current.turn) ? current.turn : 0) + 1;
+          current.manual = manual;
+          current.status = manual ? "timeout" : "queued";
+          current.timedOutAt = manual ? new Date().toISOString() : null;
+          clearAckTimer();
+          writePendingFile(current);
+
+          const expectedTurn = current.turn;
+          if (!manual) {
+            ackTimer = setTimeout(() => {
+              if (
+                activeRequest &&
+                activeRequest.id === current.id &&
+                activeRequest.turn === expectedTurn &&
+                activeRequest.status === "queued"
+              ) {
+                activeRequest.status = "timeout";
+                activeRequest.timedOutAt = new Date().toISOString();
+                ackTimer = null;
+                broadcastState();
+              }
+            }, ackTimeoutMs);
+            sendSse(agentClients, "feedback-answered", publicRequest(current));
+          }
+          broadcastState();
+          return sendJson(res, 200, {
+            ok: true,
+            answer: entry,
             request: publicRequest(current),
           });
         }
@@ -1450,8 +1719,9 @@ export async function waitForLiveFeedback(options = {}) {
     async function handleCandidate(candidate) {
       if (finished || timedOut || !candidate?.id) return;
       if (candidate.status !== "queued") return;
-      if (seenIds.has(candidate.id) || inFlightIds.has(candidate.id)) return;
-      inFlightIds.add(candidate.id);
+      const turnKey = `${candidate.id}:${Number.isInteger(candidate.turn) ? candidate.turn : 0}`;
+      if (seenIds.has(turnKey) || inFlightIds.has(turnKey)) return;
+      inFlightIds.add(turnKey);
       try {
         let finalReq = candidate;
         if (ack) {
@@ -1462,26 +1732,28 @@ export async function waitForLiveFeedback(options = {}) {
           });
           if (finished) return;
           if (res.status === 404) {
-            seenIds.add(candidate.id);
+            seenIds.add(turnKey);
             return;
           }
           if (!res.ok) return;
           const data = await res.json();
           if (finished) return;
           if (data.claimed === false) {
-            seenIds.add(candidate.id);
+            seenIds.add(turnKey);
             return;
           }
           if (data.request) finalReq = data.request;
         }
         if (finished) return;
-        seenIds.add(candidate.id);
+        seenIds.add(turnKey);
+        const isAnswer = Boolean(finalReq.latestAnswer && (finalReq.turn ?? 0) > 0);
         const evt = {
-          event: "feedback",
+          event: isAnswer ? "feedback-answer" : "feedback",
           url: baseUrl,
           request: finalReq,
           structuredRequest: formatStructuredRequest(finalReq),
         };
+        if (isAnswer) evt.answer = finalReq.latestAnswer;
         onEvent(evt);
         if (!stream) {
           finish(evt);
@@ -1489,7 +1761,7 @@ export async function waitForLiveFeedback(options = {}) {
       } catch {
         // Ignore transient network errors; reconnect/SSE will retry if still queued.
       } finally {
-        inFlightIds.delete(candidate.id);
+        inFlightIds.delete(turnKey);
         emitTimeoutIfPending();
       }
     }
@@ -1561,7 +1833,10 @@ export async function waitForLiveFeedback(options = {}) {
                   const payload = JSON.parse(raw);
                   if (name === "connected" && payload?.pending) {
                     void handleCandidate(payload.pending);
-                  } else if (name === "feedback-created") {
+                  } else if (
+                    name === "feedback-created" ||
+                    name === "feedback-answered"
+                  ) {
                     void handleCandidate(payload);
                   }
                 } catch {}
@@ -1594,6 +1869,33 @@ export async function waitForLiveFeedback(options = {}) {
 
     connect();
   });
+}
+
+export async function askLiveQuestion(options = {}) {
+  const baseUrl = resolveLiveUrl(options.url);
+  const payload = {};
+  if (typeof options.requestId === "string" && options.requestId.trim()) {
+    payload.requestId = options.requestId.trim();
+  }
+  if (typeof options.message === "string" && options.message.trim()) {
+    payload.message = options.message.trim().slice(0, 4000);
+  }
+  if (typeof options.question === "string" && options.question.trim()) {
+    payload.question = options.question.trim().slice(0, 2000);
+  }
+  if (Array.isArray(options.questions)) {
+    payload.questions = options.questions;
+  }
+  const res = await fetch(`${baseUrl}/api/agent/question`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw Error(data.error || `Failed to send question (${res.status})`);
+  }
+  return data;
 }
 
 export async function completeLiveFeedback(options = {}) {
