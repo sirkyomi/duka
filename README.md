@@ -4,9 +4,9 @@
 
 **Point. Sketch. Ship live.** One slash command creates real `.duka` screens and opens live mode automatically. Click any element in your browser, sketch or write feedback, watch your AI agent update the files in place, and build from the exact revision you approve. Each screen stays editable in your project, even when you switch agents.
 
-[Quick start](#quick-start) · [Workflow](#your-first-design) · [What's new in v0.5.0](#whats-new-in-v050) · [Engine reference](skills/duka/references/engine.md) · [Troubleshooting](#troubleshooting)
+[Quick start](#quick-start) · [Workflow](#your-first-design) · [What's new in v0.5.1](#whats-new-in-v051) · [Engine reference](skills/duka/references/engine.md) · [Troubleshooting](#troubleshooting)
 
-> [Website](https://duka.regbr.de/) · [Download v0.5.0](https://github.com/Sirkyomi/duka/releases/tag/v0.5.0)
+> [Website](https://duka.regbr.de/) · [Download v0.5.1](https://github.com/Sirkyomi/duka/releases/tag/v0.5.1)
 
 ## Quick start
 
@@ -20,7 +20,7 @@ Use Git and Node.js 22.20+ with npm and npx. Run this in your terminal, choose y
 npx skills@latest add Sirkyomi/duka --skill duka -g
 ```
 
-The skill follows `main` and pins a released engine version (`v0.5.0`). **Migrating from an older two-skill setup?** Remove the retired setup skill in your agent's skill manager (or run `npx skills remove duka-init -g`) and run the single-skill command above — `/duka` now handles setup and live preview automatically. See [switching from an older installation](docs/installation.md#switch-from-an-older-installation).
+The skill follows `main` and pins a released engine version (`v0.5.1`). **Migrating from an older two-skill setup?** Remove the retired setup skill in your agent's skill manager (or run `npx skills remove duka-init -g`) and run the single-skill command above — `/duka` now handles setup and live preview automatically. See [switching from an older installation](docs/installation.md#switch-from-an-older-installation).
 
 [Supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) include Codex and Claude Code. If your client is missing or you prefer to skip `npx`, copy the complete [duka skill folder](https://github.com/Sirkyomi/duka/tree/main/skills/duka) into its skills directory. For OpenBot, import the `duka` skill with its scripts and references.
 
@@ -33,7 +33,7 @@ The skill follows `main` and pins a released engine version (`v0.5.0`). **Migrat
 On the first run, `/duka` automatically:
 
 1. Detects your OS and CPU architecture (`macOS` Apple silicon or Intel, `Linux x64` with glibc, or `Windows x64`).
-2. Downloads the matching `v0.5.0` engine archive over HTTPS (no GitHub login required) and verifies its SHA-256 checksum before extraction.
+2. Downloads the matching `v0.5.1` engine archive over HTTPS (no GitHub login required) and verifies its SHA-256 checksum before extraction.
 3. Initializes `.duka/project.json` in your project.
 4. Designs and renders your screens, runs layout/contrast and anti-slop checks, and launches the local live preview server (`http://127.0.0.1:<port>`) in the background.
 
@@ -50,7 +50,7 @@ Restart your agent and run `/duka` in your project to load the matching engine. 
 <details>
 <summary>Offline installation and manual downloads</summary>
 
-Copy the `skills/duka` folder from the same release. Download your archive and its matching `.sha256` file from [v0.5.0](https://github.com/Sirkyomi/duka/releases/tag/v0.5.0).
+Copy the `skills/duka` folder from the same release. Download your archive and its matching `.sha256` file from [v0.5.1](https://github.com/Sirkyomi/duka/releases/tag/v0.5.1).
 
 | Your machine | Artifact |
 | --- | --- |
@@ -77,12 +77,12 @@ For a graphical client, set the variable in its environment and restart it. The 
 
 </details>
 
-## What's new in v0.5.0
+## What's new in v0.5.1
 
-- **Centered bottom tool dock:** Moved `Select` and `Sketch` out of the detail header into an extensible bottom dock in the light `v6a` style alongside the `Variants` selector (`1 / 2 / 3 / 4`, default `1`). The dock dims during generation and yields to the review bar in review mode across desktop, tablet (`760px`), and mobile (`390px`) viewports.
-- **Exact sketch region selection (no root fallback):** Freehand sketches now target their exact bounding box (`targetRegion: { x, y, width, height }`) plus intersecting non-root element IDs (`nodeIds`) instead of falling back to the full screen. `POST /api/feedback` accepts pure `targetRegion` requests without `nodeId`, clips negative/overhanging coordinates against screen bounds, and replaces the previous selection immediately on a new sketch.
-- **Multi-variant generation & full-size review (`V1`–`V4`):** Variant counts `1`–`4` flow through `/api/feedback`, `live-wait`, `Copy for chat` (with `Request ID` and `live-complete` delivery hints for `variants > 1`), and the generating overlay. Candidate variants are validated, atomically staged under `.duka/live/variants/`, switched at full size via `V1`–`V4` in the review bar, persisted on **Accept**, or cleanly restored and removed on **Discard** (with single-variant fallback when only 1 variant is returned).
-- **Hardened live review safety & concurrency:** Re-checks active request state after reading request bodies in `accept` and `variant`, rejects concurrent `cancel`/`variant`/`complete` during `accept`/`discard` with `409`, preserves variant-switch error hints, and enforces `.duka`-scoped, symlink-free, regular-file, and size-checked variant paths.
+- **Original comparison & `Accept` guard in review:** Adds `beforeView` snapshots to `GET /api/state` and browser SSE (omitted from `pending.json`, agent SSE, and POST responses) and places an **`Orig`** tab on the left of the review bar (`Orig | V1` for single-variant reviews, `Orig | V1`–`V4` for multi-variant reviews). Viewing `Orig` displays the full pre-edit screen (`Original (before edit)`) and disables **Accept** (`Pick a variant or Discard`) while keeping **Discard** active.
+- **Toggleable `Compare` before/after slider:** Overlays the original (left) and active variant (right) with a draggable divider and handle starting at `50%`, supporting mouse, touch, and keyboard controls (`ArrowLeft`/`ArrowRight`/`Home`/`End`, with focus handed to the handle on pointer down). Uses `clip-path` top-left alignment with an opaque white backing on the original side so mismatched sizes never stretch or bleed through, and updates live when switching variants.
+- **Full-viewport detail view & slim 44px header:** Removes the `1200px` max-width cap and tall vertical deduction in the live detail view so screens fill nearly `100vw` × `100dvh`. Replaces the detail header with a slim 44px bar showing only Overview, title, and dimensions (no `agent ready` / `no agent` pill in detail view; Overview and the `Copy for chat` fallback remain unchanged).
+- **Floating dock & `Shift` pass-through mode:** Floats both the bottom tool dock and review bar over the preview across `1440px`, `760px`, and `390px` viewports (with bottom scroll padding and the mobile feedback bottom sheet stacked above the dock). Holding **`Shift`** outside text inputs (or dragging a sketch stroke underneath) fades the floating overlay to pass-through mode (`opacity: 0.18`, `pointer-events: none`) so elements underneath stay directly selectable, resetting cleanly on `keyup`, `blur`, `visibilitychange`, `pointerup`, and `focusin`.
 
 ## Your first design
 
@@ -187,7 +187,7 @@ node /path/to/duka/dist/duka.mjs edit /path/to/duka/examples/dashboard.json
 
 Open `.duka/previews/overview.html` in a browser to inspect embedded vector previews and bundled fonts offline (zoom, pan, `+`/`-`/`0`, arrow keys, `Escape` to return to overview). Individual PNGs are written to `.duka/previews/screens/`.
 
-For release maintainers: pushing the approved `v0.5.0` tag after merging to `main` triggers `.github/workflows/ci.yml` (`Engine/release`), which builds the platform packages and creates a GitHub draft release for final review and publication.
+For release maintainers: pushing the approved `v0.5.1` tag after merging to `main` triggers `.github/workflows/ci.yml` (`Engine/release`), which builds the platform packages and creates a GitHub draft release for final review and publication.
 
 ## Contributing
 
