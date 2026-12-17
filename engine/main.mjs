@@ -9,7 +9,11 @@ import {
   applyOperations,
 } from "@duka/schema";
 import { edit, validate, resolveScreen } from "./document.mjs";
-import { startLiveServer } from "./live.mjs";
+import {
+  startLiveServer,
+  waitForLiveFeedback,
+  completeLiveFeedback,
+} from "./live.mjs";
 import { overview } from "./overview.mjs";
 import { render, sheet, overviewView } from "./render.mjs";
 import { bytes, read, exists, json, publish, locked } from "./store.mjs";
@@ -332,6 +336,48 @@ function parseLiveOptions(args) {
   return options;
 }
 
+function parseLiveWaitOptions(args) {
+  const options = {};
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--timeout" && args[i + 1] !== undefined) {
+      options.timeoutSeconds = Number(args[++i]);
+    } else if (arg === "--url" && args[i + 1] !== undefined) {
+      options.url = args[++i];
+    } else if (arg === "--poll-ms" && args[i + 1] !== undefined) {
+      options.pollMs = Number(args[++i]);
+    } else if (arg === "--no-ack") {
+      options.ack = false;
+    } else if (arg === "--stream") {
+      options.stream = true;
+    } else {
+      throw Error("Unknown live-wait option: " + arg);
+    }
+  }
+  return options;
+}
+
+function parseLiveCompleteOptions(args) {
+  if (!args.length) return {};
+  if (!args[0].startsWith("--")) {
+    return JSON.parse(readFileSync(args[0] === "-" ? 0 : args[0], "utf8"));
+  }
+  const options = {};
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--id" && args[i + 1] !== undefined) {
+      options.requestId = args[++i];
+    } else if (arg === "--summary" && args[i + 1] !== undefined) {
+      options.summary = args[++i];
+    } else if (arg === "--url" && args[i + 1] !== undefined) {
+      options.url = args[++i];
+    } else {
+      throw Error("Unknown live-complete option: " + arg);
+    }
+  }
+  return options;
+}
+
 try {
   if (command === "live") {
     const options = parseLiveOptions(process.argv.slice(3));
@@ -349,6 +395,26 @@ try {
     };
     process.on("SIGINT", shutdown);
     process.on("SIGTERM", shutdown);
+  } else if (command === "live-wait") {
+    const options = parseLiveWaitOptions(process.argv.slice(3));
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    process.on("SIGINT", stop);
+    process.on("SIGTERM", stop);
+    try {
+      await waitForLiveFeedback({
+        ...options,
+        signal: controller.signal,
+        onEvent: (evt) => console.log(JSON.stringify(evt)),
+      });
+    } finally {
+      process.off("SIGINT", stop);
+      process.off("SIGTERM", stop);
+    }
+  } else if (command === "live-complete") {
+    const options = parseLiveCompleteOptions(process.argv.slice(3));
+    const result = await completeLiveFeedback(options);
+    console.log(JSON.stringify(result));
   } else {
     const input = file
       ? JSON.parse(readFileSync(file === "-" ? 0 : file, "utf8"))

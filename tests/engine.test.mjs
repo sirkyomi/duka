@@ -894,4 +894,129 @@ test("bundled Instrument Serif and Plus Jakarta Sans render in PNG, SVG, and ove
   assert.ok(embeddedMatch, "overview.html should embed the view SVG");
   const overviewSvg = Buffer.from(embeddedMatch[1], "base64").toString("utf8");
   assert.match(overviewSvg, /<path\b/, "overview.html SVG should contain outlined glyph paths");
+  assert.match(html, /--bg-chalk:#F7F7F5/, "overview.html should use the v6a light palette");
+  assert.match(html, /font-family:"IBM Plex Sans"/, "overview.html should embed IBM Plex Sans");
+  assert.doesNotMatch(html, /font-family:Geist/, "overview.html should not embed Geist");
+});
+
+test("live-wait connects agent, auto-acks without duplicate claims, and live-complete posts summary", async (t) => {
+  const { run, dir } = workspace(t);
+  const cwd = resolve(dir, "..");
+  run("edit", sample);
+
+  const live = await startLive(cwd, ["--ack-timeout", "5000"]);
+  const spawnWait = (args = []) => {
+    const proc = spawn(
+      process.execPath,
+      [resolve("dist/duka.mjs"), "live-wait", ...args],
+      { cwd, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let out = "";
+    let err = "";
+    proc.stdout.on("data", (c) => (out += c.toString()));
+    proc.stderr.on("data", (c) => (err += c.toString()));
+    const done = new Promise((resolveDone) => {
+      proc.once("exit", (code) => resolveDone({ code, out, err }));
+    });
+    return { proc, done };
+  };
+
+  try {
+    // Initially no agent is connected.
+    const s0 = await fetch(live.url + "/api/state").then((r) => r.json());
+    assert.equal(s0.agentConnected, false);
+
+    // Start two concurrent live-wait listeners; only one may claim a request.
+    const w1 = spawnWait(["--timeout", "3"]);
+    const w2 = spawnWait(["--timeout", "1"]);
+
+    // Wait briefly for SSE connection to register.
+    for (let i = 0; i < 40; i++) {
+      const s = await fetch(live.url + "/api/state").then((r) => r.json());
+      if (s.agentConnected) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const s1 = await fetch(live.url + "/api/state").then((r) => r.json());
+    assert.equal(s1.agentConnected, true);
+
+    // Submit feedback; winner must auto-ack and exit with the JSON event.
+    const fb = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: sample.id,
+        nodeId: "title",
+        prompt: "Tighten tracking",
+        quickEffects: ["Copy"],
+      }),
+    }).then((r) => r.json());
+
+    const [r1, r2] = await Promise.all([w1.done, w2.done]);
+    assert.equal(r1.code, 0, r1.err);
+    assert.equal(r2.code, 0, r2.err);
+    const e1 = JSON.parse(r1.out.trim());
+    const e2 = JSON.parse(r2.out.trim());
+    const winners = [e1, e2].filter((e) => e.event === "feedback");
+    const losers = [e1, e2].filter((e) => e.event === "timeout");
+    assert.equal(winners.length, 1, "exactly one listener should claim the request");
+    assert.equal(losers.length, 1, "second listener should ignore already-claimed request");
+    assert.equal(winners[0].request.id, fb.request.id);
+    assert.equal(winners[0].request.status, "generating");
+    assert.match(winners[0].structuredRequest, /Tighten tracking/);
+
+    // Verify server state is now generating (auto-acked).
+    const s2 = await fetch(live.url + "/api/state").then((r) => r.json());
+    assert.equal(s2.activeRequest.status, "generating");
+
+    // Edit screen and complete via live-complete JSON stdin.
+    run("edit", {
+      id: sample.id,
+      base: 1,
+      operations: [update("title", { content: "Updated" })],
+    });
+    const comp = spawnSync(
+      process.execPath,
+      [resolve("dist/duka.mjs"), "live-complete", "-"],
+      {
+        cwd,
+        input: JSON.stringify({
+          requestId: fb.request.id,
+          summary: "Tightened title tracking",
+        }),
+        encoding: "utf8",
+      },
+    );
+    assert.equal(comp.status, 0, comp.stderr);
+    const compData = JSON.parse(comp.stdout);
+    assert.equal(compData.request.status, "review");
+    assert.equal(compData.request.summary, "Tightened title tracking");
+
+    await fetch(`${live.url}/api/feedback/${fb.request.id}/accept`, {
+      method: "POST",
+    });
+
+    // Manual copy-for-chat submission enters timeout immediately without waiting.
+    const manualFb = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: sample.id,
+        nodeId: "title",
+        prompt: "Manual request",
+        manual: true,
+      }),
+    }).then((r) => r.json());
+    assert.equal(manualFb.request.status, "timeout");
+    await fetch(`${live.url}/api/feedback/${manualFb.request.id}/cancel`, {
+      method: "POST",
+    });
+
+    // Live HTML uses v6a light palette and includes the agent status badge.
+    const liveHtml = await fetch(live.url + "/").then((r) => r.text());
+    assert.match(liveHtml, /--bg-chalk:#F7F7F5/);
+    assert.match(liveHtml, /id="agent-pill"/);
+    assert.doesNotMatch(liveHtml, /font-family:Geist/);
+  } finally {
+    await live.stop();
+  }
 });
