@@ -4,9 +4,9 @@
 
 **Point. Sketch. Ship live.** One slash command creates real `.duka` screens and opens live mode automatically. Click any element in your browser, sketch or write feedback, watch your AI agent update the files in place, and build from the exact revision you approve. Each screen stays editable in your project, even when you switch agents.
 
-[Quick start](#quick-start) · [Workflow](#your-first-design) · [What's new in v0.5.3](#whats-new-in-v053) · [Engine reference](skills/duka/references/engine.md) · [Troubleshooting](#troubleshooting)
+[Quick start](#quick-start) · [Workflow](#your-first-design) · [What's new in v0.5.4](#whats-new-in-v054) · [Engine reference](skills/duka/references/engine.md) · [Troubleshooting](#troubleshooting)
 
-> [Website](https://duka.regbr.de/) · [Download v0.5.3](https://github.com/Sirkyomi/duka/releases/tag/v0.5.3)
+> [Website](https://duka.regbr.de/) · [Download v0.5.4](https://github.com/Sirkyomi/duka/releases/tag/v0.5.4)
 
 ## Quick start
 
@@ -20,7 +20,7 @@ Use Git and Node.js 22.20+ with npm and npx. Run this in your terminal, choose y
 npx skills@latest add Sirkyomi/duka --skill duka -g
 ```
 
-The skill follows `main` and pins a released engine version (`v0.5.3`). **Migrating from an older two-skill setup?** Remove the retired setup skill in your agent's skill manager (or run `npx skills remove duka-init -g`) and run the single-skill command above — `/duka` now handles setup and live preview automatically. See [switching from an older installation](docs/installation.md#switch-from-an-older-installation).
+The skill follows `main` and pins a released engine version (`v0.5.4`). **Migrating from an older two-skill setup?** Remove the retired setup skill in your agent's skill manager (or run `npx skills remove duka-init -g`) and run the single-skill command above — `/duka` now handles setup and live preview automatically. See [switching from an older installation](docs/installation.md#switch-from-an-older-installation).
 
 [Supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) include Codex and Claude Code. If your client is missing or you prefer to skip `npx`, copy the complete [duka skill folder](https://github.com/Sirkyomi/duka/tree/main/skills/duka) into its skills directory. For OpenBot, import the `duka` skill with its scripts and references.
 
@@ -33,7 +33,7 @@ The skill follows `main` and pins a released engine version (`v0.5.3`). **Migrat
 On the first run, `/duka` automatically:
 
 1. Detects your OS and CPU architecture (`macOS` Apple silicon or Intel, `Linux x64` with glibc, or `Windows x64`).
-2. Downloads the matching `v0.5.3` engine archive over HTTPS (no GitHub login required) and verifies its SHA-256 checksum before extraction.
+2. Downloads the matching `v0.5.4` engine archive over HTTPS (no GitHub login required) and verifies its SHA-256 checksum before extraction.
 3. Initializes `.duka/project.json` in your project.
 4. Designs and renders your screens, runs layout/contrast and anti-slop checks, and launches the local live preview server (`http://127.0.0.1:<port>`) in the background.
 
@@ -50,7 +50,7 @@ Restart your agent and run `/duka` in your project to load the matching engine. 
 <details>
 <summary>Offline installation and manual downloads</summary>
 
-Copy the `skills/duka` folder from the same release. Download your archive and its matching `.sha256` file from [v0.5.3](https://github.com/Sirkyomi/duka/releases/tag/v0.5.3).
+Copy the `skills/duka` folder from the same release. Download your archive and its matching `.sha256` file from [v0.5.4](https://github.com/Sirkyomi/duka/releases/tag/v0.5.4).
 
 | Your machine | Artifact |
 | --- | --- |
@@ -77,11 +77,11 @@ For a graphical client, set the variable in its environment and restart it. The 
 
 </details>
 
-## What's new in v0.5.3
+## What's new in v0.5.4
 
-- **Infinite canvas in offline `overview.html`:** The standalone, fully offline `.duka/previews/overview.html` now opens on a full-viewport infinite canvas (`#EAECEF`) in the duka dock style, with a 44px top utility bar (`Canvas`/`Grid` mode switch and `Views` toggle), screen-space artboard labels, solid blueprint selection badge, 2px selection frame with sharp corner handles, and an interactive minimap showing the current viewport. The existing grid layout and full-size detail view remain available.
-- **52px signature dock, `Views on canvas` panel & navigation:** Switch between `Select` (`V`) and `Pan` (`H` or hold `Space` outside interactive controls), zoom with scroll/pinch or `-`/`%`/`+`/`Fit` (`+`/`-`/`1`/`0`), double-click or click **Open view** to open a screen, and use the collapsible **Views on canvas** drawer (with `vN` version tags) to jump to and center any artboard. On mobile screens (`<= 760px`), the dock adapts cleanly to `Select`, `Pan`, `%`, `Fit`, and `Open` with touch pan and two-finger pinch zoom.
-- **Previous release highlights (`v0.5.2`):** In-browser clarifying questions (`duka live-ask`) with the `Needs input` panel, amber target overlay, draft preservation, reply return channel (`POST /api/feedback/:id/answer`), and chat fallbacks.
+- **Embedded raster images (preview, export & CLI):** Embed self-contained raster images (`data:image/(png|jpeg|webp|gif);base64,...`) directly in `.duka` screens via `embedFile` on `edit`/`component` operations or the read-only `duka embed-image` CLI command (with path-traversal/symlink guards). Images render across `preview.png`, `overview.html`, and `duka live` with `cover`/`contain`/`fill` object-fit, rounded clipping, fills, strokes, and effects, and export cleanly in SVG, HTML, and JSX via the new `duka export` command (`examples/embedded-image.json` included as a ready-to-use sample).
+- **Validation, limits & memory safety:** Enforces strict MIME/magic-byte, structure/CRC/zlib, and full decode checks against corrupt or truncated images, with 1 MB per-image, 4 MB per-screen, and `1–4096 px` dimension limits. Raises the `duka live` request body limit to ~33 MiB for multi-variant reviews (returning a clean `413` on overflow) and caps the decode cache with a 32 MP LRU budget cleared after each render pass.
+- **Previous release highlights (`v0.5.3`):** Full-viewport infinite canvas in offline `overview.html` with the 52px signature dock, `Views on canvas` drawer, minimap, and responsive mobile controls.
 
 ## Your first design
 
@@ -186,7 +186,7 @@ node /path/to/duka/dist/duka.mjs edit /path/to/duka/examples/dashboard.json
 
 Open `.duka/previews/overview.html` in a browser to inspect embedded vector previews and bundled fonts offline (zoom, pan, `+`/`-`/`0`, arrow keys, `Escape` to return to overview). Individual PNGs are written to `.duka/previews/screens/`.
 
-For release maintainers: pushing the approved `v0.5.3` tag after merging to `main` triggers `.github/workflows/ci.yml` (`Engine/release`), which builds the platform packages and creates a GitHub draft release for final review and publication.
+For release maintainers: pushing the approved `v0.5.4` tag after merging to `main` triggers `.github/workflows/ci.yml` (`Engine/release`), which builds the platform packages and creates a GitHub draft release for final review and publication.
 
 ## Contributing
 
