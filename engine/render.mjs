@@ -12,6 +12,7 @@ import {
   exportNodeToSvg,
 } from "@duka/schema";
 import { wrapTextLines, renderNodeToContext } from "./renderer.ts";
+import { decodeEmbeddedImage } from "./images.mjs";
 
 globalThis.Path2D = Path2D;
 const BUNDLED_FONTS = [
@@ -44,6 +45,7 @@ const DRAW_METHODS = new Set([
   "strokeText",
   "fillRect",
   "strokeRect",
+  "drawImage",
 ]);
 
 function parseColor(value) {
@@ -259,6 +261,16 @@ function svgEffects(ctx, width, height) {
   return { ctx: proxy, apply };
 }
 
+function collectImages(doc) {
+  const images = new Map();
+  for (const node of Object.values(doc.nodes)) {
+    if (node.type === "image" && node.visible && !images.has(node.src)) {
+      images.set(node.src, decodeEmbeddedImage(node.src).image);
+    }
+  }
+  return images;
+}
+
 function drawFrame(doc, flag) {
   const root =
     doc.nodes[doc.pages.find((p) => p.id === doc.meta.activePageId).rootId];
@@ -278,6 +290,7 @@ function drawFrame(doc, flag) {
     )
   )
     throw Error("Visible frame must be 1–4096 px per side");
+  const images = collectImages(doc);
   const canvas = createCanvas(
     Math.ceil(box.width),
     Math.ceil(box.height),
@@ -286,7 +299,7 @@ function drawFrame(doc, flag) {
   const ctx = canvas.getContext("2d");
   const effects = flag ? svgEffects(ctx, canvas.width, canvas.height) : null;
   ctx.translate(-box.x, -box.y);
-  renderNodeToContext(effects ? effects.ctx : ctx, doc, id, layout, 1);
+  renderNodeToContext(effects ? effects.ctx : ctx, doc, id, layout, 1, images);
   return { canvas, ctx, id, layout, effects };
 }
 

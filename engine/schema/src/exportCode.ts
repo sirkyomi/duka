@@ -17,6 +17,10 @@ function escapeHtml(value: string): string {
     .replace(/>/g, "&gt;");
 }
 
+function escapeAttr(value: string): string {
+  return escapeHtml(value).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
 function fmt(n: number): string {
   return Math.round(n).toString();
 }
@@ -230,12 +234,18 @@ export function exportNodeToCode(
       }
 
       case "image": {
+        const fitClass =
+          node.objectFit === "contain"
+            ? "object-contain"
+            : node.objectFit === "fill"
+              ? "object-fill"
+              : "object-cover";
         const classes = [
           ...buildVisualClasses(node, doc, inAutoLayout, box.width, box.height),
-          node.objectFit === "contain" ? "object-contain" : "object-cover",
+          fitClass,
         ];
         const close = format === "jsx" ? " />" : ">";
-        return `${indent}<img src="${escapeHtml(node.src)}" alt="${escapeHtml(node.name)}" ${classAttr}="${classes.join(" ")}"${close}`;
+        return `${indent}<img src="${escapeAttr(node.src)}" alt="${escapeAttr(node.name)}" ${classAttr}="${classes.join(" ")}"${close}`;
       }
 
       case "path":

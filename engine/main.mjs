@@ -7,8 +7,16 @@ import {
   DukaDocumentSchema,
   DukaTokensSchema,
   applyOperations,
+  exportNodeToCode,
+  exportNodeToSvg,
 } from "@duka/schema";
-import { edit, validate, resolveScreen } from "./document.mjs";
+import {
+  edit,
+  validate,
+  resolveScreen,
+  resolveOperationEmbeds,
+} from "./document.mjs";
+import { readLocalImageAsDataUrl } from "./images.mjs";
 import {
   startLiveServer,
   waitForLiveFeedback,
@@ -95,7 +103,7 @@ async function run(input) {
   if (["init", "list"].includes(command)) return list();
   if (command === "system") return tokens;
   if (command === "component-read") return read(componentPath(id));
-  if (["read", "approved", "history", "compare"].includes(command)) {
+  if (["read", "approved", "history", "compare", "export"].includes(command)) {
     const row = screens[slug(id)];
     if (!row) throw Error("Unknown screen");
     if (command === "history") return row.versions;
@@ -115,7 +123,9 @@ async function run(input) {
       publish(new Map([[key, await sheet(items)]]));
       return { preview: ".duka/" + key };
     }
-    const approved = command === "approved";
+    const approved =
+      command === "approved" ||
+      (command === "export" && Boolean(input.approved));
     if (approved && !row.approved) throw Error("No approved version");
     const v = approved ? row.approved : (input.version ?? row.latest);
     const result = snapshot(id, v);
@@ -124,7 +134,32 @@ async function run(input) {
     if (approved) {
       const receipt = read("approvals/" + id + "/" + v + ".json");
       if (receipt.sha256 !== result.sha256) throw Error("Approval mismatch");
-    } else Object.assign(result, read(folder(id, v) + "/source.json"));
+    }
+    if (command === "export") {
+      const format = input.format ?? "html";
+      if (!["html", "jsx", "svg"].includes(format)) {
+        throw Error("Unsupported export format (use html, jsx, or svg)");
+      }
+      const page = result.document.pages.find(
+        (p) => p.id === result.document.meta.activePageId,
+      );
+      const frameId = result.document.nodes[page?.rootId]?.children?.[0];
+      if (!frameId) throw Error("Expected one top-level frame");
+      const code =
+        format === "svg"
+          ? exportNodeToSvg(result.document, frameId, {
+              includeXmlDeclaration: true,
+            })
+          : exportNodeToCode(result.document, frameId, format);
+      return {
+        id,
+        version: v,
+        sha256: result.sha256,
+        format,
+        code,
+      };
+    }
+    if (!approved) Object.assign(result, read(folder(id, v) + "/source.json"));
     return result;
   }
   if (base !== project.revision)
@@ -183,7 +218,8 @@ async function run(input) {
       if (input.relink) state.frozen = false;
       if (state.frozen && (Object.keys(state.bindings).length || state.styles))
         throw Error("Relink before binding");
-      state.source = edit(state.source, id, operations);
+      const resolvedOps = resolveOperationEmbeds(state.source, operations);
+      state.source = edit(state.source, id, resolvedOps);
       save(id, state);
       break;
     }
@@ -228,11 +264,9 @@ async function run(input) {
       break;
     }
     case "component": {
-      const doc = edit(
-        components[slug(id)] ? component(id) : null,
-        id,
-        operations,
-      );
+      const existing = components[slug(id)] ? component(id) : null;
+      const resolvedOps = resolveOperationEmbeds(existing, operations);
+      const doc = edit(existing, id, resolvedOps);
       doc.tokens = tokens;
       render(doc);
       put(componentPath(id), doc);
@@ -443,6 +477,14 @@ try {
     const options = parseLiveCompleteOptions(process.argv.slice(3));
     const result = await completeLiveFeedback(options);
     console.log(JSON.stringify(result));
+  } else if (command === "embed-image") {
+    const input = file
+      ? JSON.parse(readFileSync(file === "-" ? 0 : file, "utf8"))
+      : {};
+    if (typeof input.path !== "string" || !input.path.trim()) {
+      throw Error("Provide a local image file path");
+    }
+    console.log(json(readLocalImageAsDataUrl(input.path)));
   } else {
     const input = file
       ? JSON.parse(readFileSync(file === "-" ? 0 : file, "utf8"))

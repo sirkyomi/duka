@@ -23,6 +23,54 @@ function getCornerRadiusValue(radius: CornerRadius | undefined): number {
   return typeof radius === "number" ? radius : radius[0];
 }
 
+function normalizeCornerRadii(
+  radius: CornerRadius | undefined,
+  width: number,
+  height: number,
+): [number, number, number, number] {
+  const maxR = Math.max(0, Math.min(width / 2, height / 2));
+  if (radius === undefined) return [0, 0, 0, 0];
+  const raw: [number, number, number, number] =
+    typeof radius === "number" ? [radius, radius, radius, radius] : radius;
+  return [
+    Math.max(0, Math.min(raw[0], maxR)),
+    Math.max(0, Math.min(raw[1], maxR)),
+    Math.max(0, Math.min(raw[2], maxR)),
+    Math.max(0, Math.min(raw[3], maxR)),
+  ];
+}
+
+function buildRoundedShapeMarkup(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radii: [number, number, number, number],
+  attrs = "",
+): string {
+  const [tl, tr, br, bl] = radii;
+  if (tl === tr && tr === br && br === bl) {
+    return `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(w)}" height="${fmt(h)}"${tl > 0 ? ` rx="${fmt(tl)}"` : ""}${attrs} />`;
+  }
+  const d = [
+    `M ${fmt(x + tl)} ${fmt(y)}`,
+    `L ${fmt(x + w - tr)} ${fmt(y)}`,
+    tr > 0 ? `Q ${fmt(x + w)} ${fmt(y)} ${fmt(x + w)} ${fmt(y + tr)}` : "",
+    `L ${fmt(x + w)} ${fmt(y + h - br)}`,
+    br > 0
+      ? `Q ${fmt(x + w)} ${fmt(y + h)} ${fmt(x + w - br)} ${fmt(y + h)}`
+      : "",
+    `L ${fmt(x + bl)} ${fmt(y + h)}`,
+    bl > 0 ? `Q ${fmt(x)} ${fmt(y + h)} ${fmt(x)} ${fmt(y + h - bl)}` : "",
+    `L ${fmt(x)} ${fmt(y + tl)}`,
+    tl > 0 ? `Q ${fmt(x)} ${fmt(y)} ${fmt(x + tl)} ${fmt(y)}` : "",
+    "Z",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return `<path d="${d}"${attrs} />`;
+}
+
 function fmt(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, "");
 }
@@ -284,7 +332,53 @@ export function exportNodeToSvg(
       }
 
       case "image": {
-        return `${indent}<image id="${escapeXml(node.id)}" href="${escapeXml(node.src)}" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(box.width)}" height="${fmt(box.height)}" preserveAspectRatio="${node.objectFit === "contain" ? "xMidYMid meet" : "xMidYMid slice"}"${commonStr} />`;
+        const radii = normalizeCornerRadii(
+          node.cornerRadius,
+          box.width,
+          box.height,
+        );
+        const hasRadius = radii.some((r) => r > 0);
+        const hasFill = node.fills.length > 0;
+        const strokeAttrs = buildStrokeAttrs(node);
+        const preserveAspectRatio =
+          node.objectFit === "contain"
+            ? "xMidYMid meet"
+            : node.objectFit === "fill"
+              ? "none"
+              : "xMidYMid slice";
+
+        let clipAttr = "";
+        if (hasRadius) {
+          defCounter += 1;
+          const clipId = `duka_clip_${defCounter}`;
+          defs.push(
+            `<clipPath id="${clipId}">${buildRoundedShapeMarkup(rx, ry, box.width, box.height, radii)}</clipPath>`,
+          );
+          clipAttr = ` clip-path="url(#${clipId})"`;
+        }
+
+        if (!hasRadius && !hasFill && !strokeAttrs) {
+          return `${indent}<image id="${escapeXml(node.id)}" href="${escapeXml(node.src)}" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(box.width)}" height="${fmt(box.height)}" preserveAspectRatio="${preserveAspectRatio}"${commonStr} />`;
+        }
+
+        const parts = [`${indent}<g id="${escapeXml(node.id)}"${commonStr}>`];
+        if (hasFill) {
+          const fill = registerFill(node.fills[0]);
+          const fillAttrs = ` fill="${escapeXml(fill.paint)}"${fill.opacity < 1 ? ` fill-opacity="${fmt(fill.opacity)}"` : ""}`;
+          parts.push(
+            `${indent}  ${buildRoundedShapeMarkup(rx, ry, box.width, box.height, radii, fillAttrs)}`,
+          );
+        }
+        parts.push(
+          `${indent}  <image href="${escapeXml(node.src)}" x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(box.width)}" height="${fmt(box.height)}" preserveAspectRatio="${preserveAspectRatio}"${clipAttr} />`,
+        );
+        if (strokeAttrs) {
+          parts.push(
+            `${indent}  ${buildRoundedShapeMarkup(rx, ry, box.width, box.height, radii, ` fill="none"${strokeAttrs}`)}`,
+          );
+        }
+        parts.push(`${indent}</g>`);
+        return parts.join("\n");
       }
     }
   };

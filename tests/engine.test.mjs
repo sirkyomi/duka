@@ -174,16 +174,27 @@ test("legacy import checks images only inside the selected frame", (t) => {
   document.nodes.gallery = {
     type: "frame", id: "gallery", name: "Gallery", children: ["photo"],
   };
-  document.nodes.photo = { type: "image", id: "photo", name: "Photo" };
+  document.nodes.photo = {
+    type: "image",
+    id: "photo",
+    name: "Photo",
+    src: "https://example.com/photo.png",
+  };
   const input = { id: "old", base: 0, document };
   assert.match(
     run("import", { ...input, frame: "gallery" }, true),
-    /Image layers are not supported/,
+    /Image layers require an embedded/,
   );
   run("import", { ...input, frame });
   const { nodes } = run("read", { id: input.id }).document;
   assert.deepEqual(nodes[root.id].children, [frame]);
   assert.deepEqual(Object.keys(nodes).sort(), expected);
+
+  document.nodes.photo.src =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  run("import", { id: "old-img", base: 1, document, frame: "gallery" });
+  const importedGallery = run("read", { id: "old-img" }).document;
+  assert.equal(importedGallery.nodes.photo.type, "image");
 });
 
 test("failed preview write rolls back new directories and permits retry", (t) => {
@@ -2039,5 +2050,580 @@ test("static overview.html ships infinite canvas, dock, views panel, minimap and
   const radii = [...styleBlock.matchAll(/border-radius\s*:\s*([^;}\n]+)/g)].map((m) => m[1].trim());
   for (const r of radii) {
     assert.ok(["0", "0px", "4px", "8px", "12px", "inherit"].includes(r), `unexpected border-radius: ${r}`);
+  }
+});
+
+async function makeTestRaster(format = "png", width = 20, height = 10) {
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+  const third = Math.floor(width / 4);
+  ctx.fillStyle = "#ff0000";
+  ctx.fillRect(0, 0, third, height);
+  ctx.fillStyle = "#00ff00";
+  ctx.fillRect(third, 0, width - 2 * third, height);
+  ctx.fillStyle = "#0000ff";
+  ctx.fillRect(width - third, 0, third, height);
+  const mime = "image/" + format;
+  const buffer = canvas.toBuffer(mime);
+  return {
+    mime,
+    buffer,
+    dataUrl: `data:${mime};base64,${buffer.toString("base64")}`,
+  };
+}
+
+test("embedded images render across formats, objectFit modes, clipping, and effects in PNG, SVG, and overview.html", async (t) => {
+  const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+  const { run, dir } = workspace(t);
+  const png = await makeTestRaster("png", 20, 10);
+  const jpeg = await makeTestRaster("jpeg", 16, 16);
+  const webp = await makeTestRaster("webp", 16, 16);
+  const gifBuf = Buffer.from(
+    "R0lGODlhAQABAPAAAP8AAP///yH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==",
+    "base64",
+  );
+  const gifUrl = `data:image/gif;base64,${gifBuf.toString("base64")}`;
+
+  run("edit", {
+    id: "img-modes",
+    base: 0,
+    operations: [
+      {
+        op: "insert",
+        parentId: "root_main",
+        node: {
+          type: "frame",
+          id: "screen",
+          name: "Image Modes",
+          width: 300,
+          height: 180,
+          fills: [{ type: "solid", color: "#ffffff" }],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          type: "image",
+          id: "img_cover",
+          name: "Cover",
+          src: png.dataUrl,
+          objectFit: "cover",
+          cornerRadius: 12,
+          x: 10,
+          y: 10,
+          width: 40,
+          height: 40,
+        },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          type: "image",
+          id: "img_contain",
+          name: "Contain",
+          src: png.dataUrl,
+          objectFit: "contain",
+          x: 60,
+          y: 10,
+          width: 40,
+          height: 40,
+        },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          type: "image",
+          id: "img_fill",
+          name: "Fill",
+          src: png.dataUrl,
+          objectFit: "fill",
+          x: 110,
+          y: 10,
+          width: 40,
+          height: 40,
+        },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          type: "image",
+          id: "img_jpeg",
+          name: "JPEG",
+          src: jpeg.dataUrl,
+          objectFit: "cover",
+          x: 160,
+          y: 10,
+          width: 40,
+          height: 40,
+          effects: [{ type: "layer-blur", radius: 4 }],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          type: "image",
+          id: "img_webp",
+          name: "WebP",
+          src: webp.dataUrl,
+          objectFit: "cover",
+          x: 210,
+          y: 10,
+          width: 40,
+          height: 40,
+          effects: [
+            {
+              type: "drop-shadow",
+              color: "rgba(0,0,0,0.6)",
+              offsetX: 4,
+              offsetY: 6,
+              blur: 8,
+            },
+          ],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: {
+          type: "image",
+          id: "img_gif",
+          name: "GIF",
+          src: gifUrl,
+          objectFit: "fill",
+          x: 10,
+          y: 70,
+          width: 30,
+          height: 30,
+          strokes: [{ color: "#111111", width: 2 }],
+        },
+      },
+    ],
+  });
+
+  const html = readFileSync(join(dir, "previews/overview.html"), "utf8");
+  assert.match(html, /default-src 'none'; img-src data:/);
+  const [, b64] = html.match(/src="data:image\/svg\+xml;base64,([^"]+)"/);
+  const overviewSvg = Buffer.from(b64, "base64").toString("utf8");
+  assert.match(overviewSvg, /<feGaussianBlur /);
+  assert.match(overviewSvg, /<feOffset /);
+  assert.doesNotMatch(overviewSvg, /duka-fx:/);
+
+  const draw = async (source) => {
+    const img = await loadImage(source);
+    const ctx = createCanvas(300, 180).getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    return ctx;
+  };
+  const pngCtx = await draw(join(dir, "previews/screens/img-modes.png"));
+  const svgCtx = await draw(Buffer.from(overviewSvg));
+
+  // Cover: center & inner horizontal edge are green, rounded corner (11,11) clipped to white
+  assert.ok(pngCtx.getImageData(30, 30, 1, 1).data[1] > 200);
+  assert.ok(pngCtx.getImageData(15, 30, 1, 1).data[1] > 200);
+  assert.deepEqual([...pngCtx.getImageData(11, 11, 1, 1).data], [255, 255, 255, 255]);
+
+  // Contain: center is green, top letterbox (80, 12) stays white
+  assert.ok(pngCtx.getImageData(80, 30, 1, 1).data[1] > 200);
+  assert.deepEqual([...pngCtx.getImageData(80, 12, 1, 1).data], [255, 255, 255, 255]);
+
+  // Fill: left is red, right is blue
+  assert.ok(pngCtx.getImageData(112, 30, 1, 1).data[0] > 200);
+  assert.ok(pngCtx.getImageData(148, 30, 1, 1).data[2] > 200);
+
+  // GIF: red fill and dark stroke
+  assert.ok(pngCtx.getImageData(25, 85, 1, 1).data[0] > 200);
+  assert.ok(pngCtx.getImageData(10, 85, 1, 1).data[0] < 40);
+
+  // Overview SVG parity for cover, contain, fill, blur, shadow, and GIF
+  for (const [x, y] of [
+    [30, 30],
+    [11, 11],
+    [80, 30],
+    [80, 12],
+    [112, 30],
+    [148, 30],
+    [180, 30],
+    [230, 30],
+    [25, 85],
+  ]) {
+    const a = pngCtx.getImageData(x, y, 1, 1).data;
+    const b = svgCtx.getImageData(x, y, 1, 1).data;
+    for (let ch = 0; ch < 3; ch++) {
+      assert.ok(
+        Math.abs(a[ch] - b[ch]) <= 12,
+        `pixel (${x},${y}) ch ${ch}: png=${a[ch]} svg=${b[ch]}`,
+      );
+    }
+  }
+  // Drop-shadow visible below WebP image in both PNG and overview SVG
+  assert.ok(pngCtx.getImageData(230, 56, 1, 1).data[0] < 245);
+  assert.ok(svgCtx.getImageData(230, 56, 1, 1).data[0] < 245);
+});
+
+test("embedded images enforce URL format, MIME/magic-bytes, dimensions, and size limits", async (t) => {
+  const { run } = workspace(t);
+  const png = await makeTestRaster("png", 12, 12);
+  const jpeg = await makeTestRaster("jpeg", 12, 12);
+
+  const insertImage = (src, id = "bad-img") => ({
+    id,
+    base: 0,
+    operations: [
+      {
+        op: "insert",
+        parentId: "root_main",
+        node: { type: "frame", id: "screen", name: "Test", width: 200, height: 200 },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: { type: "image", id: "img", name: "Img", src, width: 100, height: 100 },
+      },
+    ],
+  });
+
+  for (const badSrc of [
+    "",
+    "https://example.com/pic.png",
+    "file:///tmp/pic.png",
+    "assets/pic.png",
+    "data:image/svg+xml;base64,PHN2Zy8+",
+  ]) {
+    assert.match(run("edit", insertImage(badSrc), true), /Image layers require an embedded/);
+  }
+
+  // MIME/magic-byte mismatch (JPEG bytes labeled as image/png)
+  const fakePngMime = `data:image/png;base64,${jpeg.buffer.toString("base64")}`;
+  assert.match(run("edit", insertImage(fakePngMime), true), /do not match declared MIME/);
+
+  // Corrupt PNG payload (valid 8-byte PNG signature + invalid body) and truncated PNG
+  const corruptPng = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    Buffer.from("corrupt-ihdr-and-idat"),
+  ]);
+  assert.match(
+    run("edit", insertImage(`data:image/png;base64,${corruptPng.toString("base64")}`), true),
+    /Corrupt or unreadable embedded image/,
+  );
+  const truncatedPng = png.buffer.subarray(0, 35);
+  assert.match(
+    run("edit", insertImage(`data:image/png;base64,${truncatedPng.toString("base64")}`), true),
+    /Corrupt or unreadable embedded image/,
+  );
+
+  // Dimension bomb (> 4096 px in PNG IHDR)
+  const bombPng = Buffer.from(png.buffer);
+  bombPng.writeUInt32BE(5000, 16);
+  assert.match(
+    run("edit", insertImage(`data:image/png;base64,${bombPng.toString("base64")}`), true),
+    /1–4096 px per side/,
+  );
+
+  // > 1 MiB single image
+  const oversized = Buffer.alloc(1024 * 1024 + 1, 0);
+  png.buffer.copy(oversized, 0, 0, Math.min(png.buffer.length, 32));
+  assert.match(
+    run("edit", insertImage(`data:image/png;base64,${oversized.toString("base64")}`), true),
+    /exceeds 1 MB limit/,
+  );
+
+  // > 4 MiB total images across one screen (5 distinct ~900 KB noisy PNGs)
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const bigOps = [
+    {
+      op: "insert",
+      parentId: "root_main",
+      node: { type: "frame", id: "screen", name: "Big", width: 200, height: 200 },
+    },
+  ];
+  for (let i = 0; i < 5; i++) {
+    const c = createCanvas(520, 520);
+    const ctx = c.getContext("2d");
+    const imgData = ctx.createImageData(520, 520);
+    let s = (i + 1) * 1234567;
+    for (let p = 0; p < imgData.data.length; p += 4) {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      imgData.data[p] = s & 255;
+      imgData.data[p + 1] = (s >> 8) & 255;
+      imgData.data[p + 2] = (s >> 16) & 255;
+      imgData.data[p + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    const buf = c.toBuffer("image/png");
+    assert.ok(buf.length > 850 * 1024 && buf.length <= 1024 * 1024, `size=${buf.length}`);
+    bigOps.push({
+      op: "insert",
+      parentId: "screen",
+      node: {
+        type: "image",
+        id: "big_" + i,
+        name: "Big " + i,
+        src: `data:image/png;base64,${buf.toString("base64")}`,
+        width: 50,
+        height: 50,
+      },
+    });
+  }
+  assert.match(
+    run("edit", { id: "too-many-bytes", base: 0, operations: bigOps }, true),
+    /exceed 4 MB per screen/,
+  );
+});
+
+test("embed-image CLI, embedFile on edit/component, approvals, and path security guards", async (t) => {
+  const { run, dir } = workspace(t);
+  const cwd = resolve(dir, "..");
+  const assetsDir = join(cwd, "assets");
+  mkdirSync(assetsDir, { recursive: true });
+  const pngA = await makeTestRaster("png", 32, 24);
+  const pngB = await makeTestRaster("jpeg", 48, 36);
+  writeFileSync(join(assetsDir, "a.png"), pngA.buffer);
+  writeFileSync(join(assetsDir, "b.jpg"), pngB.buffer);
+  writeFileSync(join(assetsDir, "notes.txt"), "not an image");
+
+  const outsideDir = mkdtempSync(join(tmpdir(), "duka-outside-"));
+  t.after(() => rmSync(outsideDir, { recursive: true, force: true }));
+  writeFileSync(join(outsideDir, "secret.png"), pngA.buffer);
+  symlinkSync(join(outsideDir, "secret.png"), join(assetsDir, "escape.png"));
+
+  // Read-only embed-image CLI does not increment project revision
+  const embedded = run("embed-image", { path: "assets/a.png" });
+  assert.equal(embedded.mimeType, "image/png");
+  assert.equal(embedded.width, 32);
+  assert.equal(embedded.height, 24);
+  assert.equal(embedded.src, pngA.dataUrl);
+  assert.equal(run("list").revision, 0);
+
+  // Security & validation rejections
+  assert.match(run("embed-image", { path: "../outside.png" }, true), /inside the project directory/);
+  assert.match(run("embed-image", { path: "assets/escape.png" }, true), /inside the project directory/);
+  assert.match(run("embed-image", { path: "assets/notes.txt" }, true), /Unsupported image format/);
+
+  // embedFile inside shared component (defaults missing width/height to natural dimensions)
+  run("component", {
+    id: "badge",
+    base: 0,
+    operations: [
+      {
+        op: "insert",
+        parentId: "root_main",
+        node: { type: "frame", id: "comp_root", name: "Badge", width: 120, height: 80 },
+      },
+      {
+        op: "insert",
+        parentId: "comp_root",
+        embedFile: "assets/a.png",
+        node: { type: "image", id: "thumb", name: "Thumb", x: 10, y: 10 },
+      },
+    ],
+  });
+
+  run("edit", {
+    id: "home",
+    base: 1,
+    bindings: { slot: "badge" },
+    operations: [
+      {
+        op: "insert",
+        parentId: "root_main",
+        node: { type: "frame", id: "screen", name: "Home", width: 400, height: 300 },
+      },
+      {
+        op: "insert",
+        parentId: "screen",
+        node: { type: "frame", id: "slot", name: "Badge Slot", x: 20, y: 20 },
+      },
+    ],
+  });
+
+  const v1 = run("read", { id: "home" });
+  assert.equal(v1.document.nodes["slot::thumb"].src, pngA.dataUrl);
+  assert.equal(v1.document.nodes["slot::thumb"].width, 32);
+  assert.equal(v1.document.nodes["slot::thumb"].height, 24);
+  run("approve", { id: "home", base: 2, version: 1, sha256: v1.sha256 });
+
+  // Update component via embedFile -> propagates to v2 while approved v1 remains pinned
+  run("component", {
+    id: "badge",
+    base: 3,
+    operations: [{ op: "update", nodeId: "thumb", embedFile: "assets/b.jpg" }],
+  });
+  assert.equal(run("read", { id: "home" }).document.nodes["slot::thumb"].src, pngB.dataUrl);
+  assert.equal(run("approved", { id: "home" }).document.nodes["slot::thumb"].src, pngA.dataUrl);
+
+  // Reject embedFile misuse on edit
+  assert.match(
+    run(
+      "edit",
+      {
+        id: "home",
+        base: 4,
+        operations: [{ op: "update", nodeId: "screen", embedFile: "assets/a.png" }],
+      },
+      true,
+    ),
+    /only supported for image layers/,
+  );
+  assert.match(
+    run(
+      "edit",
+      {
+        id: "home",
+        base: 4,
+        operations: [
+          {
+            op: "insert",
+            parentId: "screen",
+            embedFile: "assets/a.png",
+            node: { type: "image", id: "dup", name: "Dup", src: pngA.dataUrl },
+          },
+        ],
+      },
+      true,
+    ),
+    /either src or embedFile/,
+  );
+});
+
+test("examples/embedded-image.json renders cleanly and exports self-contained HTML, JSX, and SVG", (t) => {
+  const { run } = workspace(t);
+  const example = JSON.parse(readFileSync("examples/embedded-image.json", "utf8"));
+  const edited = run("edit", example);
+  assert.equal(edited.revision, 1);
+
+  const v1 = run("read", { id: example.id });
+  assert.ok(v1.audit.score >= 90, `unexpected audit score: ${v1.audit.score}`);
+  assert.deepEqual(v1.audit.geometry, []);
+
+  const sampleSrc = v1.document.nodes.sample_image.src;
+  assert.match(sampleSrc, /^data:image\/png;base64,/);
+
+  const htmlExp = run("export", { id: example.id, format: "html" });
+  assert.equal(htmlExp.format, "html");
+  assert.equal(htmlExp.version, 1);
+  assert.ok(htmlExp.code.includes(`<img src="${sampleSrc}"`));
+  assert.doesNotMatch(htmlExp.code, /src="(?!data:)/);
+
+  const jsxExp = run("export", { id: example.id, format: "jsx" });
+  assert.equal(jsxExp.format, "jsx");
+  assert.ok(jsxExp.code.includes(`src="${sampleSrc}"`));
+  assert.ok(jsxExp.code.includes("export function EmbeddedImage()"));
+
+  const svgExp = run("export", { id: example.id, format: "svg" });
+  assert.equal(svgExp.format, "svg");
+  assert.ok(svgExp.code.includes(`href="${sampleSrc}"`));
+  assert.ok(svgExp.code.includes("<clipPath"));
+
+  // export is read-only and respects approved flag
+  assert.equal(run("list").revision, 1);
+  run("approve", { id: example.id, base: 1, version: 1, sha256: v1.sha256 });
+  run("edit", {
+    id: example.id,
+    base: 2,
+    operations: [update("sample_image", { objectFit: "contain" })],
+  });
+  const approvedSvg = run("export", { id: example.id, format: "svg", approved: true });
+  assert.equal(approvedSvg.version, 1);
+  assert.ok(approvedSvg.code.includes('preserveAspectRatio="xMidYMid slice"'));
+  assert.match(run("export", { id: example.id, format: "pdf" }, true), /Unsupported export format/);
+});
+
+test("live preview server supports embedded images, discard restore, and variant validation", async (t) => {
+  const { run, dir } = workspace(t);
+  const cwd = resolve(dir, "..");
+  const example = JSON.parse(readFileSync("examples/embedded-image.json", "utf8"));
+  run("edit", example);
+
+  const live = await startLive(cwd, ["--ack-timeout", "4000"]);
+  try {
+    const pageRes = await fetch(live.url + "/");
+    assert.match(
+      pageRes.headers.get("content-security-policy") || "",
+      /default-src 'none'.*img-src data:/,
+    );
+
+    const state = await fetch(live.url + "/api/state").then((r) => r.json());
+    const view = state.views.find((v) => v.id === example.id);
+    assert.ok(view);
+    assert.match(view.svgDataUrl, /^data:image\/svg\+xml;base64,/);
+    const decodedSvg = Buffer.from(
+      view.svgDataUrl.slice("data:image/svg+xml;base64,".length),
+      "base64",
+    ).toString("utf8");
+    assert.match(decodedSvg, /xlink:href="data:image\/png;base64,/);
+    assert.ok(view.boxes.some((b) => b.id === "sample_image" && b.type === "image"));
+
+    const screenFile = join(dir, "screens", example.id + ".duka");
+    const beforeBytes = readFileSync(screenFile);
+
+    const fb1 = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: example.id,
+        nodeId: "sample_image",
+        prompt: "Switch fit mode",
+      }),
+    }).then((r) => r.json());
+
+    run("edit", {
+      id: example.id,
+      base: 1,
+      operations: [update("sample_image", { objectFit: "contain" })],
+    });
+    const discard = await fetch(`${live.url}/api/feedback/${fb1.request.id}/discard`, {
+      method: "POST",
+    }).then((r) => r.json());
+    assert.equal(discard.status, "discarded");
+    assert.equal(Buffer.compare(beforeBytes, readFileSync(screenFile)), 0);
+
+    // Multi-variant review validates embedded images inside variant documents
+    const fb2 = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: example.id,
+        nodeId: "sample_image",
+        prompt: "Compare fit options",
+        variants: 2,
+      }),
+    }).then((r) => r.json());
+
+    const baseDoc = run("read", { id: example.id }).document;
+    const altDoc = structuredClone(baseDoc);
+    altDoc.nodes.sample_image.objectFit = "contain";
+
+    const badDoc = structuredClone(baseDoc);
+    badDoc.nodes.sample_image.src = "https://example.com/evil.png";
+
+    const badComplete = await fetch(live.url + "/api/agent/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestId: fb2.request.id,
+        variants: [{ id: "v1", document: baseDoc }, { id: "v2", document: badDoc }],
+      }),
+    });
+    assert.equal(badComplete.status, 400);
+
+    const okComplete = await fetch(live.url + "/api/agent/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestId: fb2.request.id,
+        summary: "Cover vs Contain",
+        variants: [{ id: "v1", document: baseDoc }, { id: "v2", document: altDoc }],
+      }),
+    }).then((r) => r.json());
+    assert.equal(okComplete.request.status, "review");
+    assert.equal(okComplete.request.reviewVariants.length, 2);
+  } finally {
+    await live.stop();
   }
 });

@@ -21,7 +21,7 @@ import { bytes, read, exists, json, publish, locked } from "./store.mjs";
 
 const LIVE_CSP =
   "default-src 'none'; connect-src 'self'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'";
-const MAX_BODY_BYTES = 8 * 1024 * 1024;
+const MAX_BODY_BYTES = 16 * 1024 * 1024;
 const ALLOWED_QUICK_EFFECTS = new Set(["Layout", "Spacing", "Contrast", "Copy"]);
 const MIN_VARIANTS = 1;
 const MAX_VARIANTS = 4;
