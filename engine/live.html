@@ -98,26 +98,47 @@
   }
   .overview-hint { margin:20px 0 0; color:var(--muted); font-size:13px; font-weight:500 }
 
-  #detail { padding-top:20px }
+  body.is-detail {
+    height:100dvh; overflow:hidden; background:var(--bg-mat);
+  }
+  body.is-detail > header { display:none }
+  body.is-detail main.shell {
+    width:100%; max-width:none; margin:0; padding:0; height:100dvh;
+  }
+  body.is-detail #detail {
+    display:flex; flex-direction:column; height:100dvh; padding:0;
+  }
+
+  #detail { padding:0 }
+  .detail-header {
+    position:relative; z-index:20; flex:none; height:44px; padding:0 16px;
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    background:var(--bg-white); border-bottom:1px solid var(--hairline);
+  }
+  .detail-header-left {
+    display:flex; align-items:center; gap:12px; min-width:0; flex:1;
+  }
+  .detail-divider { width:1px; height:18px; background:var(--hairline); flex:none }
   .back {
-    display:inline-flex; align-items:center; gap:6px; min-height:32px;
+    display:inline-flex; align-items:center; gap:6px; min-height:32px; flex:none;
     background:transparent; border:0; padding:0; color:var(--blue); font-size:13px; font-weight:600;
   }
   .back:hover { text-decoration:underline }
-  .detail-header {
-    display:flex; align-items:flex-end; justify-content:space-between;
-    gap:16px; margin:10px 0 20px; flex-wrap:wrap;
+  .detail-header h1 {
+    margin:0; font-size:14px; font-weight:700; line-height:1.2; letter-spacing:-0.2px;
+    color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;
   }
-  .detail-heading { min-width:0 }
-  .detail-heading .meta { font-size:12px }
-  .detail-heading h1 {
-    margin:0 0 4px; line-height:1.15; font-size:32px; font-weight:700; letter-spacing:-0.8px; color:var(--ink);
-  }
+  .detail-header .meta { font-size:12px; white-space:nowrap; flex:none }
 
+  .dock-wrap {
+    position:absolute; left:50%; bottom:16px; transform:translateX(-50%); z-index:30;
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    max-width:calc(100% - 24px); pointer-events:none;
+  }
   .tool-dock {
-    position:absolute; left:50%; bottom:18px; transform:translateX(-50%); z-index:22;
+    position:relative; pointer-events:auto;
     display:inline-flex; align-items:center; gap:10px;
-    max-width:calc(100% - 32px); padding:7px 10px;
+    max-width:100%; padding:7px 10px;
     background:var(--bg-white); border:1px solid var(--hairline); border-radius:12px;
     box-shadow:var(--shadow-panel);
     transition:opacity 140ms ease;
@@ -149,12 +170,12 @@
     background:var(--blue-tint); border-color:var(--blue-border); color:var(--blue);
   }
 
-  .stage-wrap { position:relative }
+  .stage-wrap { position:relative; flex:1; min-height:0; width:100% }
   .stage {
-    position:relative;
-    height:clamp(420px,calc(100dvh - 260px),740px);
+    position:relative; z-index:10; width:100%; height:100%;
     overflow:auto; touch-action:none; scrollbar-width:none; overscroll-behavior:contain;
-    border-radius:12px; border:1px solid var(--hairline); background:var(--bg-mat);
+    scroll-padding-bottom:96px;
+    border:0; border-radius:0; background:var(--bg-mat);
   }
   .stage.mode-select { cursor:default }
   .stage.mode-sketch { cursor:crosshair }
@@ -162,16 +183,51 @@
   .stage.dragging { cursor:grabbing; user-select:none }
   .stage-inner {
     display:grid; place-items:center; min-height:100%; min-width:100%;
-    padding:28px 28px 92px; transition:padding-right 160ms ease;
+    padding:16px 16px 88px;
   }
-  .stage-wrap.panel-open .stage-inner { padding-right:372px }
-  .stage-wrap.review-open .stage-inner { padding-bottom:92px }
 
   .canvas-frame {
     position:relative; display:inline-block; line-height:0;
     background:var(--bg-white); border-radius:6px; box-shadow:0 8px 28px rgba(15,23,42,0.09);
   }
   .canvas-frame img { display:block; pointer-events:none; user-select:none; border-radius:6px }
+
+  .compare-layer {
+    position:absolute; inset:0; z-index:15; pointer-events:none; user-select:none; border-radius:6px;
+  }
+  .compare-before-clip {
+    position:absolute; inset:0; overflow:hidden; pointer-events:none; border-radius:6px;
+    background:var(--bg-white);
+  }
+  .compare-before-img {
+    position:absolute; top:0; left:0; display:block; pointer-events:none; user-select:none; border-radius:6px;
+  }
+  .compare-divider {
+    position:absolute; top:0; bottom:0; left:50%; width:2px; margin-left:-1px;
+    background:var(--ink); pointer-events:auto; cursor:ew-resize; touch-action:none;
+  }
+  .compare-handle {
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    width:36px; height:36px; padding:0; display:grid; place-items:center;
+    background:var(--bg-white); border:2px solid var(--ink); border-radius:50%;
+    color:var(--ink); box-shadow:0 4px 14px rgba(15,23,42,0.18);
+    cursor:ew-resize; touch-action:none; pointer-events:auto;
+  }
+  .compare-handle:hover { background:var(--bg-mineral) }
+  .compare-label {
+    position:absolute; top:10px; z-index:16; pointer-events:none;
+    padding:3px 10px; border-radius:5px;
+    font:600 11px/1.25 var(--font-sans); white-space:nowrap;
+    box-shadow:0 2px 8px rgba(15,23,42,0.08);
+  }
+  .compare-label-before {
+    background:var(--bg-white); border:1px solid var(--hairline-strong); color:var(--ink);
+    transform:translateX(calc(-100% - 10px));
+  }
+  .compare-label-after {
+    background:var(--pine-tint); border:1px solid var(--pine-border); color:var(--pine);
+    transform:translateX(10px);
+  }
 
   .overlay-layer { position:absolute; inset:0; pointer-events:none; user-select:none }
   .sketch-layer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible }
@@ -238,6 +294,11 @@
     background:rgba(236,253,243,0.32);
     box-shadow:0 0 0 2px rgba(15,81,50,0.10);
   }
+  .updated-box.is-original {
+    border:1.5px solid var(--hairline-strong);
+    background:transparent;
+    box-shadow:0 0 0 2px rgba(15,23,42,0.05);
+  }
   .updated-pill {
     position:absolute; top:-25px; left:-1.5px;
     display:inline-flex; align-items:center; gap:6px;
@@ -246,12 +307,17 @@
     font:600 11px/1.25 var(--font-sans); white-space:nowrap;
     box-shadow:0 4px 12px rgba(15,81,50,0.20);
   }
+  .updated-box.is-original .updated-pill {
+    background:var(--bg-white); color:var(--muted); border:1px solid var(--hairline-strong);
+    box-shadow:0 2px 8px rgba(15,23,42,0.08);
+  }
 
   .feedback-panel {
-    position:absolute; top:24px; right:24px; width:320px; z-index:20;
-    max-height:calc(100% - 112px); overflow-y:auto;
+    position:absolute; top:20px; right:20px; width:320px; z-index:40;
+    max-height:calc(100% - 108px); overflow-y:auto;
     background:var(--bg-white); border:1px solid var(--hairline); border-radius:12px;
     padding:18px; box-shadow:var(--shadow-panel);
+    transition:opacity 140ms ease;
   }
   .feedback-panel.is-generating { border-color:var(--blue-border) }
   .sheet-handle { display:none }
@@ -359,42 +425,89 @@
     color:var(--ink); font:400 11px/1.45 var(--font-mono); white-space:pre-wrap;
   }
 
+  .review-wrap {
+    position:absolute; left:50%; bottom:16px; transform:translateX(-50%); z-index:30;
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    width:min(calc(100% - 24px), 840px); pointer-events:none;
+  }
   .review-bar {
-    position:absolute; left:50%; bottom:18px; transform:translateX(-50%); z-index:25;
-    display:flex; align-items:center; justify-content:space-between; gap:14px;
-    width:min(calc(100% - 32px), 780px); padding:10px 14px;
+    position:relative; pointer-events:auto;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    width:fit-content; max-width:100%; padding:8px 12px;
     background:var(--bg-white); border:1px solid var(--hairline); border-radius:12px;
     box-shadow:var(--shadow-panel);
+    transition:opacity 140ms ease;
   }
-  .review-info { display:flex; align-items:center; gap:10px; min-width:0; flex:1 }
-  .review-head { display:inline-flex; align-items:center; gap:8px; flex:none }
-  .review-node-chip {
-    display:inline-flex; align-items:center; flex:none;
-    padding:5px 10px; border-radius:6px;
-    background:var(--pine-tint); border:1px solid var(--pine-border);
-    color:var(--pine); font:600 12px/1.2 var(--font-mono); white-space:nowrap;
-  }
+  .review-info { display:flex; align-items:center; gap:8px; min-width:0; flex:1 }
   .review-divider { width:1px; height:22px; background:var(--hairline); flex:none }
   .review-variants { display:inline-flex; align-items:center; gap:4px; flex:none }
   .review-variant-btn {
-    min-width:34px; height:32px; padding:0 8px; display:inline-grid; place-items:center;
+    min-width:34px; height:32px; padding:0 9px; display:inline-grid; place-items:center;
     background:var(--bg-white); border:1px solid var(--hairline); border-radius:6px;
     color:var(--ink); font:600 12px/1 var(--font-mono);
     transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
   }
-  .review-variant-btn:hover:not(.active) { border-color:var(--hairline-strong); background:var(--bg-mineral) }
+  .review-variant-btn:hover:not(.active):not(:disabled) { border-color:var(--hairline-strong); background:var(--bg-mineral) }
   .review-variant-btn.active {
     background:var(--pine-tint); border-color:var(--pine-border); color:var(--pine);
   }
-  .review-counter { display:none; color:var(--muted); font:600 12px/1.2 var(--font-mono); white-space:nowrap }
+  .review-variant-btn.is-orig {
+    min-width:46px; font-family:var(--font-sans);
+  }
+  .review-variant-btn.is-orig.active {
+    background:var(--ink); border-color:var(--ink); color:var(--bg-white);
+  }
+  .review-compare-btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    height:32px; padding:0 11px; flex:none;
+    background:var(--bg-white); border:1px solid var(--hairline-strong); border-radius:6px;
+    color:var(--ink); font-size:12px; font-weight:600; white-space:nowrap;
+    transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  .review-compare-btn:hover:not(.active):not(:disabled) { background:var(--bg-mineral) }
+  .review-compare-btn.active {
+    background:var(--ink); border-color:var(--ink); color:var(--bg-white);
+  }
+  .review-compare-btn svg { flex:none }
+  .review-compare-row { display:inline-flex; align-items:center; gap:10px; min-width:0; flex:1 }
   .review-summary {
-    color:var(--ink); font:600 12px/1.35 var(--font-mono);
+    color:var(--ink); font:600 12px/1.3 var(--font-mono);
     overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
   }
   .review-actions { display:flex; align-items:center; gap:8px; flex:none }
+  .review-actions .btn-accept:disabled {
+    background:var(--bg-mat); color:#9CA3AF; opacity:1;
+  }
+
+  .pass-through-hint {
+    padding:2px 8px; border-radius:5px;
+    color:var(--muted); font:500 11px/1.3 var(--font-sans); white-space:nowrap;
+    pointer-events:none; user-select:none;
+    transition:background 120ms ease, color 120ms ease;
+  }
+  .pass-through-hint.is-active {
+    background:var(--ink); color:var(--bg-white); font-weight:600;
+    box-shadow:0 4px 12px rgba(15,23,42,0.20);
+  }
+  .stage-wrap.pass-through .tool-dock,
+  .stage-wrap.pass-through .review-bar,
+  .stage-wrap.pass-through .feedback-panel,
+  .stage-wrap.is-sketching .tool-dock {
+    opacity:0.18; pointer-events:none;
+  }
 
   .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
-  .hint { margin:14px 0 0; color:var(--muted); font-size:13px; font-weight:500 }
+  .hint {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+    margin:0;
+  }
+  .hint.is-error {
+    position:fixed; left:50%; bottom:84px; transform:translateX(-50%); z-index:45;
+    width:auto; height:auto; overflow:visible; clip-path:none; white-space:normal;
+    max-width:min(calc(100% - 32px), 480px); padding:8px 14px; border-radius:8px;
+    background:var(--crimson); color:var(--bg-white); font-size:12px; font-weight:600;
+    box-shadow:0 8px 24px rgba(185,28,28,0.28);
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .scan-beam { animation:none; left:0; width:100%; opacity:0.25 }
@@ -409,28 +522,28 @@
     .card:only-child { max-width:none }
     .card-art { height:210px; padding:12px }
     .portrait .card-art { height:260px }
-    .detail-header { align-items:center; margin:8px 0 14px }
-    .detail-heading h1 { font-size:26px }
-    .stage-wrap { display:flex; flex-direction:column; gap:12px }
-    .stage { height:clamp(240px,calc(100dvh - 300px),480px) }
-    .stage-inner { padding:16px }
-    .stage-wrap.panel-open .stage-inner { padding-right:16px }
-    .stage-wrap.review-open .stage-inner { padding-bottom:16px }
-    .stage-wrap.panel-open .stage { height:clamp(200px,34dvh,360px) }
-    .tool-dock {
-      position:static; left:auto; bottom:auto; transform:none;
-      width:100%; max-width:none; justify-content:space-between; padding:8px 10px;
-      box-shadow:0 4px 16px rgba(15,23,42,0.06);
-    }
-    .mode-btn { min-width:64px; padding:7px 11px; font-size:13px }
+    .detail-header { padding:0 12px }
+    .review-bar { gap:8px; padding:8px 10px }
+    .review-summary { max-width:140px }
+  }
+
+  @media (max-width:640px) {
+    .detail-header-left { gap:8px }
+    .stage-inner { padding:8px 8px 92px }
+    .stage-wrap.review-open .stage-inner { padding-bottom:196px }
+    .compare-label-before { left:10px; transform:none }
+    .compare-label-after { right:10px; left:auto; transform:none }
+    .dock-wrap { bottom:16px; width:calc(100% - 20px); max-width:none }
+    .tool-dock { width:100%; justify-content:space-between; padding:8px 10px }
+    .mode-btn { min-width:60px; padding:7px 10px; font-size:12px }
     .feedback-panel {
-      position:static; left:auto; right:auto; top:auto; bottom:auto;
-      width:100%; max-height:none; overflow:visible; z-index:auto;
-      border-radius:16px; padding:12px 18px 20px;
+      position:absolute; left:10px; right:10px; bottom:10px; top:auto;
+      width:auto; max-height:calc(100% - 20px); overflow-y:auto; z-index:40;
+      border-radius:16px; padding:12px 16px 18px;
       box-shadow:var(--shadow-panel);
     }
     .sheet-handle {
-      display:block; width:40px; height:4px; margin:0 auto 14px;
+      display:block; width:40px; height:4px; margin:0 auto 12px;
       border-radius:999px; background:var(--hairline-strong);
     }
     .effects-label { display:none }
@@ -439,28 +552,32 @@
     .panel-footer { flex-direction:column; align-items:stretch; margin-top:14px }
     .panel-footer .btn-primary { width:100%; padding:12px 16px; font-size:14px }
     .compose-caption { text-align:center; margin-top:10px }
+    .review-wrap { bottom:16px; width:calc(100% - 20px); max-width:none }
     .review-bar {
-      position:static; left:auto; right:auto; bottom:auto; transform:none;
-      width:100%; flex-direction:column; align-items:stretch; gap:10px; padding:12px 14px;
+      width:100%; flex-direction:column; align-items:stretch; gap:10px; padding:12px;
+      border-radius:14px;
     }
-    .review-info { flex-direction:column; align-items:stretch; gap:8px }
-    .review-head { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100% }
-    .review-node-chip { background:transparent; border:0; padding:0 }
+    .review-info { flex-direction:column; align-items:stretch; gap:10px }
     .review-divider { display:none }
-    .review-counter { display:inline }
     .review-variants { display:grid; grid-template-columns:repeat(auto-fit,minmax(0,1fr)); gap:6px; width:100% }
-    .review-variant-btn { width:100%; height:36px }
-    .review-summary { white-space:normal }
+    .review-variant-btn { width:100%; min-width:0; height:36px }
+    .review-compare-row { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100% }
+    .review-compare-btn { height:34px; padding:0 12px }
+    .review-summary { max-width:none; text-align:right; font-size:11px }
     .review-summary:empty { display:none }
-    .review-actions { justify-content:flex-end }
-    .review-actions button { flex:1; padding:10px 14px }
+    .review-actions {
+      display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%;
+      padding-top:10px; border-top:1px solid var(--hairline);
+    }
+    .review-actions button { width:100%; padding:10px 12px }
+    .pass-through-hint { display:none }
   }
 
   @media (max-width:440px) {
     .tool-dock { gap:6px; padding:7px 8px }
     .dock-variants { gap:4px }
     .dock-label { font-size:11px }
-    .mode-btn { min-width:54px; padding:7px 10px; font-size:12px }
+    .mode-btn { min-width:52px; padding:7px 9px; font-size:12px }
     .mode-btn svg { display:none }
     .variant-btn { width:26px; height:26px; font-size:11px }
   }
@@ -493,17 +610,18 @@
 </section>
 
 <section id="detail" hidden aria-labelledby="view-title">
-  <button class="back" type="button">
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>
-    </svg>
-    Overview
-  </button>
   <div class="detail-header">
-    <div class="detail-heading">
+    <div class="detail-header-left">
+      <button class="back" type="button">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>
+        </svg>
+        Overview
+      </button>
+      <span class="detail-divider" aria-hidden="true"></span>
       <h1 id="view-title"></h1>
-      <div id="view-size" class="meta"></div>
     </div>
+    <div id="view-size" class="meta"></div>
   </div>
 
   <div id="stage-wrap" class="stage-wrap">
@@ -511,6 +629,18 @@
       <div class="stage-inner">
         <div id="canvas-frame" class="canvas-frame">
           <img id="active-image" alt="" draggable="false">
+          <div id="compare-layer" class="compare-layer" hidden>
+            <div id="compare-before-clip" class="compare-before-clip">
+              <img id="compare-before-image" class="compare-before-img" alt="" draggable="false">
+            </div>
+            <div id="compare-divider" class="compare-divider">
+              <button id="compare-handle" class="compare-handle" type="button" role="slider" aria-label="Compare original and variant" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18-6-6 6-6"/><path d="m15 6 6 6-6 6"/></svg>
+              </button>
+            </div>
+            <span id="compare-label-before" class="compare-label compare-label-before">Original</span>
+            <span id="compare-label-after" class="compare-label compare-label-after">V1</span>
+          </div>
           <div id="overlay-layer" class="overlay-layer">
             <div id="hover-box" class="hover-box" hidden></div>
             <div id="selection-box" class="selection-box" hidden>
@@ -534,27 +664,30 @@
       </div>
     </div>
 
-    <div id="tool-dock" class="tool-dock" role="toolbar" aria-label="Design tools">
-      <div class="dock-tools" role="group" aria-label="Interaction mode">
-        <button id="mode-select" class="mode-btn active" type="button" aria-pressed="true">
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></svg>
-          Select
-        </button>
-        <button id="mode-sketch" class="mode-btn" type="button" aria-pressed="false">
-          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-          Sketch
-        </button>
-      </div>
-      <span class="dock-divider" aria-hidden="true"></span>
-      <div class="dock-variants" role="group" aria-label="Number of variants">
-        <span class="dock-label">Variants</span>
-        <div id="variant-group" class="variant-group">
-          <button type="button" class="variant-btn active" data-variants="1" aria-pressed="true">1</button>
-          <button type="button" class="variant-btn" data-variants="2" aria-pressed="false">2</button>
-          <button type="button" class="variant-btn" data-variants="3" aria-pressed="false">3</button>
-          <button type="button" class="variant-btn" data-variants="4" aria-pressed="false">4</button>
+    <div id="dock-wrap" class="dock-wrap">
+      <div id="tool-dock" class="tool-dock" role="toolbar" aria-label="Design tools">
+        <div class="dock-tools" role="group" aria-label="Interaction mode">
+          <button id="mode-select" class="mode-btn active" type="button" aria-pressed="true">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></svg>
+            Select
+          </button>
+          <button id="mode-sketch" class="mode-btn" type="button" aria-pressed="false">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+            Sketch
+          </button>
+        </div>
+        <span class="dock-divider" aria-hidden="true"></span>
+        <div class="dock-variants" role="group" aria-label="Number of variants">
+          <span class="dock-label">Variants</span>
+          <div id="variant-group" class="variant-group">
+            <button type="button" class="variant-btn active" data-variants="1" aria-pressed="true">1</button>
+            <button type="button" class="variant-btn" data-variants="2" aria-pressed="false">2</button>
+            <button type="button" class="variant-btn" data-variants="3" aria-pressed="false">3</button>
+            <button type="button" class="variant-btn" data-variants="4" aria-pressed="false">4</button>
+          </div>
         </div>
       </div>
+      <span id="dock-pass-hint" class="pass-through-hint" aria-hidden="true">Hold Shift to pass through dock</span>
     </div>
 
     <aside id="feedback-panel" class="feedback-panel" hidden aria-label="Element feedback">
@@ -618,21 +751,26 @@
       </div>
     </aside>
 
-    <div id="review-bar" class="review-bar" hidden role="region" aria-label="Review live change">
-      <div class="review-info">
-        <div class="review-head">
-          <span class="review-node-chip"><span id="review-node-id"></span></span>
-          <span id="review-counter" class="review-counter" hidden></span>
+    <div id="review-wrap" class="review-wrap" hidden>
+      <div id="review-bar" class="review-bar" role="region" aria-label="Review live change">
+        <div class="review-info">
+          <div id="review-variants" class="review-variants" role="group" aria-label="Variants" hidden></div>
+          <span id="review-compare-divider" class="review-divider" aria-hidden="true" hidden></span>
+          <div class="review-compare-row">
+            <button id="review-compare-btn" class="review-compare-btn" type="button" aria-pressed="false" hidden>
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="m8 8-4 4 4 4"/><path d="m16 16 4-4-4-4"/></svg>
+              Compare
+            </button>
+            <span id="review-sum-divider" class="review-divider" aria-hidden="true" hidden></span>
+            <span id="review-summary" class="review-summary"></span>
+          </div>
         </div>
-        <span id="review-var-divider" class="review-divider" aria-hidden="true" hidden></span>
-        <div id="review-variants" class="review-variants" role="group" aria-label="Variants" hidden></div>
-        <span id="review-sum-divider" class="review-divider" aria-hidden="true" hidden></span>
-        <span id="review-summary" class="review-summary"></span>
+        <div class="review-actions">
+          <button id="discard-btn" class="btn-secondary" type="button">Discard</button>
+          <button id="accept-btn" class="btn-primary btn-accept" type="button">Accept</button>
+        </div>
       </div>
-      <div class="review-actions">
-        <button id="discard-btn" class="btn-secondary" type="button">Discard</button>
-        <button id="accept-btn" class="btn-primary btn-accept" type="button">Accept</button>
-      </div>
+      <span id="review-pass-hint" class="pass-through-hint" aria-hidden="true">Hold Shift to pass through bar</span>
     </div>
   </div>
 
@@ -656,6 +794,13 @@ const stage = document.querySelector(".stage");
 const surface = document.querySelector(".stage-inner");
 const canvasFrame = document.querySelector("#canvas-frame");
 const image = document.querySelector("#active-image");
+const compareLayer = document.querySelector("#compare-layer");
+const compareBeforeClip = document.querySelector("#compare-before-clip");
+const compareBeforeImage = document.querySelector("#compare-before-image");
+const compareDivider = document.querySelector("#compare-divider");
+const compareHandle = document.querySelector("#compare-handle");
+const compareLabelBefore = document.querySelector("#compare-label-before");
+const compareLabelAfter = document.querySelector("#compare-label-after");
 const hoverBoxEl = document.querySelector("#hover-box");
 const selectionBoxEl = document.querySelector("#selection-box");
 const selectionBadgeEl = document.querySelector("#selection-badge");
@@ -665,6 +810,8 @@ const updatedBoxEl = document.querySelector("#updated-box");
 const updatedPillEl = document.querySelector("#updated-pill");
 const sketchLayer = document.querySelector("#sketch-layer");
 const sketchBadges = document.querySelector("#sketch-badges");
+const dockWrap = document.querySelector("#dock-wrap");
+const dockPassHint = document.querySelector("#dock-pass-hint");
 const toolDock = document.querySelector("#tool-dock");
 const variantGroup = document.querySelector("#variant-group");
 const feedbackPanel = document.querySelector("#feedback-panel");
@@ -689,11 +836,12 @@ const copyFallbackBtn = document.querySelector("#copy-fallback-btn");
 const fallbackTextEl = document.querySelector("#fallback-text");
 const genPromptText = document.querySelector("#gen-prompt-text");
 const genMetaText = document.querySelector("#gen-meta-text");
+const reviewWrap = document.querySelector("#review-wrap");
+const reviewPassHint = document.querySelector("#review-pass-hint");
 const reviewBar = document.querySelector("#review-bar");
-const reviewNodeIdEl = document.querySelector("#review-node-id");
-const reviewCounterEl = document.querySelector("#review-counter");
-const reviewVarDivider = document.querySelector("#review-var-divider");
 const reviewVariantsEl = document.querySelector("#review-variants");
+const reviewCompareDivider = document.querySelector("#review-compare-divider");
+const reviewCompareBtn = document.querySelector("#review-compare-btn");
 const reviewSumDivider = document.querySelector("#review-sum-divider");
 const reviewSummaryEl = document.querySelector("#review-summary");
 const discardBtn = document.querySelector("#discard-btn");
@@ -720,6 +868,12 @@ let sketches = [];
 let drawingSketch = null;
 let busyAction = false;
 let lastSubmissionCopiedId = null;
+let reviewViewingOriginal = false;
+let compareActive = false;
+let comparePercent = 50;
+let lastReviewRequestId = null;
+let draggingCompare = false;
+let shiftHeld = false;
 
 const pointers = new Map();
 let pointerDownOrigin = null;
@@ -744,18 +898,120 @@ function activeView() {
   return state.views.find((v) => v.id === activeViewId) || null;
 }
 
-function displayView() {
-  const view = activeView();
-  if (!view) return null;
-  const req = state.activeRequest && state.activeRequest.screenId === view.id ? state.activeRequest : null;
+function hasBeforeView(req) {
+  return Boolean(req && req.beforeView && req.beforeView.svgDataUrl);
+}
+
+function activeVariantView(req, baseView) {
+  if (!baseView) return null;
   if (req && req.status === "review" && Array.isArray(req.reviewVariants) && req.reviewVariants.length > 0) {
     const idx = Math.max(0, Math.min(req.reviewVariants.length - 1, req.activeVariantIndex || 0));
     const variant = req.reviewVariants[idx];
     if (variant && variant.svgDataUrl) {
-      return { ...view, ...variant };
+      return { ...baseView, ...variant };
     }
   }
+  return baseView;
+}
+
+function activeVariantLabel(req) {
+  if (req && Array.isArray(req.reviewVariants) && req.reviewVariants.length > 0) {
+    const idx = Math.max(0, Math.min(req.reviewVariants.length - 1, req.activeVariantIndex || 0));
+    return req.reviewVariants[idx]?.label || `V${idx + 1}`;
+  }
+  return "V1";
+}
+
+function displayView() {
+  const view = activeView();
+  if (!view) return null;
+  const req = state.activeRequest && state.activeRequest.screenId === view.id ? state.activeRequest : null;
+  if (req && req.status === "review") {
+    if (reviewViewingOriginal && hasBeforeView(req)) {
+      return { ...view, ...req.beforeView };
+    }
+    return activeVariantView(req, view);
+  }
   return view;
+}
+
+function isTextInputFocused(el) {
+  const node = el || document.activeElement;
+  return Boolean(
+    node && (node.tagName === "INPUT" || node.tagName === "TEXTAREA" || node.isContentEditable),
+  );
+}
+
+function updatePassThrough() {
+  const active = Boolean(activeViewId && shiftHeld);
+  const sketching = Boolean(activeViewId && drawingSketch);
+  stageWrap.classList.toggle("pass-through", active);
+  stageWrap.classList.toggle("is-sketching", sketching);
+  dockPassHint.textContent = active ? "Shift active: pass-through" : "Hold Shift to pass through dock";
+  dockPassHint.classList.toggle("is-active", active);
+  reviewPassHint.textContent = active ? "Shift active: pass-through" : "Hold Shift to pass through bar";
+  reviewPassHint.classList.toggle("is-active", active);
+}
+
+function applyComparePosition() {
+  const pct = Math.max(0, Math.min(100, comparePercent));
+  comparePercent = pct;
+  compareBeforeClip.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+  compareDivider.style.left = pct + "%";
+  compareHandle.setAttribute("aria-valuenow", String(Math.round(pct)));
+  if (window.innerWidth > 640) {
+    compareLabelBefore.style.left = pct + "%";
+    compareLabelBefore.style.right = "";
+    compareLabelAfter.style.left = pct + "%";
+    compareLabelAfter.style.right = "";
+  } else {
+    compareLabelBefore.style.left = "10px";
+    compareLabelBefore.style.right = "";
+    compareLabelAfter.style.left = "";
+    compareLabelAfter.style.right = "10px";
+  }
+  const view = activeView();
+  const req = view && state.activeRequest && state.activeRequest.screenId === view.id ? state.activeRequest : null;
+  if (compareActive && req && req.status === "review" && hasBeforeView(req)) {
+    const label = activeVariantLabel(req);
+    reviewSummaryEl.textContent =
+      window.innerWidth <= 640 ? `Original vs ${label} (${Math.round(pct)}%)` : `Original vs ${label}`;
+  }
+}
+
+function updateCompareFromClientX(clientX) {
+  const rect = canvasFrame.getBoundingClientRect();
+  if (!rect.width) return;
+  comparePercent = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+  applyComparePosition();
+}
+
+function updateReviewMedia() {
+  const baseView = activeView();
+  if (!baseView) {
+    compareLayer.hidden = true;
+    return;
+  }
+  const req = state.activeRequest && state.activeRequest.screenId === baseView.id ? state.activeRequest : null;
+  const showCompare = Boolean(req && req.status === "review" && compareActive && hasBeforeView(req));
+  if (showCompare) {
+    const after = activeVariantView(req, baseView);
+    if (after && after.svgDataUrl && image.src !== after.svgDataUrl) {
+      image.src = after.svgDataUrl;
+    }
+    if (compareBeforeImage.src !== req.beforeView.svgDataUrl) {
+      compareBeforeImage.src = req.beforeView.svgDataUrl;
+    }
+    compareLabelAfter.textContent = activeVariantLabel(req);
+    compareLayer.hidden = false;
+    applyComparePosition();
+  } else {
+    compareLayer.hidden = true;
+    const shown = displayView();
+    if (shown && shown.svgDataUrl && image.src !== shown.svgDataUrl) {
+      image.src = shown.svgDataUrl;
+    }
+  }
 }
 
 function findBox(view, nodeId) {
@@ -1075,12 +1331,13 @@ function resetDraft() {
 }
 
 function setDockState(visible, disabled) {
-  toolDock.hidden = !visible;
+  dockWrap.hidden = !visible;
   toolDock.classList.toggle("is-disabled", Boolean(disabled));
   toolDock.setAttribute("aria-disabled", String(Boolean(disabled)));
   for (const btn of toolDock.querySelectorAll("button")) {
     btn.disabled = Boolean(disabled);
   }
+  updatePassThrough();
 }
 
 function renderDetailOverlays() {
@@ -1090,16 +1347,31 @@ function renderDetailOverlays() {
   const req = state.activeRequest && state.activeRequest.screenId === baseView.id ? state.activeRequest : null;
   const otherReq = state.activeRequest && state.activeRequest.screenId !== baseView.id ? state.activeRequest : null;
 
+  if (!req || req.status !== "review") {
+    reviewViewingOriginal = false;
+    compareActive = false;
+    comparePercent = 50;
+    lastReviewRequestId = null;
+  } else if (req.id !== lastReviewRequestId) {
+    reviewViewingOriginal = false;
+    compareActive = false;
+    comparePercent = 50;
+    lastReviewRequestId = req.id;
+  }
+
   hoverBoxEl.hidden = true;
   selectionBoxEl.hidden = true;
   generatingBoxEl.hidden = true;
   updatedBoxEl.hidden = true;
+  updatedBoxEl.classList.remove("is-original");
   feedbackPanel.hidden = true;
   feedbackPanel.classList.remove("is-generating");
   panelCompose.hidden = true;
   panelGenerating.hidden = true;
   panelTimeout.hidden = true;
-  reviewBar.hidden = true;
+  reviewWrap.hidden = true;
+  compareLayer.hidden = true;
+  hintEl.classList.remove("is-error");
   stageWrap.classList.remove("panel-open", "review-open");
   setDockState(true, false);
 
@@ -1181,49 +1453,131 @@ function renderDetailOverlays() {
         ? "Paste the copied request into your agent chat. Keep this tab open to review the updated preview."
         : "Copy the request below and paste it into your agent chat. Keep this tab open to review the updated preview.";
   } else if (req && req.status === "review") {
-    const box = resolveTargetBox(view, req);
+    const canCompare = hasBeforeView(req);
+    if (!canCompare) {
+      reviewViewingOriginal = false;
+      compareActive = false;
+    }
     const targetLabel = formatTargetLabel(req);
-    setBoxRect(updatedBoxEl, box, view);
-    updatedPillEl.textContent = req.targetRegion ? "Updated region" : "Updated";
-    reviewNodeIdEl.textContent = targetLabel;
-
     const variantsList = Array.isArray(req.reviewVariants) ? req.reviewVariants : [];
     const activeIdx = Math.max(0, Math.min(Math.max(0, variantsList.length - 1), req.activeVariantIndex || 0));
+    const varLabel = activeVariantLabel(req);
+
+    const activeDisplay = displayView() || view;
+    if (compareActive) {
+      updatedBoxEl.hidden = true;
+    } else if (reviewViewingOriginal) {
+      const box = resolveTargetBox(activeDisplay, req);
+      setBoxRect(updatedBoxEl, box, activeDisplay);
+      updatedBoxEl.classList.add("is-original");
+      updatedPillEl.textContent = "Original (before edit)";
+    } else {
+      const box = resolveTargetBox(activeDisplay, req);
+      setBoxRect(updatedBoxEl, box, activeDisplay);
+      updatedBoxEl.classList.remove("is-original");
+      updatedPillEl.textContent = req.targetRegion ? "Updated region" : "Updated";
+    }
+
     reviewVariantsEl.textContent = "";
-    if (variantsList.length > 1) {
-      reviewVariantsEl.hidden = false;
-      reviewVarDivider.hidden = false;
-      reviewCounterEl.hidden = false;
-      reviewCounterEl.textContent = `V${activeIdx + 1} of ${variantsList.length}`;
-      for (let i = 0; i < variantsList.length; i++) {
-        const v = variantsList[i];
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "review-variant-btn" + (i === activeIdx ? " active" : "");
-        btn.textContent = v.label || `V${i + 1}`;
-        btn.setAttribute("aria-pressed", String(i === activeIdx));
-        btn.disabled = busyAction;
-        btn.addEventListener("click", () => selectReviewVariant(i));
-        reviewVariantsEl.append(btn);
+    const showSwitcher = canCompare || variantsList.length > 1;
+    reviewVariantsEl.hidden = !showSwitcher;
+    if (showSwitcher) {
+      if (canCompare) {
+        const origBtn = document.createElement("button");
+        origBtn.id = "review-orig-btn";
+        origBtn.type = "button";
+        origBtn.className = "review-variant-btn is-orig" + (reviewViewingOriginal ? " active" : "");
+        origBtn.textContent = "Orig";
+        origBtn.setAttribute("aria-pressed", String(reviewViewingOriginal));
+        origBtn.disabled = busyAction;
+        origBtn.addEventListener("click", () => {
+          if (busyAction) return;
+          reviewViewingOriginal = true;
+          compareActive = false;
+          renderDetailOverlays();
+          layout(false);
+        });
+        reviewVariantsEl.append(origBtn);
       }
-      const summaryText = variantsList[activeIdx]?.summary || req.summary || "";
-      reviewSumDivider.hidden = !summaryText;
-      reviewSummaryEl.textContent = summaryText;
+      if (variantsList.length > 0) {
+        for (let i = 0; i < variantsList.length; i++) {
+          const v = variantsList[i];
+          const isActive = !reviewViewingOriginal && i === activeIdx;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "review-variant-btn" + (isActive ? " active" : "");
+          btn.textContent = v.label || `V${i + 1}`;
+          btn.setAttribute("aria-pressed", String(isActive));
+          btn.disabled = busyAction;
+          btn.addEventListener("click", () => {
+            if (busyAction) return;
+            if (i === activeIdx && reviewViewingOriginal) {
+              reviewViewingOriginal = false;
+              renderDetailOverlays();
+              layout(false);
+            } else {
+              selectReviewVariant(i);
+            }
+          });
+          reviewVariantsEl.append(btn);
+        }
+      } else {
+        const v1Btn = document.createElement("button");
+        v1Btn.type = "button";
+        v1Btn.className = "review-variant-btn" + (!reviewViewingOriginal ? " active" : "");
+        v1Btn.textContent = "V1";
+        v1Btn.setAttribute("aria-pressed", String(!reviewViewingOriginal));
+        v1Btn.disabled = busyAction;
+        v1Btn.addEventListener("click", () => {
+          if (busyAction) return;
+          reviewViewingOriginal = false;
+          renderDetailOverlays();
+          layout(false);
+        });
+        reviewVariantsEl.append(v1Btn);
+      }
+    }
+
+    reviewCompareBtn.hidden = !canCompare;
+    reviewCompareDivider.hidden = !(showSwitcher && canCompare);
+    reviewCompareBtn.classList.toggle("active", compareActive);
+    reviewCompareBtn.setAttribute("aria-pressed", String(compareActive));
+    reviewCompareBtn.disabled = busyAction;
+
+    let summaryText = "";
+    if (reviewViewingOriginal) {
+      summaryText = "Pick a variant or Discard";
+    } else if (compareActive) {
+      summaryText =
+        window.innerWidth <= 640
+          ? `Original vs ${varLabel} (${Math.round(comparePercent)}%)`
+          : `Original vs ${varLabel}`;
+    } else {
+      summaryText =
+        variantsList[activeIdx]?.summary || req.summary || targetLabel || "Updated preview ready";
+    }
+    reviewSummaryEl.textContent = summaryText;
+    reviewSumDivider.hidden = !summaryText || (!canCompare && !showSwitcher);
+
+    acceptBtn.disabled = busyAction || reviewViewingOriginal;
+    acceptBtn.title = reviewViewingOriginal ? "Pick a variant or Discard" : "";
+    discardBtn.disabled = busyAction;
+
+    if (reviewViewingOriginal) {
+      hintEl.textContent = "Viewing original before edit. Pick a variant or Discard.";
+    } else if (compareActive) {
+      hintEl.textContent = `Comparing Original and ${varLabel}. Drag the handle or use arrow keys.`;
+    } else if (variantsList.length > 1) {
       hintEl.textContent = `Switch between V1 to V${variantsList.length} at full size. Accept keeps the active variant, or Discard restores the previous state.`;
     } else {
-      reviewVariantsEl.hidden = true;
-      reviewVarDivider.hidden = true;
-      reviewSumDivider.hidden = true;
-      reviewCounterEl.hidden = true;
-      reviewSummaryEl.textContent =
-        variantsList[0]?.summary || req.summary || "Updated preview ready to review";
       const revLabel = req.afterVersion ? `rev ${req.afterVersion}` : "this change";
       hintEl.textContent = `Review the updated region. Accept keeps ${revLabel}, or Discard restores the previous state.`;
     }
 
-    reviewBar.hidden = false;
+    reviewWrap.hidden = false;
     stageWrap.classList.add("review-open");
     setDockState(false, true);
+    updateReviewMedia();
   } else if (otherReq) {
     selectedNode = null;
     selectedRegion = null;
@@ -1262,6 +1616,7 @@ function renderDetailOverlays() {
   }
 
   renderSketches();
+  updatePassThrough();
 }
 
 function center() {
@@ -1275,45 +1630,68 @@ function localPoint(point) {
 }
 
 function layout(reset = false, previousPoint = center(), nextPoint = previousPoint) {
+  const baseView = activeView();
   const view = displayView();
-  if (!view) return;
-  const before = localPoint(previousPoint);
-  const after = localPoint(nextPoint);
-  const previousWidth = image.width || 1;
-  const previousHeight = image.height || 1;
+  if (!baseView || !view) return;
+  const req = state.activeRequest && state.activeRequest.screenId === baseView.id ? state.activeRequest : null;
+  const showCompare = Boolean(req && req.status === "review" && compareActive && hasBeforeView(req));
+
+  const beforePt = localPoint(previousPoint);
+  const afterPt = localPoint(nextPoint);
+  const previousWidth = canvasFrame.offsetWidth || image.width || 1;
+  const previousHeight = canvasFrame.offsetHeight || image.height || 1;
   const anchorX = reset
     ? 0.5
-    : (stage.scrollLeft + before.x - (surface.offsetWidth - previousWidth) / 2) / previousWidth;
+    : (stage.scrollLeft + beforePt.x - (surface.offsetWidth - previousWidth) / 2) / previousWidth;
   const anchorY = reset
     ? 0.5
-    : (stage.scrollTop + before.y - (surface.offsetHeight - previousHeight) / 2) / previousHeight;
+    : (stage.scrollTop + beforePt.y - (surface.offsetHeight - previousHeight) / 2) / previousHeight;
 
-  const isDesktop = window.innerWidth > 760;
-  const panelGutter = stageWrap.classList.contains("panel-open") && isDesktop ? 344 : 0;
-  const padH = isDesktop ? 56 : 32;
-  const padV = isDesktop ? 120 : 32;
-  const availW = Math.max(160, stage.clientWidth - padH - panelGutter);
+  const isDesktop = window.innerWidth > 640;
+  const padH = isDesktop ? 32 : 16;
+  const padV = isDesktop ? 32 : 16;
+  const bottomPad = stageWrap.classList.contains("review-open") && !isDesktop ? 188 : 88;
+  const availW = Math.max(160, stage.clientWidth - padH);
   const availH = Math.max(140, stage.clientHeight - padV);
-  const fit = Math.min(availW / view.width, availH / view.height);
-  const w = Math.max(1, Math.round(view.width * fit * scale));
-  const h = Math.max(1, Math.round(view.height * fit * scale));
-  image.width = w;
-  image.height = h;
+
+  let w;
+  let h;
+  if (showCompare) {
+    const after = activeVariantView(req, baseView);
+    const before = req.beforeView;
+    const frameW = Math.max(after.width || 1, before.width || 1);
+    const frameH = Math.max(after.height || 1, before.height || 1);
+    const fit = Math.min(availW / frameW, availH / frameH);
+    w = Math.max(1, Math.round(frameW * fit * scale));
+    h = Math.max(1, Math.round(frameH * fit * scale));
+    image.width = Math.max(1, Math.round((after.width || frameW) * fit * scale));
+    image.height = Math.max(1, Math.round((after.height || frameH) * fit * scale));
+    compareBeforeImage.width = Math.max(1, Math.round((before.width || frameW) * fit * scale));
+    compareBeforeImage.height = Math.max(1, Math.round((before.height || frameH) * fit * scale));
+  } else {
+    const fit = Math.min(availW / view.width, availH / view.height);
+    w = Math.max(1, Math.round(view.width * fit * scale));
+    h = Math.max(1, Math.round(view.height * fit * scale));
+    image.width = w;
+    image.height = h;
+  }
+
   canvasFrame.style.width = w + "px";
   canvasFrame.style.height = h + "px";
-  surface.style.width = w + padH + panelGutter + "px";
-  surface.style.height = h + padV + "px";
+  surface.style.width = Math.max(stage.clientWidth, w + padH) + "px";
+  surface.style.height = Math.max(stage.clientHeight, h + (isDesktop ? 16 : 8) + bottomPad) + "px";
   if (reset) {
     stage.scrollLeft = 0;
     stage.scrollTop = 0;
   } else {
-    stage.scrollLeft = (surface.offsetWidth - w) / 2 + anchorX * w - after.x;
-    stage.scrollTop = (surface.offsetHeight - h) / 2 + anchorY * h - after.y;
+    stage.scrollLeft = (surface.offsetWidth - w) / 2 + anchorX * w - afterPt.x;
+    stage.scrollTop = (surface.offsetHeight - h) / 2 + anchorY * h - afterPt.y;
   }
   stage.classList.toggle(
     "can-pan",
     stage.scrollWidth > stage.clientWidth + 2 || stage.scrollHeight > stage.clientHeight + 2,
   );
+  if (showCompare) applyComparePosition();
   const message = "Zoom " + Math.round(scale * 100) + " percent";
   if (announcement.value !== message) announcement.value = message;
 }
@@ -1344,6 +1722,7 @@ function openView(viewId, preserveState = false) {
   sizeEl.textContent = `${view.width} x ${view.height}`;
   image.src = shown.svgDataUrl;
   image.alt = view.name;
+  document.body.classList.add("is-detail");
   overview.hidden = true;
   detail.hidden = false;
   window.scrollTo(0, 0);
@@ -1358,8 +1737,15 @@ function closeDetail() {
   selectedRegion = null;
   capturedNodeIds = [];
   hoveredNode = null;
+  reviewViewingOriginal = false;
+  compareActive = false;
+  comparePercent = 50;
+  shiftHeld = false;
+  draggingCompare = false;
   pointers.clear();
   stage.classList.remove("dragging");
+  document.body.classList.remove("is-detail");
+  updatePassThrough();
   detail.hidden = true;
   overview.hidden = false;
   history.replaceState(null, "", location.pathname);
@@ -1479,6 +1865,7 @@ async function submitFeedback() {
   } catch (error) {
     lastSubmissionCopiedId = null;
     hintEl.textContent = error.message;
+    hintEl.classList.add("is-error");
   } finally {
     busyAction = false;
     sendBtn.disabled = false;
@@ -1506,6 +1893,7 @@ async function cancelActiveRequest() {
     layout(false);
   } catch (error) {
     hintEl.textContent = error.message;
+    hintEl.classList.add("is-error");
   } finally {
     busyAction = false;
   }
@@ -1532,13 +1920,21 @@ copyFallbackBtn.addEventListener("click", async () => {
 async function selectReviewVariant(index) {
   const req = state.activeRequest;
   if (!req || req.status !== "review" || busyAction) return;
-  if (req.activeVariantIndex === index) return;
+  if (req.activeVariantIndex === index) {
+    if (reviewViewingOriginal) {
+      reviewViewingOriginal = false;
+      renderDetailOverlays();
+      layout(false);
+    }
+    return;
+  }
   busyAction = true;
   let errorMessage = null;
   try {
     await apiPost(`/api/feedback/${encodeURIComponent(req.id)}/variant`, { index });
     if (state.activeRequest && state.activeRequest.id === req.id) {
       state.activeRequest.activeVariantIndex = index;
+      reviewViewingOriginal = false;
     }
     const shown = displayView();
     if (shown && shown.svgDataUrl && image.src !== shown.svgDataUrl) {
@@ -1552,12 +1948,70 @@ async function selectReviewVariant(index) {
     busyAction = false;
     renderDetailOverlays();
     if (errorMessage) hintEl.textContent = errorMessage;
+    if (errorMessage) hintEl.classList.add("is-error");
   }
 }
 
+reviewCompareBtn.addEventListener("click", () => {
+  const req = state.activeRequest;
+  if (!req || req.status !== "review" || busyAction || !hasBeforeView(req)) return;
+  compareActive = !compareActive;
+  if (compareActive) {
+    reviewViewingOriginal = false;
+  }
+  renderDetailOverlays();
+  layout(false);
+});
+
+for (const target of [compareDivider, compareHandle]) {
+  target.addEventListener("pointerdown", (event) => {
+    if (!compareActive || event.button !== 0) return;
+    event.stopPropagation();
+    event.preventDefault();
+    compareHandle.focus({ preventScroll: true });
+    draggingCompare = true;
+    try {
+      target.setPointerCapture(event.pointerId);
+    } catch {}
+    updateCompareFromClientX(event.clientX);
+  });
+  target.addEventListener("pointermove", (event) => {
+    if (!draggingCompare) return;
+    event.stopPropagation();
+    updateCompareFromClientX(event.clientX);
+  });
+  for (const evType of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    target.addEventListener(evType, (event) => {
+      if (draggingCompare) {
+        event.stopPropagation();
+        draggingCompare = false;
+      }
+    });
+  }
+}
+
+compareHandle.addEventListener("keydown", (event) => {
+  if (!compareActive) return;
+  const step = event.shiftKey ? 10 : 5;
+  if (event.key === "ArrowLeft") {
+    comparePercent = Math.max(0, comparePercent - step);
+  } else if (event.key === "ArrowRight") {
+    comparePercent = Math.min(100, comparePercent + step);
+  } else if (event.key === "Home") {
+    comparePercent = 0;
+  } else if (event.key === "End") {
+    comparePercent = 100;
+  } else {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  applyComparePosition();
+});
+
 acceptBtn.addEventListener("click", async () => {
   const req = state.activeRequest;
-  if (!req || busyAction) return;
+  if (!req || busyAction || reviewViewingOriginal) return;
   busyAction = true;
   acceptBtn.disabled = true;
   discardBtn.disabled = true;
@@ -1573,9 +2027,10 @@ acceptBtn.addEventListener("click", async () => {
     applyServerState(fresh);
   } catch (error) {
     hintEl.textContent = error.message;
+    hintEl.classList.add("is-error");
   } finally {
     busyAction = false;
-    acceptBtn.disabled = false;
+    acceptBtn.disabled = reviewViewingOriginal;
     discardBtn.disabled = false;
   }
 });
@@ -1594,15 +2049,23 @@ discardBtn.addEventListener("click", async () => {
     applyServerState(fresh);
   } catch (error) {
     hintEl.textContent = error.message;
+    hintEl.classList.add("is-error");
   } finally {
     busyAction = false;
-    acceptBtn.disabled = false;
+    acceptBtn.disabled = reviewViewingOriginal;
     discardBtn.disabled = false;
   }
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.target && ["INPUT", "TEXTAREA"].includes(event.target.tagName)) return;
+  if (isTextInputFocused(event.target)) return;
+  if (event.key === "Shift") {
+    if (!shiftHeld) {
+      shiftHeld = true;
+      updatePassThrough();
+    }
+    return;
+  }
   if (event.key === "Escape") {
     if ((selectedNode || selectedRegion) && !state.activeRequest) {
       selectedNode = null;
@@ -1618,6 +2081,36 @@ document.addEventListener("keydown", (event) => {
 });
 
 window.addEventListener("resize", () => layout());
+document.addEventListener("keyup", (event) => {
+  if ((event.key === "Shift" || !event.shiftKey) && shiftHeld) {
+    shiftHeld = false;
+    updatePassThrough();
+  }
+});
+window.addEventListener("blur", () => {
+  if (shiftHeld) {
+    shiftHeld = false;
+    updatePassThrough();
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && shiftHeld) {
+    shiftHeld = false;
+    updatePassThrough();
+  }
+});
+window.addEventListener("pointerup", (event) => {
+  if (shiftHeld && !event.shiftKey) {
+    shiftHeld = false;
+    updatePassThrough();
+  }
+});
+document.addEventListener("focusin", (event) => {
+  if (shiftHeld && isTextInputFocused(event.target)) {
+    shiftHeld = false;
+    updatePassThrough();
+  }
+});
 
 stage.addEventListener(
   "wheel",
@@ -1733,6 +2226,7 @@ stage.addEventListener("pointerdown", (event) => {
       points: [[pt.x, pt.y]],
       bounds: null,
     };
+    updatePassThrough();
     renderSketches();
     return;
   }
@@ -1751,6 +2245,7 @@ function finishPointer(event) {
   if (drawingSketch && event.pointerId === drawingSketch.pointerId) {
     const finished = drawingSketch;
     drawingSketch = null;
+    updatePassThrough();
     if (finished.points.length >= 2) {
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
       for (const [x, y] of finished.points) {
