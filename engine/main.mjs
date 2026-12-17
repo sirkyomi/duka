@@ -12,6 +12,7 @@ import { edit, validate, resolveScreen } from "./document.mjs";
 import {
   startLiveServer,
   waitForLiveFeedback,
+  askLiveQuestion,
   completeLiveFeedback,
 } from "./live.mjs";
 import { overview } from "./overview.mjs";
@@ -357,6 +358,29 @@ function parseLiveWaitOptions(args) {
   return options;
 }
 
+function parseLiveAskOptions(args) {
+  if (!args.length) return {};
+  if (!args[0].startsWith("--")) {
+    return JSON.parse(readFileSync(args[0] === "-" ? 0 : args[0], "utf8"));
+  }
+  const options = {};
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--id" && args[i + 1] !== undefined) {
+      options.requestId = args[++i];
+    } else if (arg === "--question" && args[i + 1] !== undefined) {
+      options.question = args[++i];
+    } else if (arg === "--message" && args[i + 1] !== undefined) {
+      options.message = args[++i];
+    } else if (arg === "--url" && args[i + 1] !== undefined) {
+      options.url = args[++i];
+    } else {
+      throw Error("Unknown live-ask option: " + arg);
+    }
+  }
+  return options;
+}
+
 function parseLiveCompleteOptions(args) {
   if (!args.length) return {};
   if (!args[0].startsWith("--")) {
@@ -411,6 +435,10 @@ try {
       process.off("SIGINT", stop);
       process.off("SIGTERM", stop);
     }
+  } else if (command === "live-ask") {
+    const options = parseLiveAskOptions(process.argv.slice(3));
+    const result = await askLiveQuestion(options);
+    console.log(JSON.stringify(result));
   } else if (command === "live-complete") {
     const options = parseLiveCompleteOptions(process.argv.slice(3));
     const result = await completeLiveFeedback(options);

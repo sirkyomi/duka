@@ -289,6 +289,15 @@
     box-shadow:0 6px 16px rgba(15,23,42,0.18);
   }
 
+  .generating-box.is-question {
+    border-color:var(--amber-border);
+    background:rgba(254,243,199,0.45);
+    box-shadow:0 0 0 3px rgba(245,158,11,0.16);
+  }
+  .generating-box.is-question .scan-beam { display:none }
+  .generating-box.is-question .generating-pill {
+    background:var(--amber); color:var(--bg-white);
+  }
   .updated-box {
     position:absolute; border:1.5px solid var(--pine); border-radius:6px;
     background:rgba(236,253,243,0.32);
@@ -320,6 +329,7 @@
     transition:opacity 140ms ease;
   }
   .feedback-panel.is-generating { border-color:var(--blue-border) }
+  .feedback-panel.is-question { border-color:var(--amber-border); width:360px; max-width:calc(100% - 40px) }
   .sheet-handle { display:none }
   .panel-top {
     display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px;
@@ -418,6 +428,36 @@
     margin-top:10px; color:var(--muted); font:600 11px/1.3 var(--font-mono);
   }
   .gen-note { color:var(--muted); font-size:12px; line-height:1.4 }
+
+  .question-message {
+    padding:10px 12px; border-radius:8px; margin-bottom:12px;
+    background:var(--amber-tint); border:1px solid var(--amber-border);
+    color:var(--ink); font-size:13px; line-height:1.45;
+    white-space:pre-wrap; overflow-wrap:anywhere;
+  }
+  .question-list { display:flex; flex-direction:column; gap:12px }
+  .question-item { display:flex; flex-direction:column; gap:6px }
+  .question-label { font-size:12px; font-weight:700; color:var(--ink); line-height:1.35; overflow-wrap:anywhere }
+  .question-prompt { font-size:13px; color:var(--ink); line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere }
+  .question-options { display:flex; flex-wrap:wrap; gap:6px }
+  .question-option-btn {
+    padding:5px 10px; border-radius:6px; text-align:left;
+    background:var(--bg-mineral); border:1px solid var(--hairline);
+    color:var(--ink); font-size:12px; font-weight:500; line-height:1.3;
+    transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  .question-option-btn:hover { border-color:var(--amber-border); color:var(--amber) }
+  .question-option-btn.active {
+    background:var(--amber-tint); border-color:var(--amber-border); color:var(--amber); font-weight:600;
+  }
+  .question-input {
+    width:100%; min-height:48px; resize:vertical; padding:9px 11px;
+    background:var(--bg-mineral); border:1px solid var(--hairline); border-radius:8px;
+    color:var(--ink); font-size:13px; line-height:1.45;
+  }
+  .question-input:focus { outline:none; border-color:var(--blue); background:var(--bg-white) }
+  .question-input::placeholder { color:var(--muted) }
+  .question-input.is-single { min-height:84px }
 
   .fallback-copy-box {
     margin:10px 0 0; padding:10px; border-radius:8px; max-height:124px; overflow:auto;
@@ -542,6 +582,7 @@
       border-radius:16px; padding:12px 16px 18px;
       box-shadow:var(--shadow-panel);
     }
+    .feedback-panel.is-question { width:auto; max-width:none }
     .sheet-handle {
       display:block; width:40px; height:4px; margin:0 auto 12px;
       border-radius:999px; background:var(--hairline-strong);
@@ -735,6 +776,22 @@
         </div>
       </div>
 
+      <div id="panel-question" hidden>
+        <div class="panel-top">
+          <span id="question-node-chip" class="node-chip"></span>
+          <span class="status-pill warn">Needs input</span>
+        </div>
+        <h2 id="question-title" class="panel-title">Agent needs your input</h2>
+        <div id="question-message" class="question-message" hidden></div>
+        <div id="question-list" class="question-list"></div>
+        <div class="panel-divider"></div>
+        <div class="panel-footer">
+          <button id="cancel-question-btn" class="btn-secondary" type="button">Cancel</button>
+          <button id="send-answer-btn" class="btn-primary" type="button">Send reply</button>
+        </div>
+        <p id="question-caption" class="compose-caption">Your reply will resume the agent automatically.</p>
+      </div>
+
       <div id="panel-timeout" hidden>
         <div class="panel-top">
           <span id="timeout-node-chip" class="node-chip"></span>
@@ -817,10 +874,17 @@ const variantGroup = document.querySelector("#variant-group");
 const feedbackPanel = document.querySelector("#feedback-panel");
 const panelCompose = document.querySelector("#panel-compose");
 const panelGenerating = document.querySelector("#panel-generating");
+const panelQuestion = document.querySelector("#panel-question");
 const panelTimeout = document.querySelector("#panel-timeout");
 const composeNodeChip = document.querySelector("#compose-node-chip");
 const genNodeChip = document.querySelector("#gen-node-chip");
 const genTitleEl = document.querySelector("#gen-title");
+const questionNodeChip = document.querySelector("#question-node-chip");
+const questionMessageEl = document.querySelector("#question-message");
+const questionListEl = document.querySelector("#question-list");
+const cancelQuestionBtn = document.querySelector("#cancel-question-btn");
+const sendAnswerBtn = document.querySelector("#send-answer-btn");
+const questionCaptionEl = document.querySelector("#question-caption");
 const timeoutNodeChip = document.querySelector("#timeout-node-chip");
 const timeoutStatusPill = document.querySelector("#timeout-status-pill");
 const timeoutTitle = document.querySelector("#timeout-title");
@@ -872,6 +936,8 @@ let reviewViewingOriginal = false;
 let compareActive = false;
 let comparePercent = 50;
 let lastReviewRequestId = null;
+let renderedQuestionId = null;
+let questionDrafts = new Map();
 let draggingCompare = false;
 let shiftHeld = false;
 
@@ -1114,12 +1180,15 @@ function formatStructuredRequest(req) {
     );
   }
   const variants = Number.isInteger(req.variants) ? req.variants : 1;
+  const hasQa = Array.isArray(req.qaHistory) && req.qaHistory.length > 0;
   if (variants > 1) {
     lines.push(`Variants: ${variants}`);
     if (req.id) lines.push(`Request ID: ${req.id}`);
     lines.push(
       `Delivery: submit candidate variants via \`duka live-complete -\` JSON stdin ({"requestId":"${req.id || "..."}","variants":[...]}); a single disk edit will not enter review.`,
     );
+  } else if (hasQa && req.id) {
+    lines.push(`Request ID: ${req.id}`);
   }
   if (req.quickEffects && req.quickEffects.length) {
     lines.push(`Quick effects: ${req.quickEffects.join(", ")}`);
@@ -1135,6 +1204,21 @@ function formatStructuredRequest(req) {
     lines.push(`Sketches: ${sketchDesc}`);
   }
   if (req.prompt) lines.push(`Request: ${req.prompt}`);
+  if (hasQa) {
+    lines.push("Clarifications:");
+    for (let i = 0; i < req.qaHistory.length; i++) {
+      const entry = req.qaHistory[i];
+      const askedParts = [];
+      if (entry.message) askedParts.push(entry.message);
+      if (Array.isArray(entry.questions)) {
+        for (const q of entry.questions) {
+          askedParts.push(q.label ? `${q.label}: ${q.prompt}` : q.prompt);
+        }
+      }
+      if (askedParts.length) lines.push(`Q${i + 1}: ${askedParts.join(" | ")}`);
+      if (entry.answer) lines.push(`A${i + 1}: ${entry.answer}`);
+    }
+  }
   return lines.join("\n");
 }
 
@@ -1160,7 +1244,11 @@ function renderAgentStatus() {
     : "No local agent is currently listening. Requests will copy for chat.";
   if (!busyAction) {
     sendBtn.textContent = connected ? "Send to agent" : "Copy for chat";
+    sendAnswerBtn.textContent = connected ? "Send reply" : "Copy reply for chat";
   }
+  questionCaptionEl.textContent = connected
+    ? "Your reply will resume the agent automatically."
+    : "No agent listening yet. Copies your reply to paste into chat.";
   if (!connected) {
     composeCaption.textContent =
       selectedVariants > 1
@@ -1261,7 +1349,7 @@ function renderSketches() {
   const hideSketchesForView =
     req &&
     req.screenId === activeViewId &&
-    (req.status === "queued" || req.status === "generating" || req.status === "review");
+    (req.status === "queued" || req.status === "generating" || req.status === "awaiting_input" || req.status === "review");
   if (hideSketchesForView) return;
   const timeoutForView = req && req.screenId === activeViewId && req.status === "timeout";
   const list = timeoutForView ? req.sketches || [] : sketches;
@@ -1362,18 +1450,28 @@ function renderDetailOverlays() {
   hoverBoxEl.hidden = true;
   selectionBoxEl.hidden = true;
   generatingBoxEl.hidden = true;
+  generatingBoxEl.classList.remove("is-question");
   updatedBoxEl.hidden = true;
   updatedBoxEl.classList.remove("is-original");
   feedbackPanel.hidden = true;
-  feedbackPanel.classList.remove("is-generating");
+  feedbackPanel.classList.remove("is-generating", "is-question");
   panelCompose.hidden = true;
   panelGenerating.hidden = true;
+  panelQuestion.hidden = true;
   panelTimeout.hidden = true;
   reviewWrap.hidden = true;
   compareLayer.hidden = true;
   hintEl.classList.remove("is-error");
   stageWrap.classList.remove("panel-open", "review-open");
   setDockState(true, false);
+
+  if (!req || req.status !== "awaiting_input" || !req.question || req.question.id !== renderedQuestionId) {
+    if (!req || req.status !== "awaiting_input") {
+      renderedQuestionId = null;
+      questionDrafts.clear();
+      questionListEl.textContent = "";
+    }
+  }
 
   if (req && (req.status === "queued" || req.status === "generating")) {
     const box = resolveTargetBox(view, req);
@@ -1412,6 +1510,123 @@ function renderDetailOverlays() {
         : req.status === "generating"
           ? "Waiting for updated geometry from the local agent. Live preview refreshes automatically."
           : `Waiting for local agent confirmation on ${targetLabel}.`;
+  } else if (req && req.status === "awaiting_input" && req.question) {
+    const q = req.question;
+    const box = resolveTargetBox(view, req);
+    const targetLabel = formatTargetLabel(req);
+    setBoxRect(generatingBoxEl, box, view);
+    generatingBoxEl.classList.add("is-question");
+    generatingLabelEl.textContent = "Waiting for your reply";
+    questionNodeChip.textContent = targetLabel;
+
+    if (renderedQuestionId !== q.id) {
+      renderedQuestionId = q.id;
+      questionDrafts.clear();
+      questionListEl.textContent = "";
+      if (q.message) {
+        questionMessageEl.textContent = q.message;
+        questionMessageEl.hidden = false;
+      } else {
+        questionMessageEl.textContent = "";
+        questionMessageEl.hidden = true;
+      }
+      const items = Array.isArray(q.questions) ? q.questions : [];
+      const renderInput = (fieldId, placeholder, ariaLabel, isSingle, options = []) => {
+        const ta = document.createElement("textarea");
+        ta.className = `question-input${isSingle ? " is-single" : ""}`;
+        ta.dataset.questionId = fieldId;
+        ta.placeholder = placeholder || "Write your reply...";
+        ta.setAttribute("aria-label", ariaLabel || "Reply");
+        ta.value = questionDrafts.get(fieldId) || "";
+
+        let optButtons = [];
+        if (options.length) {
+          const optWrap = document.createElement("div");
+          optWrap.className = "question-options";
+          for (const opt of options) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "question-option-btn";
+            btn.textContent = opt;
+            btn.addEventListener("click", () => {
+              ta.value = opt;
+              questionDrafts.set(fieldId, opt);
+              for (const b of optButtons) b.classList.toggle("active", b === btn);
+              ta.focus();
+            });
+            optButtons.push(btn);
+            optWrap.append(btn);
+          }
+          ta.addEventListener("input", () => {
+            questionDrafts.set(fieldId, ta.value);
+            const trimmed = ta.value.trim();
+            for (const b of optButtons) b.classList.toggle("active", b.textContent === trimmed);
+          });
+          return { optWrap, ta };
+        }
+        ta.addEventListener("input", () => {
+          questionDrafts.set(fieldId, ta.value);
+        });
+        return { optWrap: null, ta };
+      };
+
+      const attachSubmitShortcut = (ta) => {
+        ta.addEventListener("keydown", (event) => {
+          if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+            event.preventDefault();
+            submitQuestionAnswer();
+          }
+        });
+      };
+
+      if (items.length === 0) {
+        const row = document.createElement("div");
+        row.className = "question-item";
+        const { ta } = renderInput("reply", "Write your reply...", "Reply", true);
+        attachSubmitShortcut(ta);
+        row.append(ta);
+        questionListEl.append(row);
+      } else {
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          const row = document.createElement("div");
+          row.className = "question-item";
+          if (item.label || items.length > 1) {
+            const lbl = document.createElement("div");
+            lbl.className = "question-label";
+            lbl.textContent = items.length > 1 ? `${i + 1}. ${item.label || "Question"}` : item.label;
+            row.append(lbl);
+          }
+          const promptEl = document.createElement("div");
+          promptEl.className = "question-prompt";
+          promptEl.textContent = item.prompt;
+          row.append(promptEl);
+          const { optWrap, ta } = renderInput(
+            item.id,
+            item.placeholder,
+            item.label || item.prompt,
+            items.length === 1,
+            Array.isArray(item.options) ? item.options : [],
+          );
+          attachSubmitShortcut(ta);
+          if (optWrap) row.append(optWrap);
+          row.append(ta);
+          questionListEl.append(row);
+        }
+      }
+    }
+
+    sendAnswerBtn.disabled = busyAction;
+    cancelQuestionBtn.disabled = busyAction;
+    renderAgentStatus();
+    feedbackPanel.hidden = false;
+    feedbackPanel.classList.add("is-question");
+    panelQuestion.hidden = false;
+    stageWrap.classList.add("panel-open");
+    setDockState(true, true);
+    hintEl.textContent = state.agentConnected
+      ? "The agent asked a clarifying question. Reply in the panel to continue."
+      : "The agent asked a clarifying question. Reply in the panel to copy it for chat.";
   } else if (req && req.status === "timeout") {
     const box = resolveTargetBox(view, req);
     const targetLabel = formatTargetLabel(req);
@@ -1583,7 +1798,10 @@ function renderDetailOverlays() {
     selectedRegion = null;
     hoveredNode = null;
     setDockState(true, true);
-    hintEl.textContent = `Active request on "${otherReq.screenName}" (${formatTargetLabel(otherReq)}). Return there to finish or cancel before starting another.`;
+    hintEl.textContent =
+      otherReq.status === "awaiting_input"
+        ? `Agent has a question on "${otherReq.screenName}" (${formatTargetLabel(otherReq)}). Return there to reply or cancel.`
+        : `Active request on "${otherReq.screenName}" (${formatTargetLabel(otherReq)}). Return there to finish or cancel before starting another.`;
   } else {
     if (hoveredNode && mode === "select" && (!selectedNode || hoveredNode.id !== selectedNode.id)) {
       setBoxRect(hoverBoxEl, hoveredNode, view);
@@ -1898,6 +2116,68 @@ async function cancelActiveRequest() {
     busyAction = false;
   }
 }
+async function submitQuestionAnswer() {
+  const req = state.activeRequest;
+  if (!req || req.status !== "awaiting_input" || !req.question || busyAction) return;
+  const inputs = [...questionListEl.querySelectorAll(".question-input")];
+  const items = Array.isArray(req.question.questions) ? req.question.questions : [];
+  let payload = {};
+  if (items.length === 0) {
+    const val = (inputs[0]?.value || "").trim();
+    if (!val) {
+      inputs[0]?.focus();
+      return;
+    }
+    payload = { answer: val };
+  } else {
+    const answers = inputs
+      .map((ta) => ({ id: ta.dataset.questionId || "", value: ta.value.trim() }))
+      .filter((a) => a.value);
+    if (!answers.length) {
+      inputs[0]?.focus();
+      return;
+    }
+    payload = { answers };
+  }
+  const manual = !state.agentConnected;
+  payload.manual = manual;
+  lastSubmissionCopiedId = null;
+  busyAction = true;
+  sendAnswerBtn.disabled = true;
+  cancelQuestionBtn.disabled = true;
+  try {
+    const data = await apiPost(`/api/feedback/${encodeURIComponent(req.id)}/answer`, payload);
+    state.activeRequest = data.request;
+    renderedQuestionId = null;
+    questionDrafts.clear();
+    if (manual) {
+      try {
+        await copyText(formatStructuredRequest(data.request));
+        lastSubmissionCopiedId = data.request.id;
+        copyFallbackBtn.textContent = "Copied!";
+        setTimeout(() => {
+          copyFallbackBtn.textContent = "Copy request";
+        }, 1800);
+      } catch {
+        lastSubmissionCopiedId = null;
+      }
+    }
+    renderDetailOverlays();
+    layout(false);
+  } catch (error) {
+    lastSubmissionCopiedId = null;
+    hintEl.textContent = error.message;
+    hintEl.classList.add("is-error");
+  } finally {
+    busyAction = false;
+    sendAnswerBtn.disabled = false;
+    cancelQuestionBtn.disabled = false;
+    renderAgentStatus();
+  }
+}
+
+sendAnswerBtn.addEventListener("click", submitQuestionAnswer);
+cancelQuestionBtn.addEventListener("click", cancelActiveRequest);
 cancelGenBtn.addEventListener("click", cancelActiveRequest);
 dismissTimeoutBtn.addEventListener("click", cancelActiveRequest);
 

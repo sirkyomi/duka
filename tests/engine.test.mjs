@@ -1791,3 +1791,195 @@ test("live server exposes beforeView only with includeVariantMedia for 1 and mul
     await live.stop();
   }
 });
+
+test("live-ask routes clarifying questions to web UI and resumes live-wait on reply, manual fallback, or disk edit", async (t) => {
+  const { run, dir } = workspace(t);
+  const cwd = resolve(dir, "..");
+  run("edit", sample);
+
+  const live = await startLive(cwd, ["--ack-timeout", "5000"]);
+  const spawnWait = (args = []) => {
+    const proc = spawn(
+      process.execPath,
+      [resolve("dist/duka.mjs"), "live-wait", ...args],
+      { cwd, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let out = "";
+    let err = "";
+    proc.stdout.on("data", (c) => (out += c.toString()));
+    proc.stderr.on("data", (c) => (err += c.toString()));
+    const done = new Promise((resolveDone) => {
+      proc.once("exit", (code) => resolveDone({ code, out, err }));
+    });
+    return { proc, done };
+  };
+
+  try {
+    // 1. Create a feedback request and ack it.
+    const fb = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: sample.id,
+        targetRegion: { x: 10, y: 10, width: 120, height: 80 },
+        prompt: "Replace logo and update label",
+      }),
+    }).then((r) => r.json());
+    const reqId = fb.request.id;
+
+    // Answering before awaiting_input returns 409.
+    const earlyAnswer = await fetch(
+      `${live.url}/api/feedback/${reqId}/answer`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answer: "Too early" }),
+      },
+    );
+    assert.equal(earlyAnswer.status, 409);
+
+    await fetch(live.url + "/api/agent/ack", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: reqId }),
+    });
+
+    // Empty question is rejected with 400.
+    const emptyAsk = await fetch(live.url + "/api/agent/question", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: reqId }),
+    });
+    assert.equal(emptyAsk.status, 400);
+
+    // 2. Ask structured multi-question via CLI `live-ask -`.
+    const asked = run("live-ask", {
+      requestId: reqId,
+      message: "I can't do the logo part yet: there's no logo file.",
+      questions: [
+        {
+          id: "logo",
+          label: "Logo",
+          prompt: "Where did you put the SVG?",
+          placeholder: "assets/logo.svg",
+        },
+        {
+          id: "ondo",
+          label: "ondo",
+          prompt: "How should it read?",
+          options: ["ondo under logo", "on-geo ondo"],
+        },
+      ],
+    });
+    assert.equal(asked.ok, true);
+    assert.equal(asked.request.status, "awaiting_input");
+    assert.equal(asked.question.questions.length, 2);
+    assert.deepEqual(asked.question.questions[1].options, [
+      "ondo under logo",
+      "on-geo ondo",
+    ]);
+
+    // pending.json reflects awaiting_input and the question.
+    const pending = JSON.parse(readFileSync(join(dir, "live", "pending.json"), "utf8"));
+    assert.equal(pending.status, "awaiting_input");
+    assert.equal(pending.question.id, asked.question.id);
+
+    // 3. Connect live-wait while awaiting_input; it must NOT auto-ack it.
+    const waiter = spawnWait(["--timeout", "5"]);
+    for (let i = 0; i < 40; i++) {
+      const s = await fetch(live.url + "/api/state").then((r) => r.json());
+      if (s.agentConnected) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    await new Promise((r) => setTimeout(r, 150));
+    const stillWaiting = await fetch(live.url + "/api/state").then((r) => r.json());
+    assert.equal(stillWaiting.activeRequest.status, "awaiting_input");
+
+    // 4. Submit structured answers from the web UI; live-wait wakes up with feedback-answer.
+    const answered = await fetch(`${live.url}/api/feedback/${reqId}/answer`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        answers: [
+          { id: "logo", value: "Saved at assets/on-geo-logo.svg" },
+          { id: "ondo", value: "ondo under logo" },
+        ],
+      }),
+    }).then((r) => r.json());
+    assert.equal(answered.ok, true);
+    assert.equal(answered.request.turn, 1);
+    assert.equal(answered.request.question, null);
+    assert.equal(answered.request.qaHistory.length, 1);
+    assert.match(answered.answer.answer, /Logo: Saved at assets\/on-geo-logo\.svg/);
+    assert.match(answered.answer.answer, /ondo: ondo under logo/);
+
+    const waitRes = await waiter.done;
+    assert.equal(waitRes.code, 0, waitRes.err);
+    const evt = JSON.parse(waitRes.out.trim());
+    assert.equal(evt.event, "feedback-answer");
+    assert.equal(evt.request.id, reqId);
+    assert.equal(evt.request.turn, 1);
+    assert.equal(evt.request.status, "generating");
+    assert.match(evt.answer.answer, /on-geo-logo\.svg/);
+    assert.match(evt.structuredRequest, /Clarifications:/);
+    assert.match(evt.structuredRequest, /Q1:/);
+    assert.match(evt.structuredRequest, /A1:/);
+
+    // 5. Follow-up question answered in manual mode transitions to timeout with history.
+    run("live-ask", {
+      requestId: reqId,
+      question: "Should we keep dark background?",
+    });
+    const manualAns = await fetch(`${live.url}/api/feedback/${reqId}/answer`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answer: "No, keep light.", manual: true }),
+    }).then((r) => r.json());
+    assert.equal(manualAns.request.status, "timeout");
+    assert.equal(manualAns.request.manual, true);
+    assert.equal(manualAns.request.turn, 2);
+    assert.equal(manualAns.request.qaHistory.length, 2);
+
+    // 6. Ask again, then resolve via disk edit (user answered in chat instead of browser).
+    run("live-ask", {
+      requestId: reqId,
+      question: "Any final tweak?",
+    });
+    const list = run("list");
+    run("edit", {
+      id: sample.id,
+      base: list.revision,
+      operations: [update("title", { content: "ondo updated" })],
+    });
+    let afterEdit;
+    for (let i = 0; i < 40; i++) {
+      afterEdit = await fetch(live.url + "/api/state").then((r) => r.json());
+      if (afterEdit.activeRequest?.status === "review") break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.equal(afterEdit.activeRequest.status, "review");
+    assert.equal(afterEdit.activeRequest.question, null);
+
+    // Asking when already in review returns 409.
+    const askInReview = await fetch(live.url + "/api/agent/question", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requestId: reqId, question: "Too late?" }),
+    });
+    assert.equal(askInReview.status, 409);
+
+    await fetch(`${live.url}/api/feedback/${reqId}/accept`, { method: "POST" });
+
+    // 7. HTML includes question panel and draft-preserving logic.
+    const html = await fetch(live.url + "/").then((r) => r.text());
+    assert.match(html, /id="panel-question"/);
+    assert.match(html, /Needs input/);
+    assert.match(html, /Agent needs your input/);
+    assert.match(html, /renderedQuestionId/);
+    assert.match(html, /async function submitQuestionAnswer/);
+    assert.match(html, /\.feedback-panel\.is-question/);
+    assert.match(html, /Waiting for your reply/);
+  } finally {
+    await live.stop();
+  }
+});
