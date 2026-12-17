@@ -860,6 +860,10 @@ function formatStructuredRequest(req) {
   const variants = Number.isInteger(req.variants) ? req.variants : 1;
   if (variants > 1) {
     lines.push(`Variants: ${variants}`);
+    if (req.id) lines.push(`Request ID: ${req.id}`);
+    lines.push(
+      `Delivery: submit candidate variants via \`duka live-complete -\` JSON stdin ({"requestId":"${req.id || "..."}","variants":[...]}); a single disk edit will not enter review.`,
+    );
   }
   if (req.quickEffects && req.quickEffects.length) {
     lines.push(`Quick effects: ${req.quickEffects.join(", ")}`);
@@ -902,7 +906,10 @@ function renderAgentStatus() {
     sendBtn.textContent = connected ? "Send to agent" : "Copy for chat";
   }
   if (!connected) {
-    composeCaption.textContent = "No agent listening yet. Copies text for chat and watches for your edit.";
+    composeCaption.textContent =
+      selectedVariants > 1
+        ? `No agent listening yet. Copies text for chat with ${selectedVariants} variants; finish via live-complete.`
+        : "No agent listening yet. Copies text for chat and watches for your edit.";
   } else if (selectedVariants > 1) {
     composeCaption.textContent = selectedRegion
       ? `Generates ${selectedVariants} variants from this region.`
@@ -1141,24 +1148,36 @@ function renderDetailOverlays() {
 
     timeoutNodeChip.textContent = targetLabel;
     fallbackTextEl.textContent = formatStructuredRequest(req);
+    const isMultiVariant = (req.variants || 1) > 1;
     if (req.manual) {
       const copied = lastSubmissionCopiedId === req.id;
       timeoutStatusPill.textContent = copied ? "Copied for chat" : "Ready to copy";
       timeoutTitle.textContent = copied ? "Paste into your agent chat" : "Copy and paste into your agent chat";
-      timeoutDesc.textContent = copied
-        ? "No agent listener was running. Paste this request into chat and keep this tab open to review the update."
-        : "No agent listener was running. Copy the request below, paste it into chat, and keep this tab open to review the update.";
+      if (isMultiVariant) {
+        timeoutDesc.textContent = copied
+          ? `No agent listener was running. Paste this request into chat; the agent must submit the ${req.variants} variants via live-complete (a plain disk edit will not open review).`
+          : `No agent listener was running. Copy the request below and paste it into chat; the agent must submit the ${req.variants} variants via live-complete (a plain disk edit will not open review).`;
+      } else {
+        timeoutDesc.textContent = copied
+          ? "No agent listener was running. Paste this request into chat and keep this tab open to review the update."
+          : "No agent listener was running. Copy the request below, paste it into chat, and keep this tab open to review the update.";
+      }
     } else {
       timeoutStatusPill.textContent = "No agent reply";
       timeoutTitle.textContent = "No start confirmation in 10s";
-      timeoutDesc.textContent = "No local agent confirmed the request. Copy the structured request below and paste it into your agent chat.";
+      timeoutDesc.textContent = isMultiVariant
+        ? `No local agent confirmed the request. Copy the structured request below into your agent chat; the agent must submit the ${req.variants} variants via live-complete to open review.`
+        : "No local agent confirmed the request. Copy the structured request below and paste it into your agent chat.";
     }
     feedbackPanel.hidden = false;
     panelTimeout.hidden = false;
     stageWrap.classList.add("panel-open");
     setDockState(true, true);
-    hintEl.textContent =
-      lastSubmissionCopiedId === req.id
+    hintEl.textContent = isMultiVariant
+      ? lastSubmissionCopiedId === req.id
+        ? "Paste the copied request into your agent chat. Keep this tab open until the agent submits variants via live-complete."
+        : "Copy the request below and paste it into your agent chat. Keep this tab open until the agent submits variants via live-complete."
+      : lastSubmissionCopiedId === req.id
         ? "Paste the copied request into your agent chat. Keep this tab open to review the updated preview."
         : "Copy the request below and paste it into your agent chat. Keep this tab open to review the updated preview.";
   } else if (req && req.status === "review") {
@@ -1515,6 +1534,7 @@ async function selectReviewVariant(index) {
   if (!req || req.status !== "review" || busyAction) return;
   if (req.activeVariantIndex === index) return;
   busyAction = true;
+  let errorMessage = null;
   try {
     await apiPost(`/api/feedback/${encodeURIComponent(req.id)}/variant`, { index });
     if (state.activeRequest && state.activeRequest.id === req.id) {
@@ -1527,10 +1547,11 @@ async function selectReviewVariant(index) {
     renderDetailOverlays();
     layout(false);
   } catch (error) {
-    hintEl.textContent = error.message;
+    errorMessage = error?.message || "Failed to switch variant";
   } finally {
     busyAction = false;
     renderDetailOverlays();
+    if (errorMessage) hintEl.textContent = errorMessage;
   }
 }
 

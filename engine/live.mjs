@@ -2,15 +2,18 @@ import { createServer, get as httpGet } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
+  renameSync,
   rmSync,
   rmdirSync,
   statSync,
   watch,
   writeFileSync,
 } from "node:fs";
-import { basename, join, resolve, sep } from "node:path";
+import { basename, join, relative, resolve, sep } from "node:path";
 import { validate } from "./document.mjs";
 import { overview, liveOverview } from "./overview.mjs";
 import { render, overviewView } from "./render.mjs";
@@ -163,8 +166,10 @@ function sanitizeRegion(raw, view) {
   const maxH = view?.height ?? height;
   const clampedX = Math.max(0, Math.min(maxW, x));
   const clampedY = Math.max(0, Math.min(maxH, y));
-  const clampedW = Math.min(width, Math.max(0, maxW - clampedX));
-  const clampedH = Math.min(height, Math.max(0, maxH - clampedY));
+  const clampedRight = Math.max(0, Math.min(maxW, x + width));
+  const clampedBottom = Math.max(0, Math.min(maxH, y + height));
+  const clampedW = clampedRight - clampedX;
+  const clampedH = clampedBottom - clampedY;
   if (clampedW <= 0 || clampedH <= 0) {
     throw Object.assign(Error("targetRegion is outside the screen bounds"), {
       status: 400,
@@ -227,6 +232,10 @@ function formatStructuredRequest(req) {
   const variants = Number.isInteger(req.variants) ? req.variants : 1;
   if (variants > 1) {
     lines.push(`Variants: ${variants}`);
+    if (req.id) lines.push(`Request ID: ${req.id}`);
+    lines.push(
+      `Delivery: submit candidate variants via \`duka live-complete -\` JSON stdin ({"requestId":"${req.id || "..."}","variants":[...]}); a single disk edit will not enter review.`,
+    );
   }
   if (req.quickEffects && req.quickEffects.length) {
     lines.push(`Quick effects: ${req.quickEffects.join(", ")}`);
@@ -448,8 +457,8 @@ export async function startLiveServer(options = {}) {
     }
     const screenKey = slug(request.screenId);
     const reqDir = join(variantsRootDir, request.id);
-    rmSync(reqDir, { recursive: true, force: true });
-    mkdirSync(reqDir, { recursive: true });
+    const tempDir = `${reqDir}.tmp-${randomUUID()}`;
+    mkdirSync(tempDir, { recursive: true });
 
     const staged = [];
     try {
@@ -483,8 +492,12 @@ export async function startLiveServer(options = {}) {
           }
         } else if (typeof item.path === "string" && item.path.trim()) {
           const resolved = resolve(item.path.trim());
+          const rel = relative(dukaDir, resolved);
           if (
-            resolved !== dukaDir &&
+            !rel ||
+            rel === "." ||
+            rel === ".." ||
+            rel.startsWith(".." + sep) ||
             !resolved.startsWith(dukaDir + sep)
           ) {
             throw Object.assign(
@@ -492,13 +505,40 @@ export async function startLiveServer(options = {}) {
               { status: 400 },
             );
           }
-          if (!existsSync(resolved)) {
+          if (!exists(rel)) {
             throw Object.assign(
               Error(`Variant file not found: ${item.path}`),
               { status: 400 },
             );
           }
-          docBytes = readFileSync(resolved);
+          const st = lstatSync(resolved);
+          if (!st.isFile()) {
+            throw Object.assign(
+              Error("Variant path must be a regular file inside .duka"),
+              { status: 400 },
+            );
+          }
+          const realDukaDir = realpathSync(dukaDir);
+          const realResolved = realpathSync(resolved);
+          if (!realResolved.startsWith(realDukaDir + sep)) {
+            throw Object.assign(
+              Error("Variant path must be inside .duka"),
+              { status: 400 },
+            );
+          }
+          if (st.size > MAX_BODY_BYTES) {
+            throw Object.assign(
+              Error("Variant file exceeds maximum allowed size"),
+              { status: 400 },
+            );
+          }
+          docBytes = bytes(rel);
+          if (docBytes.length > MAX_BODY_BYTES) {
+            throw Object.assign(
+              Error("Variant file exceeds maximum allowed size"),
+              { status: 400 },
+            );
+          }
           docObj = validate(JSON.parse(docBytes.toString("utf8")));
         } else {
           throw Object.assign(
@@ -509,8 +549,9 @@ export async function startLiveServer(options = {}) {
 
         const rendered = overviewView(docObj);
         const fileName = `v${i + 1}.duka`;
+        const tempFilePath = join(tempDir, fileName);
         const filePath = join(reqDir, fileName);
-        writeFileSync(filePath, docBytes);
+        writeFileSync(tempFilePath, docBytes);
 
         const rawId =
           typeof item.id === "string" && /^[a-z0-9][a-z0-9_-]{0,39}$/i.test(item.id.trim())
@@ -540,8 +581,31 @@ export async function startLiveServer(options = {}) {
           },
         });
       }
+
+      const backupDir = `${reqDir}.old-${randomUUID()}`;
+      let movedOld = false;
+      try {
+        if (existsSync(reqDir)) {
+          renameSync(reqDir, backupDir);
+          movedOld = true;
+        }
+        renameSync(tempDir, reqDir);
+        if (movedOld) rmSync(backupDir, { recursive: true, force: true });
+      } catch (swapError) {
+        if (movedOld && !existsSync(reqDir) && existsSync(backupDir)) {
+          try {
+            renameSync(backupDir, reqDir);
+          } catch {}
+        }
+        throw swapError;
+      }
     } catch (error) {
-      cleanupRequestVariants(request.id);
+      try {
+        rmSync(tempDir, { recursive: true, force: true });
+        rmdirSync(variantsRootDir);
+      } catch {
+        // Best-effort cleanup of failed temporary staging directory.
+      }
       if (!Number.isInteger(error?.status)) {
         throw Object.assign(Error(error?.message || "Invalid variant"), {
           status: 400,
@@ -936,13 +1000,16 @@ export async function startLiveServer(options = {}) {
         ) {
           return sendJson(res, 404, { error: "No matching active request" });
         }
-        if (typeof body.summary === "string" && body.summary.trim()) {
-          activeRequest.summary = body.summary.trim().slice(0, 240);
+        if (activeRequest.accepting || activeRequest.discarding) {
+          return sendJson(res, 409, { error: "Action already in progress" });
         }
         if (body.variants !== undefined && body.variants !== null) {
           const staged = stageReviewVariants(activeRequest, body.variants);
           activeRequest.reviewVariants = staged;
           activeRequest.activeVariantIndex = 0;
+        }
+        if (typeof body.summary === "string" && body.summary.trim()) {
+          activeRequest.summary = body.summary.trim().slice(0, 240);
         }
         refreshFromDisk();
         if (activeRequest && activeRequest.status !== "review") {
@@ -978,6 +1045,19 @@ export async function startLiveServer(options = {}) {
         }
         const current = activeRequest;
         if (action === "variant") {
+          if (current.accepting || current.discarding) {
+            return sendJson(res, 409, { error: "Action already in progress" });
+          }
+          if (current.status !== "review") {
+            return sendJson(res, 409, { error: "Request is not in review" });
+          }
+          const body = await readJsonBody(req);
+          if (activeRequest?.id !== current.id) {
+            return sendJson(res, 404, { error: "No matching active request" });
+          }
+          if (current.accepting || current.discarding) {
+            return sendJson(res, 409, { error: "Action already in progress" });
+          }
           if (current.status !== "review") {
             return sendJson(res, 409, { error: "Request is not in review" });
           }
@@ -985,7 +1065,6 @@ export async function startLiveServer(options = {}) {
           if (!list.length) {
             return sendJson(res, 400, { error: "No variants available" });
           }
-          const body = await readJsonBody(req);
           let nextIdx = -1;
           if (Number.isInteger(body.index)) {
             nextIdx = body.index;
@@ -1004,6 +1083,9 @@ export async function startLiveServer(options = {}) {
           });
         }
         if (action === "cancel") {
+          if (current.accepting || current.discarding) {
+            return sendJson(res, 409, { error: "Action already in progress" });
+          }
           clearAckTimer();
           cleanupRequestVariants(current.id);
           activeRequest = null;
@@ -1017,6 +1099,12 @@ export async function startLiveServer(options = {}) {
             return sendJson(res, 409, { error: "Action already in progress" });
           }
           const body = await readJsonBody(req);
+          if (activeRequest?.id !== current.id) {
+            return sendJson(res, 404, { error: "No matching active request" });
+          }
+          if (current.accepting || current.discarding) {
+            return sendJson(res, 409, { error: "Action already in progress" });
+          }
           const list = current.reviewVariants || [];
           let chosenIdx = current.activeVariantIndex ?? 0;
           if (list.length > 0 && body.variantIndex !== undefined) {
