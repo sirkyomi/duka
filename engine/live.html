@@ -197,6 +197,7 @@
   }
   .compare-before-clip {
     position:absolute; inset:0; overflow:hidden; pointer-events:none; border-radius:6px;
+    background:var(--bg-white);
   }
   .compare-before-img {
     position:absolute; top:0; left:0; display:block; pointer-events:none; user-select:none; border-radius:6px;
@@ -1515,7 +1516,6 @@ function renderDetailOverlays() {
               renderDetailOverlays();
               layout(false);
             } else {
-              reviewViewingOriginal = false;
               selectReviewVariant(i);
             }
           });
@@ -1920,13 +1920,21 @@ copyFallbackBtn.addEventListener("click", async () => {
 async function selectReviewVariant(index) {
   const req = state.activeRequest;
   if (!req || req.status !== "review" || busyAction) return;
-  if (req.activeVariantIndex === index) return;
+  if (req.activeVariantIndex === index) {
+    if (reviewViewingOriginal) {
+      reviewViewingOriginal = false;
+      renderDetailOverlays();
+      layout(false);
+    }
+    return;
+  }
   busyAction = true;
   let errorMessage = null;
   try {
     await apiPost(`/api/feedback/${encodeURIComponent(req.id)}/variant`, { index });
     if (state.activeRequest && state.activeRequest.id === req.id) {
       state.activeRequest.activeVariantIndex = index;
+      reviewViewingOriginal = false;
     }
     const shown = displayView();
     if (shown && shown.svgDataUrl && image.src !== shown.svgDataUrl) {
@@ -1960,6 +1968,7 @@ for (const target of [compareDivider, compareHandle]) {
     if (!compareActive || event.button !== 0) return;
     event.stopPropagation();
     event.preventDefault();
+    compareHandle.focus({ preventScroll: true });
     draggingCompare = true;
     try {
       target.setPointerCapture(event.pointerId);

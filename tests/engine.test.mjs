@@ -1780,6 +1780,13 @@ test("live server exposes beforeView only with includeVariantMedia for 1 and mul
     assert.match(html, /visibilitychange/);
     assert.match(html, /isTextInputFocused/);
     assert.match(html, /function hasBeforeView/);
+    assert.match(html, /\.compare-before-clip\s*\{[^}]*background:var\(--bg-white\)/);
+    assert.match(html, /event\.preventDefault\(\);\s*compareHandle\.focus\(\{\s*preventScroll:\s*true\s*\}\);/);
+    assert.doesNotMatch(html, /reviewViewingOriginal\s*=\s*false;\s*selectReviewVariant\(i\);/);
+    assert.match(
+      html,
+      /await apiPost\(`\/api\/feedback\/\$\{encodeURIComponent\(req\.id\)\}\/variant`,\s*\{\s*index\s*\}\);[\s\S]{0,160}reviewViewingOriginal\s*=\s*false;/,
+    );
   } finally {
     await live.stop();
   }
