@@ -17,8 +17,9 @@ function escapeText(value) {
     .replaceAll(">", "&gt;");
 }
 
-function card({ name, width, height, svg }) {
-  return `<button class="card ${height > width ? "portrait" : "landscape"}" data-width="${width}" data-height="${height}">
+function card({ name, width, height, svg, version }) {
+  const versionAttr = Number.isInteger(version) && version > 0 ? ` data-version="v${version}"` : "";
+  return `<button class="card ${height > width ? "portrait" : "landscape"}" data-width="${width}" data-height="${height}"${versionAttr}>
     <span class="card-heading">
       <span><strong>${escapeText(name)}</strong><span class="meta">${width} x ${height}</span></span>
       <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
