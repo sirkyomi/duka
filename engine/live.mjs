@@ -274,7 +274,7 @@ function publicRequest(req, { includeVariantMedia = false } = {}) {
         return base;
       })
     : [];
-  return {
+  const out = {
     id: req.id,
     screenId: req.screenId,
     screenName: req.screenName,
@@ -303,6 +303,14 @@ function publicRequest(req, { includeVariantMedia = false } = {}) {
     afterVersion: req.afterVersion ?? null,
     afterSha256: req.afterSha256 ?? null,
   };
+  if (includeVariantMedia && req.beforeView && req.beforeView.svgDataUrl) {
+    out.beforeView = {
+      svgDataUrl: req.beforeView.svgDataUrl,
+      width: req.beforeView.width,
+      height: req.beforeView.height,
+    };
+  }
+  return out;
 }
 
 export async function startLiveServer(options = {}) {
@@ -899,6 +907,30 @@ export async function startLiveServer(options = {}) {
         const beforeScreenBytes = exists(screenPath)
           ? bytes(screenPath)
           : bytes(historyDir + "/design.duka");
+        const beforeSha256 = hash(beforeScreenBytes);
+        let beforeView = null;
+        if (view.sha256 === beforeSha256 && view.svgDataUrl) {
+          beforeView = {
+            svgDataUrl: view.svgDataUrl,
+            width: view.width,
+            height: view.height,
+          };
+        } else {
+          try {
+            const renderedBefore = overviewView(
+              validate(JSON.parse(beforeScreenBytes.toString("utf8"))),
+            );
+            beforeView = {
+              svgDataUrl:
+                "data:image/svg+xml;base64," +
+                Buffer.from(renderedBefore.svg).toString("base64"),
+              width: renderedBefore.width,
+              height: renderedBefore.height,
+            };
+          } catch {
+            beforeView = null;
+          }
+        }
         const beforeSource = exists(historyDir + "/source.json")
           ? read(historyDir + "/source.json")
           : null;
@@ -931,8 +963,9 @@ export async function startLiveServer(options = {}) {
           timedOutAt: manual ? new Date().toISOString() : null,
           ackTimeoutMs,
           beforeVersion: row.latest,
-          beforeSha256: hash(beforeScreenBytes),
+          beforeSha256,
           beforeScreenBytes,
+          beforeView,
           beforeSource,
           afterVersion: null,
           afterSha256: null,

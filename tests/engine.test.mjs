@@ -1644,3 +1644,143 @@ test("live server review fixes: negative targetRegion clipping, variant path saf
     await live.stop();
   }
 });
+
+test("live server exposes beforeView only with includeVariantMedia for 1 and multi variants, and serves Scope v3 compare/dock UI", async (t) => {
+  const { run, dir } = workspace(t);
+  const cwd = resolve(dir, "..");
+  run("edit", sample);
+
+  const baseDoc = run("read", { id: sample.id }).document;
+  const makeVariantDoc = (text) => {
+    const copy = structuredClone(baseDoc);
+    copy.nodes.title.content = text;
+    return copy;
+  };
+
+  const live = await startLive(cwd, ["--ack-timeout", "5000"]);
+  try {
+    // 1. Single-variant flow: beforeView in /api/state, omitted from POST response, pending.json, agent endpoints, and live-wait SSE.
+    const waitProc = spawn(
+      process.execPath,
+      [resolve("dist/duka.mjs"), "live-wait", "--timeout", "3"],
+      { cwd, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let waitOut = "";
+    waitProc.stdout.on("data", (c) => (waitOut += c.toString()));
+    const waitDone = new Promise((r) => waitProc.once("exit", (code) => r(code)));
+    for (let i = 0; i < 40; i++) {
+      const s = await fetch(live.url + "/api/state").then((r) => r.json());
+      if (s.agentConnected) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+
+    const fb1Res = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: sample.id,
+        nodeId: "title",
+        variants: 1,
+        prompt: "Single variant compare test",
+      }),
+    });
+    assert.equal(fb1Res.status, 201);
+    const fb1 = await fb1Res.json();
+    assert.equal("beforeView" in fb1.request, false, "POST /api/feedback must omit beforeView");
+
+    const pendingFile = JSON.parse(readFileSync(join(dir, "live/pending.json"), "utf8"));
+    assert.equal("beforeView" in pendingFile, false, "pending.json must omit beforeView");
+
+    const waitCode = await waitDone;
+    assert.equal(waitCode, 0);
+    const waitEvt = JSON.parse(waitOut.trim());
+    assert.equal("beforeView" in waitEvt.request, false, "live-wait SSE event must omit beforeView");
+
+    const state1 = await fetch(live.url + "/api/state").then((r) => r.json());
+    assert.ok(state1.activeRequest.beforeView, "GET /api/state must include beforeView");
+    assert.match(state1.activeRequest.beforeView.svgDataUrl, /^data:image\/svg\+xml;base64,/);
+    const baseView = state1.views.find((v) => v.id === sample.id);
+    assert.equal(state1.activeRequest.beforeView.width, baseView.width);
+    assert.equal(state1.activeRequest.beforeView.height, baseView.height);
+
+    // Edit screen -> review keeps original beforeView distinct from updated view.
+    const revBefore = run("list").revision;
+    run("edit", {
+      id: sample.id,
+      base: revBefore,
+      operations: [update("title", { content: "Updated Once" })],
+    });
+    let state1Review = null;
+    for (let i = 0; i < 30; i++) {
+      const s = await fetch(live.url + "/api/state").then((r) => r.json());
+      if (s.activeRequest?.status === "review") {
+        state1Review = s;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    assert.ok(state1Review, "expected single-variant review state");
+    assert.equal(
+      state1Review.activeRequest.beforeView.svgDataUrl,
+      state1.activeRequest.beforeView.svgDataUrl,
+    );
+    const updatedView = state1Review.views.find((v) => v.id === sample.id);
+    assert.notEqual(state1Review.activeRequest.beforeView.svgDataUrl, updatedView.svgDataUrl);
+
+    await fetch(`${live.url}/api/feedback/${fb1.request.id}/discard`, { method: "POST" });
+
+    // 2. Multi-variant flow: beforeView also included in /api/state and omitted from /api/agent/complete response.
+    const fb2 = await fetch(live.url + "/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        screenId: sample.id,
+        nodeId: "title",
+        variants: 2,
+        prompt: "Multi variant compare test",
+      }),
+    }).then((r) => r.json());
+    const comp2 = await fetch(live.url + "/api/agent/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        requestId: fb2.request.id,
+        variants: [
+          { document: makeVariantDoc("Var A") },
+          { document: makeVariantDoc("Var B") },
+        ],
+      }),
+    }).then((r) => r.json());
+    assert.equal("beforeView" in comp2.request, false, "complete response must omit beforeView");
+
+    const state2 = await fetch(live.url + "/api/state").then((r) => r.json());
+    assert.ok(state2.activeRequest.beforeView?.svgDataUrl);
+    assert.equal(state2.activeRequest.reviewVariants.length, 2);
+    assert.notEqual(
+      state2.activeRequest.beforeView.svgDataUrl,
+      state2.activeRequest.reviewVariants[0].svgDataUrl,
+    );
+
+    await fetch(`${live.url}/api/feedback/${fb2.request.id}/cancel`, { method: "POST" });
+
+    // 3. Scope v3 HTML checks (no agent-pill in detail, slim 44px header, compare slider, Orig/Accept guard, Shift pass-through).
+    const html = await fetch(live.url + "/").then((r) => r.text());
+    assert.match(html, /body\.is-detail > header \{ display:none \}/);
+    const detailSection = html.match(/<section id="detail"[\s\S]*?<\/section>/);
+    assert.ok(detailSection);
+    assert.doesNotMatch(detailSection[0], /agent-pill/);
+    assert.match(html, /id="compare-layer"/);
+    assert.match(html, /id="compare-handle"[^>]*role="slider"/);
+    assert.match(html, /id="review-compare-btn"/);
+    assert.match(html, /Original \(before edit\)/);
+    assert.match(html, /Pick a variant or Discard/);
+    assert.match(html, /Hold Shift to pass through dock/);
+    assert.match(html, /Hold Shift to pass through bar/);
+    assert.match(html, /Shift active: pass-through/);
+    assert.match(html, /visibilitychange/);
+    assert.match(html, /isTextInputFocused/);
+    assert.match(html, /function hasBeforeView/);
+  } finally {
+    await live.stop();
+  }
+});
