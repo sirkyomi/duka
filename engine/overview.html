@@ -514,9 +514,9 @@
   </div>
   <p id="hint" class="hint"><span class="mouse-hint">Scroll to zoom. Drag to pan. Press 0 to fit.</span><span class="touch-hint">Pinch to zoom. Drag to pan.</span></p>
   <p id="keyboard-help" class="sr-only">Use plus and minus to zoom, zero to fit, and the arrow keys to pan.</p>
-  <output id="zoom-announcement" class="sr-only" aria-live="polite"></output>
 </section>
 </main>
+<output id="zoom-announcement" class="sr-only" aria-live="polite"></output>
 <script>
 const cards = [...document.querySelectorAll(".card")];
 const overview = document.querySelector("#overview");
@@ -1079,9 +1079,17 @@ const cPointers = new Map();
 let dragState = null;
 let lastTap = { time: 0, index: -1 };
 
-function artboardIndexFromTarget(target) {
-  const ab = target && target.closest ? target.closest(".artboard") : null;
-  return ab ? Number(ab.dataset.index) : -1;
+function artboardIndexAtClient(clientX, clientY) {
+  const box = canvasStage.getBoundingClientRect();
+  const wx = (clientX - box.left - panX) / zoom;
+  const wy = (clientY - box.top - panY) / zoom;
+  for (let i = views.length - 1; i >= 0; i--) {
+    const v = views[i];
+    if (wx >= v.x && wx <= v.x + v.width && wy >= v.y && wy <= v.y + v.height) {
+      return i;
+    }
+  }
+  return -1;
 }
 
 canvasStage.addEventListener("pointerdown", (event) => {
@@ -1089,9 +1097,10 @@ canvasStage.addEventListener("pointerdown", (event) => {
   if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 1) return;
   if (cPointers.size >= 2) return;
   canvasStage.focus({ preventScroll: true });
+  canvasStage.setPointerCapture(event.pointerId);
   const pt = position(event);
   cPointers.set(event.pointerId, pt);
-  const hitIndex = artboardIndexFromTarget(event.target);
+  const hitIndex = artboardIndexAtClient(event.clientX, event.clientY);
 
   if (cPointers.size === 1) {
     const startPan = isPanMode() || event.button === 1 || event.pointerType === "touch";
@@ -1107,7 +1116,6 @@ canvasStage.addEventListener("pointerdown", (event) => {
     if (startPan && event.pointerType === "mouse") {
       canvasStage.classList.add("is-panning");
     }
-    canvasStage.setPointerCapture(event.pointerId);
   } else if (dragState) {
     dragState.panning = false;
     dragState.moved = true;
@@ -1178,7 +1186,7 @@ for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
 
 canvasStage.addEventListener("dblclick", (event) => {
   if (activeCard || currentMode !== "canvas" || isPanMode()) return;
-  const idx = artboardIndexFromTarget(event.target);
+  const idx = artboardIndexAtClient(event.clientX, event.clientY);
   if (idx >= 0) {
     selectView(idx);
     openCard(views[idx].card, "canvas");
@@ -1244,6 +1252,9 @@ document.addEventListener("keydown", (event) => {
   if (activeCard || currentMode !== "canvas") return;
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.code === "Space") {
+    if (event.target && event.target.closest && event.target.closest("button, a, input, textarea, select, [contenteditable]")) {
+      return;
+    }
     event.preventDefault();
     if (!event.repeat) {
       spaceHeld = true;
@@ -1252,7 +1263,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   const tag = event.target && event.target.tagName;
-  if (tag === "INPUT" || tag === "TEXTAREA") return;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (event.target && event.target.isContentEditable)) return;
   const key = event.key.toLowerCase();
   if (key === "v") setTool("select");
   else if (key === "h") setTool("pan");

@@ -2022,6 +2022,7 @@ test("static overview.html ships infinite canvas, dock, views panel, minimap and
   assert.match(html, /id="btn-zoom-fit"/);
   assert.match(html, /id="btn-open-view"/);
   assert.match(html, /id="canvas-minimap"/);
+  assert.match(html, /<\/main>\s*<output id="zoom-announcement"/);
   assert.match(html, /data-version="v2"/);
   assert.match(html, /data-version="v1"/);
   assert.match(html, /--shadow-ambient:[^;]*#0F172A12/i);
