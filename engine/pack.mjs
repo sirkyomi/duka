@@ -40,6 +40,7 @@ try {
     writeFileSync(join(dir, "NODE-LICENSE"), await response.text());
   }
   copy("dist/duka.mjs", "duka.mjs");
+  copy("LICENSE", "LICENSE");
   copy("node_modules/zod/LICENSE", "ZOD-LICENSE");
   for (const pkg of ["canvas", "canvas-" + platform + "-" + arch + suffix]) {
     const path = "node_modules/@napi-rs/" + pkg;
