@@ -1,196 +1,64 @@
 # duka.
 
-![duka. Point. Sketch. Ship live.](website/public/cover.png)
+Turn a prompt into an editable screen. Open it in your browser, point or sketch where you want a change, and compare the results before asking your agent to build it.
 
-**Point. Sketch. Ship live.** One slash command creates real `.duka` screens and opens live mode automatically. Click any element in your browser, sketch or write feedback, watch your AI agent update the files in place, and build from the exact revision you approve. Each screen stays editable in your project, even when you switch agents.
-
-[Quick start](#quick-start) · [Workflow](#your-first-design) · [What's new in v0.5.7](#whats-new-in-v057) · [Engine reference](skills/duka/references/engine.md) · [Troubleshooting](#troubleshooting)
-
-> [Website](https://duka.regbr.de/) · [Download v0.5.7](https://github.com/Sirkyomi/duka/releases/tag/v0.5.7)
+[Quick start](#quick-start) · [See the workflow](#see-the-workflow) · [Watch the demo](https://duka.regbr.de/) · [Releases](https://github.com/Sirkyomi/duka/releases)
 
 ## Quick start
 
-You need a client that can load local skills, run local commands, and read and write your project. Image support lets you review screens directly in chat. The packaged engine includes its own Node.js runtime and bundled fonts.
-
-### 1. Install the skill globally
-
-Use Git and Node.js 22.20+ with npm and npx. Run this in your terminal, choose your agent, and restart it.
+**1. Install duka once.** You need Git, Node.js 22.20 or newer with npm, and an AI coding agent that supports skills, such as Codex or Claude Code. Run this in your terminal, select your agent, and restart it.
 
 ```sh
 npx skills@latest add Sirkyomi/duka --skill duka -g
 ```
 
-The skill follows `main` and pins a released engine version (`v0.5.7`). **Migrating from an older two-skill setup?** Remove the retired setup skill in your agent's skill manager (or run `npx skills remove duka-init -g`) and run the single-skill command above — `/duka` now handles setup and live preview automatically. See [switching from an older installation](docs/installation.md#switch-from-an-older-installation).
-
-[Supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) include Codex and Claude Code. If your client is missing or you prefer to skip `npx`, copy the complete [duka skill folder](https://github.com/Sirkyomi/duka/tree/main/skills/duka) into its skills directory. For OpenBot, import the `duka` skill with its scripts and references.
-
-### 2. Open your project and send a prompt in the agent chat
+**2. Ask for a screen.** Open your project in your agent and send this in the agent chat. The first run sets up duka automatically.
 
 ```text
-/duka Design a calm daily task app with a Today view and an Inbox view. Use fictional data.
+/duka Design a revenue dashboard with a chart and three key figures. Use fictional data.
 ```
 
-On the first run, `/duka` automatically:
+**3. Open the preview and give feedback.** Click the preview link your agent shares. Select an element or use **Sketch** to draw where you want a change. Describe the change and click **Send to agent**.
 
-1. Detects your OS and CPU architecture (`macOS` Apple silicon or Intel, `Linux x64` with glibc, or `Windows x64`).
-2. Downloads the matching `v0.5.7` engine archive over HTTPS (no GitHub login required) and verifies its SHA-256 checksum before extraction.
-3. Initializes `.duka/project.json` in your project.
-4. Designs and renders your screens, runs layout/contrast and anti-slop checks, and launches the local live preview server (`http://127.0.0.1:<port>`) in the background.
+Already installed? Send `/duka` on its own in your project to reopen an existing design. If your client has no slash commands, ask your agent to use the **duka** skill.
 
-Subsequent runs reuse the installed engine and project. Send `/duka` without a prompt in an existing project to reopen the live preview and inspect current screen revisions and approvals. If your agent has no slash commands, ask it to use the `duka` skill.
+## See the workflow
 
-**Updating later?** Run this in your terminal to update all global skills:
-
-```sh
-npx skills update -g
+```mermaid
+flowchart LR
+    A["Describe your screen in chat"] --> B["Open the browser preview"]
+    B --> C["Select or sketch a change"]
+    C --> D["Review the result"]
+    D -->|Refine| C
+    D -->|Ready to build| E["Approve the version in chat"]
 ```
 
-Restart your agent and run `/duka` in your project to load the matching engine. To update only `duka`, repeat step 1 instead. See the [installation and update guide](docs/installation.md) for project-only installs (`-p`) and offline setups.
+### Open your design
 
-<details>
-<summary>Offline installation and manual downloads</summary>
+The preview shows your screen as it was designed. Use **Views** to switch between screens if your project has more than one.
 
-Copy the `skills/duka` folder from the same release. Download your archive and its matching `.sha256` file from [v0.5.7](https://github.com/Sirkyomi/duka/releases/tag/v0.5.7).
+![duka browser preview of the example revenue dashboard, with the Views menu in the top right and editing tools at the bottom](docs/images/live-canvas.webp)
 
-| Your machine | Artifact |
-| --- | --- |
-| macOS, Apple silicon | `duka-darwin-arm64.tar.gz` |
-| macOS, Intel | `duka-darwin-x64.tar.gz` |
-| Windows, x64 | `duka-win32-x64.tar.gz` |
-| Linux, x64 with glibc | `duka-linux-x64.tar.gz` |
+### Ask for a change
 
-Keep the `.tar.gz` archive and its `.sha256` checksum together in a trusted folder. Set `DUKA_PACKAGES` to that folder's absolute path in your agent's environment.
+Click the part you want to change and say what should happen. For example, “Make the revenue stand out. Try blue, green and plum.” Use the **Variants** slider to ask for multiple options. If you see **Copy for chat**, paste the copied feedback into your agent chat and keep the preview open.
 
-**macOS or Linux**
+![The revenue figure is selected, and the feedback box shows the requested change and the Send to agent button](website/public/demo/duka-live-poster.png)
 
-```sh
-export DUKA_PACKAGES="$HOME/Downloads/duka-package"
-```
+### Compare and choose
 
-**Windows PowerShell**
+Click **All 3** to see three options side by side, or use **Compare** to check one version against the original. Pick the version you want and click **Accept** to keep it, or **Discard** to return to the previous design.
 
-```powershell
-$env:DUKA_PACKAGES = "$HOME\Downloads\duka-package"
-```
+![Three revenue color variants displayed side by side, with the green version selected and Accept and Discard below](docs/images/live-compare.webp)
 
-For a graphical client, set the variable in its environment and restart it. The installer uses `sh`, `tar`, and `sha256sum` or `shasum` on macOS and Linux, or PowerShell and `tar` on Windows. Use only trusted packages — the checksum catches corruption, not publisher identity. Then run `/duka <prompt>` (or `/duka`) in your agent.
+When you’re ready to build, ask your agent in chat to approve the version you reviewed and implement it. Your editable designs stay in the project’s `.duka/` folder.
 
-</details>
+## Help and documentation
 
-## What's new in v0.5.7
-
-- **Live preview.** The feedback window opens from your selection. The new toolbar highlights the active tool and the header leaves more room for your work.
-- **Stable variant generation.** The canvas keeps the selected screen in place while your agent prepares alternatives. The feedback window shows how many variants you requested.
-- **Website.** The interactive headline demonstrates Select, Sketch and Review. Watch the preview on desktop or mobile. Scroll animations respect reduced motion preferences.
-
-## Your first design
-
-Send one prompt at a time. Names, data, and revision numbers below are illustrative.
-
-### 1. Design with `/duka <prompt>`
-
-```text
-/duka Design a revenue dashboard with an overview and a payments screen sharing one sidebar. Use fictional data.
-```
-
-The agent commits to an Art Direction brief, creates the screens and shared components, runs the technical and anti-slop review, and shares your local live preview URL (`http://127.0.0.1:<port>`) plus the offline `.duka/previews/overview.html`.
-
-### 2. Point, sketch, and watch it update live
-
-Open the local live URL in your browser:
-
-- **Point** at any component (for example `#progress_strip`) to inspect its bounds and tokens.
-- **Sketch** an arrow or write a short note right on the canvas (for example `"Make bar thicker & show 40%"`) and send it to your local agent.
-- **Ship live** as the agent generates the new revision in place with a live scanning overlay, shows the diff, and lets you **Restore** or **Accept** cleanly.
-
-![Live duka workflow: /duka prompt, sketch note, generating scan-beam, and live diff](docs/images/workflow.gif)
-
-You can see this full loop in action on [duka.regbr.de](https://duka.regbr.de/).
-
-### 3. Refine and compare in chat
-
-You can also iterate directly in chat at any time:
-
-```text
-/duka On the overview only, smooth the line, highlight June 20, and add a trend to each metric. Compare v1 with v2.
-```
-
-Sample artifacts from the repo: [Original PNG](website/public/demo/before.png) · [Refined PNG](website/public/demo/after.png) · [Payments PNG](website/public/demo/payments.png) · [Editable overview `.duka`](website/public/demo/after.duka) · [Today sample `.duka`](website/public/demo/today.duka) ([PNG](website/public/demo/today.png))
-
-### 4. Review, approve, and implement
-
-```text
-/duka Show all screens, their latest versions, and the versions already approved.
-```
-
-Changing a shared component produces new drafts of linked screens while local edits leave other screens untouched. When a revision looks right, approve only the version you reviewed:
-
-```text
-/duka Approve overview v2 and implement only that screen. Leave payments as a draft.
-```
-
-The agent reads the saved geometry, shared components, and design tokens for that exact revision, implements the screen in your project's stack, and verifies the rendered result against the approved preview. A later draft never overwrites an approved revision.
-
-## How it works
-
-The **agent** interprets your prompt and live feedback. The **skill** (`skills/duka/`) defines the art direction, anti-slop rules, layout review, and implementation handoff. The **engine** runs locally on your machine, applies edits, audits contrast and layout, renders PNG/SVG/`overview.html`, and serves the local live preview on `127.0.0.1`. It requires no separate AI key or cloud account; your agent's own model and privacy settings apply.
-
-| Inside `.duka/` | Purpose |
-| --- | --- |
-| `project.json` | Stable screen IDs, project revision, latest and approved versions |
-| `design-system.json` | Named colors, typography, spacing, radii, and shadows |
-| `components/` | Reusable frames such as a shared sidebar or header |
-| `screens/` | Current resolved vector documents |
-| `previews/` | Interactive offline `overview.html`, individual PNGs, and comparisons |
-| `history/` | Editable source, resolved design, PNG, SVG, and audit per revision |
-| `approvals/` | Receipts pinning exact versions and document hashes |
-| `live/` | Local live preview server state, feedback queue, and `server.log` |
-
-Commit `.duka/` to Git to share editable designs with your team (excluding runtime logs if preferred, and always check for sensitive data before committing). Always modify designs through the engine so the index, history, and revision locks stay consistent. [See the engine protocol](skills/duka/references/engine.md) for all operations and file limits.
-
-## Migrating older designs
-
-Back up the originals first. Locate the desired `design.duka` file and ask `/duka` to import each top-level frame into an unused screen ID. Imported and restored screens start as independent snapshots with their original tokens; reconnect shared styles deliberately.
-
-The importer handles text, vector, and embedded raster image layers (`data:image/(png|jpeg|webp|gif);base64,...`, up to 1 MB per image / 4 MB per screen) and does not import server history, approvals, or external image URLs. Check text wrapping and effects after migration and keep the original PNG as visual reference where needed.
-
-## Troubleshooting
-
-| Symptom | What to check |
-| --- | --- |
-| The client ignores `/duka` | Reload the `duka` skill folder, remove any retired `duka-init` copy, then invoke `/duka`. |
-| Live preview shows **Copy for chat** | Your agent is not currently running a background `live-wait` listener (for example after a 30-minute idle timeout or in a client without reactive background tasks). Run `/duka` again to reattach, or click **Copy for chat**, paste into your agent chat, and keep the tab open so `Accept` / `Discard` appears automatically after the edit. |
-| Live preview does not open or connect | Check `.duka/live/server.log` for the bound `http://127.0.0.1:<port>` URL or run `/duka` again to restart the background server on a free port. |
-| Release unavailable | Check GitHub connectivity or use the offline `DUKA_PACKAGES` instructions above. |
-| Archive missing or checksum mismatch | Confirm OS, CPU, and folder path. Download a fresh matching `.tar.gz` + `.sha256` pair. Never skip verification. |
-| Project revision conflict | Reload the screen list and reconcile edits before retrying. |
-| A lock remains after an interruption | Verify no engine process is running, back up `.duka/`, and compare pending changes with Git before clearing a stale lock. |
-| A screen cannot be imported | Select a single top-level frame with only embedded `data:image/(png|jpeg|webp|gif);base64,...` images (<= 1 MB each, <= 4 MB total, no external URLs), under 3,000 layers and 4,096 px per side. |
-
-## Development
-
-Use Node.js 22.14+ and npm for the engine. The [website](website/README.md) uses Astro 7 and Node.js 24.
-
-```sh
-npm ci
-npm test
-npm run pack:engine
-```
-
-The packaged archive and `.sha256` checksum are written to `dist/`. For a direct developer smoke test in a **new scratch directory** (using the internal engine subcommands):
-
-```sh
-node /path/to/duka/dist/duka.mjs init
-node /path/to/duka/dist/duka.mjs edit /path/to/duka/examples/dashboard.json
-```
-
-Open `.duka/previews/overview.html` in a browser to inspect embedded vector previews and bundled fonts offline (zoom, pan, `+`/`-`/`0`, arrow keys, `Escape` to return to overview). Individual PNGs are written to `.duka/previews/screens/`.
-
-For release maintainers: pushing the approved `v0.5.7` tag after merging to `main` triggers `.github/workflows/ci.yml` (`Engine/release`), which builds the platform packages and creates a GitHub draft release for final review and publication.
-
-## Contributing
-
-Keep changes focused. Include a reproducible example, tests for behavior changes, and before/after previews for visual changes. Use fictional data and run the relevant checks before opening a pull request.
+- [Installation and updates](docs/installation.md) covers project-only installs, switching from an older setup, and offline use.
+- [Troubleshooting](docs/technical-reference.md#troubleshooting) covers setup, connection, and preview issues.
+- [Technical reference](docs/technical-reference.md) covers project files, migration, and development.
+- [Engine reference](skills/duka/references/engine.md) describes the commands and file formats.
 
 ## License
 
