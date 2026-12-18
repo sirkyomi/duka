@@ -54,4 +54,4 @@ Pick a version and click **Accept**. Ready to build? Ask your agent in chat to a
 
 ## License
 
-This repository currently has no project-wide license file. Ask the owner before redistributing it. Third-party dependencies and bundled fonts retain their own licenses (see [website/public/licenses/](website/public/licenses/)).
+duka is licensed under the [MIT License](LICENSE). Third-party dependencies and bundled fonts retain their own licenses (see [website/public/licenses/](website/public/licenses/)).
