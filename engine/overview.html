@@ -98,7 +98,7 @@
   #canvas-stage.mode-pan { cursor:grab }
   #canvas-stage.is-panning { cursor:grabbing }
   #canvas-world {
-    position:absolute; top:0; left:0; transform-origin:0 0; will-change:transform;
+    position:absolute; inset:0;
   }
   .artboard {
     position:absolute; top:0; left:0;
@@ -784,7 +784,6 @@ function buildCanvas() {
     ab.dataset.index = String(v.index);
     ab.style.width = v.width + "px";
     ab.style.height = v.height + "px";
-    ab.style.transform = `translate(${v.x}px, ${v.y}px)`;
     const img = document.createElement("img");
     img.alt = v.name;
     img.draggable = false;
@@ -792,6 +791,7 @@ function buildCanvas() {
     ab.appendChild(img);
     canvasWorld.appendChild(ab);
     v.el = ab;
+    v.imgEl = img;
 
     const label = document.createElement("div");
     label.className = "ab-label";
@@ -875,13 +875,19 @@ function selectView(index) {
 }
 
 function renderCanvas() {
-  canvasWorld.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
   const { width: vw, height: vh } = stageSize();
   for (const v of views) {
-    const sx = v.x * zoom + panX;
-    const sy = v.y * zoom + panY;
-    const sw = v.width * zoom;
-    const sh = v.height * zoom;
+    const sx = Math.round(v.x * zoom + panX);
+    const sy = Math.round(v.y * zoom + panY);
+    const sw = Math.max(1, Math.round(v.width * zoom));
+    const sh = Math.max(1, Math.round(v.height * zoom));
+    v.el.style.transform = `translate(${sx}px, ${sy}px)`;
+    v.el.style.width = sw + "px";
+    v.el.style.height = sh + "px";
+    if (v.imgEl) {
+      v.imgEl.width = sw;
+      v.imgEl.height = sh;
+    }
     if (v.index === selectedIndex) {
       selectionBox.style.transform = `translate(${sx}px, ${sy}px)`;
       selectionBox.style.width = sw + "px";
