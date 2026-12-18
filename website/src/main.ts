@@ -48,12 +48,31 @@ const mobile = matchMedia('(max-width: 820px)')
 const desktopSrc = demo.src
 const desktopPoster = demo.poster
 function chooseDemo() {
+  const wasPlaying = !demo.paused && !demo.ended
   demo.poster = mobile.matches ? demo.dataset.mobilePoster! : desktopPoster
   demo.src = mobile.matches ? demo.dataset.mobileSrc! : desktopSrc
+  if (wasPlaying) demo.play().catch(() => {})
 }
 if (mobile.matches) chooseDemo()
 mobile.addEventListener('change', chooseDemo)
+
+let demoVisible = false
+let autoStarted = false
+function startDemoWhenVisible() {
+  if (!demoVisible || reduced.matches || autoStarted) return
+  autoStarted = true
+  demo.play().catch(() => {})
+}
+new IntersectionObserver(([entry]) => {
+  demoVisible = entry.isIntersecting
+  startDemoWhenVisible()
+}).observe(demo)
+reduced.addEventListener('change', () => {
+  if (reduced.matches) demo.pause()
+  else startDemoWhenVisible()
+})
 document.querySelector('.watch')?.addEventListener('click', () => {
+  autoStarted = true
   demo.play().catch(() => demo.focus())
 })
 
