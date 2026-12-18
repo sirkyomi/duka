@@ -1467,6 +1467,12 @@ function syncCanvasItems() {
   const variantsList = req && req.status === "review" && Array.isArray(req.reviewVariants) ? req.reviewVariants : [];
   if (reviewAllActive && variantsList.length <= 1) {
     reviewAllActive = false;
+    if (savedCameraBeforeAll) {
+      panX = savedCameraBeforeAll.panX;
+      panY = savedCameraBeforeAll.panY;
+      zoom = savedCameraBeforeAll.zoom;
+      savedCameraBeforeAll = null;
+    }
   }
 
   projectTitle.textContent = state.projectName;
@@ -1525,9 +1531,21 @@ function syncCanvasItems() {
       rowEl.className = "view-row";
       rowEl.addEventListener("click", () => {
         if (reviewAllActive) exitReviewAll(false);
-        activeViewId = view.id;
+        if (!state.activeRequest) {
+          if (activeViewId !== view.id) {
+            selectedNode = null;
+            selectedRegion = null;
+            capturedNodeIds = [];
+            sketches = [];
+            hoveredTarget = null;
+          }
+          activeViewId = view.id;
+          if (location.hash !== `#screen=${view.id}`) {
+            history.replaceState(null, "", `#screen=${view.id}`);
+          }
+          refreshUI();
+        }
         centerItem(viewItems.get(view.id));
-        syncViewsPanelHighlight();
         if (isCompact()) setViewsOpen(false);
       });
 
@@ -2395,10 +2413,7 @@ function renderOverlays() {
         origBtn.disabled = busyAction;
         origBtn.addEventListener("click", () => {
           if (busyAction) return;
-          if (reviewAllActive) {
-            reviewAllActive = false;
-            savedCameraBeforeAll = null;
-          }
+          if (reviewAllActive) exitReviewAll(true);
           reviewViewingOriginal = true;
           compareActive = false;
           refreshUI();
