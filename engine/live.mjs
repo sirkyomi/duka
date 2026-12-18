@@ -842,10 +842,15 @@ export async function startLiveServer(options = {}) {
   }
 
   function clientPayload() {
+    // Intermediate edits may move the target or resize the artboard. Keep its
+    // image, hitboxes and dimensions together until the variants are ready.
+    const pinned = activeRequest?.status !== "review" && activeRequest?.submittedView;
     return {
       projectName: projectState.projectName,
       revision: projectState.revision,
-      views: projectState.views,
+      views: pinned
+        ? projectState.views.map((view) => view.id === pinned.id ? pinned : view)
+        : projectState.views,
       activeRequest: publicRequest(activeRequest, { includeVariantMedia: true }),
       agentConnected: isAgentConnected(),
       ackTimeoutMs,
@@ -1195,6 +1200,7 @@ export async function startLiveServer(options = {}) {
           beforeVersion: row.latest,
           beforeSha256,
           beforeScreenBytes,
+          submittedView: variants > 1 ? view : null,
           beforeView,
           beforeSource,
           afterVersion: null,

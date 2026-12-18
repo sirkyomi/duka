@@ -1046,10 +1046,11 @@ test("live-wait connects agent, auto-acks without duplicate claims, and live-com
       assert.match(res.stderr, /Invalid poll interval/);
     }
 
-    // Live HTML uses v6a light palette and includes the agent status badge.
+    // The request panel owns generation status. Keep connection state out of the header.
     const liveHtml = await fetch(live.url + "/").then((r) => r.text());
-    assert.match(liveHtml, /--bg-chalk:#F7F7F5/);
-    assert.match(liveHtml, /id="agent-pill"/);
+    assert.doesNotMatch(liveHtml, /agent-pill|agent ready/);
+    assert.match(liveHtml, /id="gen-title"[^>]+role="status"/);
+    assert.match(liveHtml, /id="gen-variants"/);
     assert.match(liveHtml, /Ready to copy/);
     assert.doesNotMatch(liveHtml, /font-family:Geist/);
   } finally {
@@ -1389,14 +1390,21 @@ test("live multi-variant review stages temp files in liveDir, switches V1..V3, p
       body: JSON.stringify({ requestId: reqId2 }),
     });
 
+    const initial = await fetch(live.url + "/api/state").then((r) => r.json());
     const revBeforeEdit = run("list").revision;
     run("edit", {
       id: sample.id,
       base: revBeforeEdit,
-      operations: [update("title", { content: "Intermediate" })],
+      operations: [
+        update("screen", { height: 820 }),
+        update("title", { content: "Intermediate", y: 180 }),
+      ],
     });
     const stMid = await fetch(live.url + "/api/state").then((r) => r.json());
     assert.equal(stMid.activeRequest.status, "generating", "variants > 1 must wait for complete");
+    assert.ok(stMid.revision > initial.revision);
+    assert.deepEqual(stMid.views, initial.views, "intermediate edits must not move the preview");
+    assert.equal(stMid.activeRequest.submittedView, undefined);
 
     await fetch(live.url + "/api/agent/complete", {
       method: "POST",
