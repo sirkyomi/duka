@@ -18,7 +18,7 @@ Use this reference only when starting or managing the local live preview server 
 
 ## Attach the live return channel
 
-Start `"<engine>" live-wait` using your client's native non-blocking background command runner (for example `run_in_background: true` in Claude Code) or streaming watcher (with `--stream` if your client has a streaming monitor tool). `live-wait` connects to `.duka/live/session.json`, marks the browser badge as `agent ready`, automatically sends `POST /api/agent/ack` as soon as the user clicks **Send to agent**, prints the JSON feedback request to stdout, and exits cleanly so your client wakes you up. Never block the turn waiting for it, and never poll in a loop.
+Start `"<engine>" live-wait` using your client's native non-blocking background command runner (for example `run_in_background: true` in Claude Code) or streaming watcher (with `--stream` if your client has a streaming monitor tool). `live-wait` connects to `.duka/live/session.json`, enables **Send to agent** in the feedback panel, automatically sends `POST /api/agent/ack` as soon as the user clicks **Send to agent**, prints the JSON feedback request to stdout, and exits cleanly so your client wakes you up. Never block the turn waiting for it, and never poll in a loop.
 
 ## Handle `feedback` and `feedback-answer` events
 
@@ -32,4 +32,4 @@ When a background `live-wait` exits with `event: "feedback"` or `"feedback-answe
   - For `variants: 1`, optionally call `"<engine>" live-complete -` with `{"requestId":"...","summary":"..."}` (passing user text in JSON on stdin).
   - Reply with a brief summary, and immediately launch the next background `"<engine>" live-wait` so the user can send follow-up changes.
 - **Timeouts / closed:** If `event` is `"timeout"` or `"closed"`, stop quietly without retrying in a loop.
-- **Clients without background commands:** The browser shows `no agent` and switches the button to **Copy for chat**. Keep the live server running so pasting a single-variant request into chat triggers automatic review reload on disk edit; requests with `Variants: 2`–`4` include the `Request ID` and must still be completed with `"<engine>" live-complete -` (a plain disk edit will not enter review).
+- **Clients without background commands:** The browser switches the button to **Copy for chat**. Keep the live server running so pasting a single-variant request into chat triggers automatic review reload on disk edit; requests with `Variants: 2`–`4` include the `Request ID` and must still be completed with `"<engine>" live-complete -` (a plain disk edit will not enter review).

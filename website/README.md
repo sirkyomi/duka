@@ -13,7 +13,7 @@ npm run build
 npm run preview
 ```
 
-Visit the printed server address. For live editing run `npm run dev`. Test navigation, the four demo stages, the comparison slider with arrow keys, the package selector, copy buttons and reduced motion. Check narrow and wide layouts.
+Visit the printed server address. For live editing run `npm run dev`. Check the automatic Select, Sketch and Review cycle, pause and manual selection, video playback, copy buttons and reduced motion. Check narrow and wide layouts.
 
 ## GitHub Pages
 
@@ -24,4 +24,4 @@ The [workflow](../.github/workflows/pages.yml) builds and checks the site on pul
 3. After the site changes land on main and publication is authorized, set the repository Actions variable PUBLISH_PAGES to true and run the Website workflow on main. Future main pushes will deploy automatically while the variable remains true.
 4. Verify the deployment URL, assets, social preview, downloads and links. Setting the variable to false stops future automatic deployments. It does not remove a published site.
 
-The configuration targets https://duka.regbr.de/. Adjust site and base in astro.config.mjs together if the repository moves or a custom domain is used. The client bundles local Geist and IBM Plex Mono font files, with license files in public/licenses/.
+The configuration targets https://duka.regbr.de/. Adjust site and base in astro.config.mjs together if the repository moves or a custom domain is used. The client bundles local Plus Jakarta Sans, IBM Plex Sans and IBM Plex Mono font files, with license files in public/licenses/.

@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-version=v0.5.6
+version=v0.5.7
 case $(uname -s) in Linux) os=linux;; Darwin) os=darwin;; *) echo "Unsupported OS" >&2; exit 1;; esac
 case $(uname -m) in x86_64) arch=x64;; arm64|aarch64) arch=arm64;; *) echo "Unsupported CPU" >&2; exit 1;; esac
 case "$os-$arch" in

@@ -14,15 +14,15 @@
 @font-face{font-family:"IBM Plex Mono";src:url(data:font/woff2;base64,{{mono600}}) format("woff2");font-weight:600;font-style:normal}
   :root {
     color-scheme: light;
-    --bg-chalk:#F7F7F5; --bg-mat:#EAECEF; --bg-mineral:#FAFAFB; --bg-white:#FFFFFF;
-    --hairline:#E2E4E9; --hairline-strong:#D1D5DB;
-    --ink:#111113; --muted:#52525B;
-    --blue:#1D4ED8; --blue-tint:#EFF6FF; --blue-border:#93C5FD; --blue-beam:#3B82F6;
+    --bg-mat:#EEF1FF; --bg-mineral:#F6F7FF; --bg-white:#FFFFFF;
+    --hairline:#DFE3F3; --hairline-strong:#CCD2EA;
+    --ink:#191A2B; --muted:#555B73; --marker:#E4FA73;
+    --blue:#294BE8; --blue-tint:#EEF1FF; --blue-border:#ACBCFF;
     --pine:#0F5132; --pine-tint:#ECFDF3; --pine-border:#A7F3D0;
     --amber:#B45309; --amber-tint:#FEF3C7; --amber-border:#F59E0B;
     --crimson:#B91C1C;
     --shadow-ambient:0 8px 24px rgba(15,23,42,0.07);
-    --shadow-panel:0 12px 32px rgba(15,23,42,0.10);
+    --shadow-panel:0 2px 6px rgba(25,26,43,.05), 0 16px 40px rgba(35,44,106,.12);
     --font-sans:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
     --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,monospace;
   }
@@ -49,8 +49,12 @@
   }
   .topbar-right { flex:none; gap:8px }
   .brand {
-    font-size:16px; font-weight:700; letter-spacing:-0.5px; color:var(--ink);
+    font-size:22px; font-weight:700; letter-spacing:-1.2px; color:var(--ink);
     line-height:1; flex:none;
+  }
+  .brand::after {
+    content:""; display:inline-block; width:6px; height:6px; margin-left:3px;
+    background:var(--blue); border-radius:1px; transform:rotate(-12deg);
   }
   .bar-divider { width:1px; height:18px; background:var(--hairline); flex:none }
   .bar-project {
@@ -60,21 +64,10 @@
   .bar-count {
     font:400 12px/1.2 var(--font-mono); color:var(--muted); white-space:nowrap; flex:none;
   }
-  .agent-pill {
-    display:inline-flex; align-items:center; gap:6px;
-    padding:4px 9px; border-radius:999px;
-    background:var(--bg-mineral); border:1px solid var(--hairline);
-    color:var(--muted); font:600 11px/1.2 var(--font-mono); white-space:nowrap;
-  }
-  .agent-pill.connected {
-    background:var(--pine-tint); border-color:var(--pine-border); color:var(--pine);
-  }
-  .agent-dot { width:6px; height:6px; border-radius:50%; background:var(--hairline-strong); flex:none }
-  .agent-pill.connected .agent-dot { background:var(--pine) }
   .views-toggle {
     display:inline-flex; align-items:center; justify-content:center; gap:7px;
-    height:28px; padding:0 12px; border-radius:6px;
-    background:var(--bg-white); border:1px solid var(--hairline);
+    height:32px; padding:0 14px; border-radius:20px;
+    background:var(--bg-mineral); border:1px solid var(--hairline);
     color:var(--ink); font-size:12px; font-weight:600; line-height:1;
     transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
   }
@@ -243,12 +236,12 @@
     box-shadow:0 2px 8px rgba(15,23,42,0.08);
   }
   .hover-box {
-    position:absolute; z-index:12; border:1.5px dashed rgba(29,78,216,0.65);
-    background:rgba(29,78,216,0.04); border-radius:3px; pointer-events:none;
+    position:absolute; z-index:12; border:1.5px dashed rgba(41,75,232,0.65);
+    background:rgba(41,75,232,0.04); border-radius:3px; pointer-events:none;
   }
   .selection-box {
     position:absolute; border:1.5px solid var(--blue);
-    background:rgba(29,78,216,0.05); border-radius:2px;
+    background:rgba(41,75,232,0.05); border-radius:2px;
   }
   .selection-box .handle {
     position:absolute; width:7px; height:7px; background:var(--bg-white);
@@ -263,23 +256,23 @@
     padding:3px 8px; border-radius:4px;
     background:var(--blue); color:var(--bg-white);
     font:600 11px/1.25 var(--font-mono); white-space:nowrap;
-    box-shadow:0 4px 12px rgba(29,78,216,0.22);
+    box-shadow:0 4px 12px rgba(41,75,232,0.22);
   }
   .generating-box {
     position:absolute; border:1.5px solid var(--blue); border-radius:6px;
-    background:rgba(239,246,255,0.58);
-    box-shadow:0 0 0 3px rgba(59,130,246,0.14);
+    background:rgba(238,241,255,0.58);
+    box-shadow:0 0 0 3px rgba(41,75,232,0.14);
     overflow:visible;
   }
   .generating-clip { position:absolute; inset:0; border-radius:5px; overflow:hidden }
   .scan-beam {
     position:absolute; top:0; bottom:0; width:34%; left:-34%;
-    background:linear-gradient(90deg, rgba(59,130,246,0) 0%, rgba(59,130,246,0.28) 76%, rgba(29,78,216,0.75) 97%, rgba(59,130,246,0) 100%);
+    background:linear-gradient(90deg, rgba(41,75,232,0) 0%, rgba(41,75,232,0.28) 76%, rgba(41,75,232,0.75) 97%, rgba(41,75,232,0) 100%);
     animation:duka-scan 1.75s ease-in-out infinite;
   }
   @keyframes duka-scan {
-    0% { left:-36% }
-    100% { left:106% }
+    from { transform:translateX(0) }
+    to { transform:translateX(400%) }
   }
   .generating-pill {
     position:absolute; left:50%; bottom:-14px; transform:translateX(-50%);
@@ -330,48 +323,50 @@
   .tool-dock {
     position:relative; pointer-events:auto;
     display:inline-flex; align-items:center; gap:6px;
-    height:52px; max-width:100%; padding:0 10px;
-    background:var(--bg-white); border:1px solid var(--hairline-strong); border-radius:12px;
+    height:52px; max-width:100%; padding:0 8px;
+    background:var(--ink); border:1px solid var(--ink); border-radius:26px;
+    color:var(--bg-white);
     box-shadow:var(--shadow-panel);
     transition:opacity 140ms ease;
   }
-  .tool-dock.is-disabled { opacity:0.5; pointer-events:none }
+  .tool-dock :focus-visible { outline-color:var(--marker) }
+  .tool-dock.is-disabled { opacity:0.76; pointer-events:none }
   .dock-tools { display:inline-flex; align-items:center; gap:4px; flex:none }
-  .dock-divider { width:1px; height:24px; background:var(--hairline); margin:0 4px; flex:none }
+  .dock-divider { width:1px; height:24px; background:#444659; margin:0 4px; flex:none }
   .mode-btn {
     display:inline-flex; align-items:center; justify-content:center; gap:6px;
     height:34px; padding:0 11px;
-    background:transparent; border:1px solid transparent; border-radius:6px;
-    color:var(--ink); font-size:13px; font-weight:600; line-height:1; white-space:nowrap;
+    background:transparent; border:1px solid transparent; border-radius:18px;
+    color:inherit; font-size:13px; font-weight:600; line-height:1; white-space:nowrap;
     transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
   }
   .mode-btn svg { flex:none }
-  .mode-btn:hover:not(.active) { background:var(--bg-mineral) }
+  .mode-btn:hover:not(.active) { background:#353749 }
   .mode-btn.active {
-    background:var(--blue-tint); border-color:var(--blue-border); color:var(--blue);
+    background:var(--marker); color:var(--ink);
   }
 
   /* Variant slider (1-4) */
   .dock-variants { display:inline-flex; align-items:center; gap:8px; flex:none }
-  .dock-label { color:var(--muted); font-size:12px; font-weight:600; white-space:nowrap }
+  .dock-label { color:#DFE3F3; font-size:12px; font-weight:600; white-space:nowrap }
   .variant-slider-wrap { display:inline-flex; align-items:center; gap:8px }
   .variant-slider {
     --pct:0%;
     -webkit-appearance:none; appearance:none;
     width:76px; height:6px; border-radius:999px; cursor:pointer;
-    background:linear-gradient(to right, var(--ink) 0%, var(--ink) var(--pct), var(--hairline-strong) var(--pct), var(--hairline-strong) 100%);
+    background:linear-gradient(to right, var(--marker) var(--pct), #63667D var(--pct));
   }
   .variant-slider::-webkit-slider-thumb {
     -webkit-appearance:none; appearance:none;
     width:16px; height:16px; border-radius:50%;
-    background:var(--ink); border:2px solid var(--bg-white);
+    background:var(--marker); border:2px solid var(--ink);
     box-shadow:0 1px 4px rgba(15,23,42,0.35);
     transition:transform 120ms ease;
   }
   .variant-slider::-webkit-slider-thumb:hover { transform:scale(1.12) }
   .variant-slider::-moz-range-thumb {
     width:16px; height:16px; border-radius:50%;
-    background:var(--ink); border:2px solid var(--bg-white);
+    background:var(--marker); border:2px solid var(--ink);
     box-shadow:0 1px 4px rgba(15,23,42,0.35);
     transition:transform 120ms ease;
   }
@@ -379,34 +374,34 @@
   .variant-value {
     min-width:24px; height:26px; padding:0 6px;
     display:inline-grid; place-items:center;
-    background:var(--bg-mineral); border:1px solid var(--hairline); border-radius:6px;
-    color:var(--ink); font:600 12px/1 var(--font-mono);
+    background:#353749; border:1px solid transparent; border-radius:18px;
+    color:inherit; font:600 12px/1 var(--font-mono);
   }
 
   /* Zoom controls */
   .dock-zoom { display:inline-flex; align-items:center; gap:4px; flex:none }
   .dock-zoom-btn {
     height:30px; min-width:30px; padding:0; display:inline-grid; place-items:center;
-    background:var(--bg-white); border:1px solid var(--hairline); border-radius:6px;
-    color:var(--ink); font:600 14px/1 var(--font-mono);
+    background:transparent; border:1px solid transparent; border-radius:18px;
+    color:inherit; font:600 14px/1 var(--font-mono);
     transition:background 120ms ease, border-color 120ms ease;
   }
-  .dock-zoom-btn:hover:not(:disabled) { background:var(--bg-mineral); border-color:var(--hairline-strong) }
+  .dock-zoom-btn:hover:not(:disabled) { background:#353749 }
   .dock-zoom-pct {
     height:30px; min-width:52px; padding:0 7px; display:inline-grid; place-items:center;
-    background:var(--bg-white); border:1px solid var(--hairline); border-radius:6px;
-    color:var(--ink); font:600 12px/1 var(--font-mono); white-space:nowrap;
+    background:transparent; border:1px solid transparent; border-radius:18px;
+    color:inherit; font:600 12px/1 var(--font-mono); white-space:nowrap;
     transition:background 120ms ease, border-color 120ms ease;
   }
-  .dock-zoom-pct:hover:not(:disabled) { background:var(--bg-mineral); border-color:var(--hairline-strong) }
+  .dock-zoom-pct:hover:not(:disabled) { background:#353749 }
   .dock-fit-btn {
     height:30px; min-width:40px; padding:0 9px;
     display:inline-grid; place-items:center;
-    background:var(--bg-white); border:1px solid var(--hairline); border-radius:6px;
-    color:var(--ink); font:600 12px/1 var(--font-sans); white-space:nowrap;
+    background:transparent; border:1px solid transparent; border-radius:18px;
+    color:inherit; font:600 12px/1 var(--font-sans); white-space:nowrap;
     transition:background 120ms ease, border-color 120ms ease;
   }
-  .dock-fit-btn:hover:not(:disabled) { background:var(--bg-mineral); border-color:var(--hairline-strong) }
+  .dock-fit-btn:hover:not(:disabled) { background:#353749 }
 
   /* Minimap */
   .minimap {
@@ -428,14 +423,14 @@
   .mm-item.is-var-active { border-color:var(--pine); background:var(--pine-tint) }
   .mm-viewport {
     position:absolute; border:1.5px solid var(--blue); border-radius:4px;
-    background:rgba(29,78,216,0.06); pointer-events:none;
+    background:rgba(41,75,232,0.06); pointer-events:none;
   }
 
   /* Anchored feedback popover */
   .feedback-panel {
     position:absolute; top:16px; left:16px; width:320px; z-index:40;
     max-height:calc(100% - 104px); overflow-y:auto;
-    background:var(--bg-white); border:1px solid var(--hairline-strong); border-radius:12px;
+    background:var(--bg-white); border:1px solid var(--hairline-strong); border-radius:20px;
     padding:16px; box-shadow:var(--shadow-panel);
     transition:opacity 140ms ease;
   }
@@ -447,7 +442,7 @@
   }
   .node-chip {
     display:inline-flex; align-items:center; gap:6px;
-    padding:4px 10px; border-radius:6px; max-width:190px;
+    padding:5px 10px; border-radius:12px; max-width:190px;
     overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
     background:var(--blue-tint); border:1px solid var(--blue-border);
     color:var(--blue); font:600 12px/1.25 var(--font-mono);
@@ -463,7 +458,7 @@
     background:transparent; border:0; border-radius:6px; color:var(--muted);
   }
   .icon-close:hover { background:var(--bg-mineral); color:var(--ink) }
-  .panel-title { margin:0 0 10px; font-size:15px; font-weight:700; line-height:1.3; color:var(--ink) }
+  .panel-title { margin:0 0 10px; font-size:18px; letter-spacing:-.6px; font-weight:700; line-height:1.3; color:var(--ink) }
 
   .prompt-input {
     width:100%; min-height:84px; resize:vertical; padding:10px 12px;
@@ -476,7 +471,7 @@
   .effects-label { margin:12px 0 6px; color:var(--ink); font-size:12px; font-weight:600 }
   .effects-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px }
   .effect-btn {
-    padding:6px 4px; border-radius:6px; text-align:center;
+    padding:7px 4px; border-radius:16px; text-align:center;
     background:var(--bg-mineral); border:1px solid var(--hairline);
     color:var(--ink); font-size:12px; font-weight:500;
     transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
@@ -499,8 +494,8 @@
   .link-clear:hover { color:var(--ink); text-decoration:underline }
 
   .btn-primary {
-    padding:8px 14px; border-radius:8px; border:0;
-    background:var(--ink); color:var(--bg-white);
+    padding:9px 16px; border-radius:20px; border:0;
+    background:var(--blue); color:var(--bg-white);
     font-size:13px; font-weight:600; line-height:1.2; white-space:nowrap;
     transition:opacity 120ms ease, background 120ms ease;
   }
@@ -508,7 +503,7 @@
   .btn-primary:disabled { opacity:0.45; cursor:not-allowed }
   .btn-accept { background:var(--pine) }
   .btn-secondary {
-    padding:8px 13px; border-radius:8px;
+    padding:8px 13px; border-radius:20px;
     background:var(--bg-white); border:1px solid var(--hairline-strong);
     color:var(--ink); font-size:13px; font-weight:600; line-height:1.2; white-space:nowrap;
   }
@@ -527,10 +522,22 @@
     animation:duka-indeterminate 1.4s ease-in-out infinite;
   }
   @keyframes duka-indeterminate {
-    0% { left:-42% }
-    100% { left:100% }
+    from { transform:translateX(0) }
+    to { transform:translateX(340%) }
+  }
+  .gen-variants { display:flex; gap:8px; margin:14px 0 }
+  .gen-variants span {
+    display:flex; align-items:center; justify-content:center; gap:6px; flex:1;
+    height:38px; border-radius:8px; background:var(--blue-tint); color:var(--blue);
+    font:600 13px/1 var(--font-mono);
+  }
+  .gen-variants span::before {
+    content:""; width:12px; height:15px; border:1.5px solid currentColor; border-radius:3px;
+    background:linear-gradient(currentColor,currentColor) center 4px / 8px 1.5px no-repeat,
+               linear-gradient(currentColor,currentColor) 2px 8px / 5px 1.5px no-repeat;
   }
   .gen-summary-box {
+    overflow-wrap:anywhere;
     padding:12px; border-radius:8px;
     background:var(--bg-mineral); border:1px solid var(--hairline);
     font-size:13px; font-weight:500; color:var(--ink); line-height:1.45;
@@ -586,10 +593,11 @@
     position:relative; pointer-events:auto;
     display:flex; align-items:center; justify-content:space-between; gap:10px;
     width:fit-content; max-width:100%; padding:8px 12px;
-    background:var(--bg-white); border:1px solid var(--hairline-strong); border-radius:12px;
+    background:var(--bg-white); border:1px solid var(--hairline-strong); border-radius:20px;
     box-shadow:var(--shadow-panel);
     transition:opacity 140ms ease;
   }
+  .review-wrap.multi .review-bar { width:min(840px, 100%) }
   .review-info { display:flex; align-items:center; gap:8px; min-width:0; flex:1 }
   .review-divider { width:1px; height:22px; background:var(--hairline); flex:none }
   .review-variants { display:inline-flex; align-items:center; gap:4px; flex:none }
@@ -661,6 +669,28 @@
     box-shadow:0 8px 24px rgba(185,28,28,0.28);
   }
 
+  @keyframes tool-tap {
+    45% { transform:translateY(-2px) rotate(-10deg) scale(1.12) }
+    75% { transform:rotate(4deg) }
+  }
+  @keyframes panel-in {
+    0% { opacity:0; transform:scale(.48) }
+    55% { opacity:1 }
+    78% { transform:scale(1.015) }
+    100% { transform:scale(1) }
+  }
+  @keyframes page-lift {
+    0%, 60%, 100% { transform:none }
+    30% { transform:translateY(-3px) rotate(-6deg) }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mode-btn.active svg { animation:tool-tap 260ms ease-out }
+    .feedback-panel { animation:panel-in 340ms cubic-bezier(.2,.72,.24,1) }
+    .gen-variants.running span::before {
+      animation:page-lift 1.6s ease-in-out infinite;
+      animation-delay:calc(var(--index) * 150ms);
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .scan-beam { animation:none; left:0; width:100%; opacity:0.25 }
     .gen-progress-bar { animation:none; left:0; width:100% }
@@ -672,7 +702,7 @@
   }
 
   @media (max-width:700px) {
-    .bar-count, .topbar-right .bar-divider { display:none }
+    .bar-count { display:none }
     .views-toggle svg { display:none }
     .mode-btn span { display:none }
     .mode-btn { padding:0 9px; min-width:36px }
@@ -691,6 +721,7 @@
     .dock-divider { margin:0 2px }
     .dock-zoom-pct { display:none }
     .feedback-panel {
+      transform-origin:center bottom;
       position:absolute; left:10px!important; right:10px; bottom:10px; top:auto!important;
       width:auto; max-height:calc(100% - 20px); overflow-y:auto; z-index:40;
       border-radius:16px; padding:12px 16px 18px;
@@ -735,14 +766,12 @@
 <body class="is-canvas">
 <header class="topbar">
   <div class="topbar-left">
-    <span class="brand">duka.</span>
+    <span class="brand">duka</span>
     <span class="bar-divider" aria-hidden="true"></span>
     <span id="project-title" class="bar-project">{{project}}</span>
     <span id="view-count" class="bar-count"></span>
   </div>
   <div class="topbar-right">
-    <span id="agent-pill" class="agent-pill" title="No local agent is currently listening on this session."><span class="agent-dot" aria-hidden="true"></span><span id="agent-pill-text">no agent</span></span>
-    <span class="bar-divider" aria-hidden="true"></span>
     <button id="btn-views-toggle" class="views-toggle" type="button" aria-expanded="false" aria-controls="views-panel">
       <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M3 6h18"/><path d="M3 12h12"/><path d="M3 18h16"/>
@@ -842,9 +871,10 @@
     <div id="panel-generating" hidden>
       <div class="panel-top">
         <span id="gen-node-chip" class="node-chip"></span>
-        <span class="status-pill gen">Generating...</span>
+        <span id="gen-status" class="status-pill gen"></span>
       </div>
-      <h2 id="gen-title" class="panel-title">Agent is updating this region</h2>
+      <h2 id="gen-title" class="panel-title" role="status">Agent is updating this region</h2>
+      <div id="gen-variants" class="gen-variants" aria-hidden="true" hidden></div>
       <div class="gen-progress-track"><div class="gen-progress-bar"></div></div>
       <div class="gen-summary-box">
         <div id="gen-prompt-text"></div>
@@ -961,8 +991,6 @@ const MAX_ZOOM = 8;
 
 const projectTitle = document.querySelector("#project-title");
 const viewCount = document.querySelector("#view-count");
-const agentPill = document.querySelector("#agent-pill");
-const agentPillText = document.querySelector("#agent-pill-text");
 const btnViewsToggle = document.querySelector("#btn-views-toggle");
 const viewsPanel = document.querySelector("#views-panel");
 const btnViewsClose = document.querySelector("#btn-views-close");
@@ -1014,6 +1042,8 @@ const panelQuestion = document.querySelector("#panel-question");
 const panelTimeout = document.querySelector("#panel-timeout");
 const composeNodeChip = document.querySelector("#compose-node-chip");
 const genNodeChip = document.querySelector("#gen-node-chip");
+const genStatus = document.querySelector("#gen-status");
+const genVariants = document.querySelector("#gen-variants");
 const genTitleEl = document.querySelector("#gen-title");
 const questionNodeChip = document.querySelector("#question-node-chip");
 const questionMessageEl = document.querySelector("#question-message");
@@ -1368,13 +1398,8 @@ async function copyText(text) {
   ta.remove();
 }
 
-function renderAgentStatus() {
+function renderFeedbackActions() {
   const connected = Boolean(state.agentConnected);
-  agentPill.classList.toggle("connected", connected);
-  agentPillText.textContent = connected ? "agent ready" : "no agent";
-  agentPill.title = connected
-    ? "A local agent listener is connected and ready for live feedback."
-    : "No local agent is currently listening. Requests will copy for chat.";
   if (!busyAction) {
     sendBtn.textContent = connected ? "Send to agent" : "Copy for chat";
     sendAnswerBtn.textContent = connected ? "Send reply" : "Copy reply for chat";
@@ -1403,7 +1428,7 @@ function setVariantCount(count) {
   variantSlider.setAttribute("aria-valuenow", String(next));
   variantSlider.style.setProperty("--pct", ((next - 1) / 3) * 100 + "%");
   variantValueEl.textContent = String(next);
-  renderAgentStatus();
+  renderFeedbackActions();
 }
 
 function updateToolUI() {
@@ -1758,8 +1783,10 @@ function updateCompareFromClientX(clientX) {
 function positionFeedbackPanel() {
   if (feedbackPanel.hidden) return;
   if (isMobileSheet()) {
+    feedbackPanel.style.maxHeight = "";
     feedbackPanel.style.left = "";
     feedbackPanel.style.top = "";
+    feedbackPanel.style.transformOrigin = "";
     delete feedbackPanel.dataset.placement;
     return;
   }
@@ -1782,6 +1809,7 @@ function positionFeedbackPanel() {
   let left = vw - pw - pad;
   let top = pad;
   let placement = "right";
+  let anchorX = left, anchorY = top;
 
   if (item && shown && box && shown.width > 0 && shown.height > 0 && !item.el.hidden) {
     const sw = item.width * zoom;
@@ -1798,6 +1826,8 @@ function positionFeedbackPanel() {
     const tw = Math.max(0, tx2 - tx);
     const th = Math.max(0, ty2 - ty);
 
+    anchorX = tx + tw / 2;
+    anchorY = ty + th / 2;
     const spaceRight = vw - pad - (tx + tw + gap);
     const spaceLeft = tx - gap - pad;
     const spaceTop = ty - gap - pad;
@@ -1843,9 +1873,15 @@ function positionFeedbackPanel() {
     }
   }
 
-  feedbackPanel.style.left = Math.round(clamp(left, pad, Math.max(pad, vw - pad - pw))) + "px";
-  feedbackPanel.style.top = Math.round(clamp(top, pad, Math.max(pad, vh - bottomReserve - ph))) + "px";
+  left = Math.round(clamp(left, pad, Math.max(pad, vw - pad - pw)));
+  top = Math.round(clamp(top, pad, Math.max(pad, vh - bottomReserve - ph)));
+  feedbackPanel.style.left = left + "px";
+  feedbackPanel.style.top = top + "px";
   feedbackPanel.dataset.placement = placement;
+  // Grow from the edge closest to the selection, even near a viewport corner.
+  const ox = placement === "right" ? 0 : placement === "left" ? pw : clamp(anchorX - left, 0, pw);
+  const oy = placement === "bottom" ? 0 : placement === "top" ? ph : clamp(anchorY - top, 0, ph);
+  feedbackPanel.style.transformOrigin = ox + "px " + oy + "px";
 }
 
 function renderCanvas() {
@@ -2156,13 +2192,13 @@ function renderOverlays() {
   updatedBoxEl.hidden = true;
   updatedBoxEl.classList.remove("is-original");
   compareLayer.hidden = true;
-  feedbackPanel.hidden = true;
+  let showPanel = false;
   feedbackPanel.classList.remove("is-generating", "is-question");
   panelCompose.hidden = true;
   panelGenerating.hidden = true;
   panelQuestion.hidden = true;
   panelTimeout.hidden = true;
-  reviewWrap.hidden = true;
+  reviewWrap.hidden = req?.status !== "review" || !viewItems.has(activeViewId);
   hintEl.classList.remove("is-error");
   stageWrap.classList.remove("panel-open", "review-open");
   setDockState(true, false);
@@ -2190,38 +2226,46 @@ function renderOverlays() {
     const targetLabel = formatTargetLabel(req);
     const reqVariants = Number.isInteger(req.variants) ? req.variants : 1;
     setBoxRect(generatingBoxEl, box, view);
-    generatingLabelEl.textContent =
-      reqVariants > 1
-        ? `Generating ${reqVariants} variants`
-        : req.targetRegion
-          ? "Updating region"
-          : `Updating ${targetLabel}`;
+    const running = req.status === "generating";
+    const action = running ? "Generating" : "Queued";
+    const title = reqVariants > 1
+      ? `${action} ${reqVariants} variants`
+      : running ? "Updating selection" : "Waiting for agent";
+    generatingLabelEl.textContent = title;
 
     genNodeChip.textContent = targetLabel;
-    genTitleEl.textContent =
-      reqVariants > 1 ? `Creating ${reqVariants} variants` : "Agent is updating this region";
+    genStatus.textContent = running ? "In progress" : "Queued";
+    if (genTitleEl.textContent !== title) genTitleEl.textContent = title;
+    genVariants.hidden = reqVariants === 1;
+    genVariants.classList.toggle("running", running);
+    if (genVariants.childElementCount !== reqVariants) {
+      genVariants.replaceChildren();
+      for (let i = 0; i < reqVariants; i++) {
+        const slot = document.createElement("span");
+        slot.style.setProperty("--index", i);
+        slot.textContent = `V${i + 1}`;
+        genVariants.append(slot);
+      }
+    }
     genPromptText.textContent = req.prompt || "Applying requested adjustments.";
     const metaParts = [];
     if (req.quickEffects && req.quickEffects.length) metaParts.push(req.quickEffects.join(", "));
-    if (reqVariants > 1) metaParts.push(`${reqVariants} variants`);
     if (req.targetRegion) {
       metaParts.push("1 region");
     } else if (req.sketches && req.sketches.length) {
       metaParts.push(`${req.sketches.length} ${req.sketches.length === 1 ? "sketch" : "sketches"} attached`);
     }
-    genMetaText.textContent = metaParts.join("   ");
+    genMetaText.textContent = metaParts.join(", ");
+    genMetaText.hidden = !metaParts.length;
 
-    feedbackPanel.hidden = false;
+    showPanel = true;
     feedbackPanel.classList.add("is-generating");
     panelGenerating.hidden = false;
     stageWrap.classList.add("panel-open");
     setDockState(true, true);
-    hintEl.textContent =
-      reqVariants > 1
-        ? `Generating ${reqVariants} variants for the selected ${req.targetRegion ? "region" : "element"}. Live preview refreshes automatically.`
-        : req.status === "generating"
-          ? "Waiting for updated geometry from the local agent. Live preview refreshes automatically."
-          : `Waiting for local agent confirmation on ${targetLabel}.`;
+    hintEl.textContent = running
+      ? `${title}. Live preview refreshes automatically.`
+      : `Waiting for local agent confirmation on ${targetLabel}.`;
   } else if (req && req.status === "awaiting_input" && req.question && view && targetItem) {
     const q = req.question;
     const box = resolveTargetBox(view, req);
@@ -2329,8 +2373,8 @@ function renderOverlays() {
 
     sendAnswerBtn.disabled = busyAction;
     cancelQuestionBtn.disabled = busyAction;
-    renderAgentStatus();
-    feedbackPanel.hidden = false;
+    renderFeedbackActions();
+    showPanel = true;
     feedbackPanel.classList.add("is-question");
     panelQuestion.hidden = false;
     stageWrap.classList.add("panel-open");
@@ -2361,7 +2405,7 @@ function renderOverlays() {
         ? `No local agent confirmed the request. Copy the structured request below into your agent chat; the agent must submit the ${req.variants} variants via live-complete to open review.`
         : "No local agent confirmed the request. Copy the structured request below and paste it into your agent chat.";
     }
-    feedbackPanel.hidden = false;
+    showPanel = true;
     panelTimeout.hidden = false;
     stageWrap.classList.add("panel-open");
     setDockState(true, true);
@@ -2488,7 +2532,8 @@ function renderOverlays() {
     acceptBtn.title = reviewViewingOriginal ? "Pick a variant or Discard" : "";
     discardBtn.disabled = busyAction;
 
-    reviewWrap.hidden = false;
+    reviewWrap.classList.toggle("multi", canShowAll);
+    hintEl.textContent = "Review the updated preview, then accept or discard.";
     stageWrap.classList.add("review-open");
     setDockState(false, true);
   } else if (view && targetItem) {
@@ -2498,8 +2543,8 @@ function renderOverlays() {
       selectionBadgeEl.textContent = label;
       composeNodeChip.textContent = label;
       updateSketchStatus();
-      renderAgentStatus();
-      feedbackPanel.hidden = false;
+      renderFeedbackActions();
+      showPanel = true;
       panelCompose.hidden = false;
       stageWrap.classList.add("panel-open");
     } else if (selectedNode) {
@@ -2510,14 +2555,15 @@ function renderOverlays() {
         selectionBadgeEl.textContent = formatNodeId(box.id);
         composeNodeChip.textContent = formatNodeId(box.id);
         updateSketchStatus();
-        renderAgentStatus();
-        feedbackPanel.hidden = false;
+        renderFeedbackActions();
+        showPanel = true;
         panelCompose.hidden = false;
         stageWrap.classList.add("panel-open");
       }
     }
   }
 
+  feedbackPanel.hidden = !showPanel;
   renderSketches(baseView);
   renderHoverOverlay();
   updatePassThrough();
@@ -2539,7 +2585,7 @@ function applyServerState(next) {
   if (!state.activeRequest || state.activeRequest.id !== lastSubmissionCopiedId) {
     lastSubmissionCopiedId = null;
   }
-  renderAgentStatus();
+  renderFeedbackActions();
   syncCanvasItems();
   renderOverlays();
   syncCanvasItems();
@@ -2626,7 +2672,8 @@ async function submitFeedback() {
       sketches,
       manual,
     });
-    state.activeRequest = data.request;
+    // A fast agent can already have acknowledged via SSE before POST returns.
+    if (!state.activeRequest) state.activeRequest = data.request;
     sketches = [];
     if (manual) {
       try {
@@ -2648,7 +2695,7 @@ async function submitFeedback() {
   } finally {
     busyAction = false;
     sendBtn.disabled = false;
-    renderAgentStatus();
+    renderFeedbackActions();
   }
 }
 
@@ -2708,7 +2755,7 @@ async function submitQuestionAnswer() {
   cancelQuestionBtn.disabled = true;
   try {
     const data = await apiPost(`/api/feedback/${encodeURIComponent(req.id)}/answer`, payload);
-    state.activeRequest = data.request;
+    if (state.activeRequest === req) state.activeRequest = data.request;
     renderedQuestionId = null;
     questionDrafts.clear();
     if (manual) {
@@ -2732,7 +2779,7 @@ async function submitQuestionAnswer() {
     busyAction = false;
     sendAnswerBtn.disabled = false;
     cancelQuestionBtn.disabled = false;
-    renderAgentStatus();
+    renderFeedbackActions();
   }
 }
 
