@@ -1,7 +1,10 @@
-<h1 align="center">duka. Point it out. See it change.</h1>
+<h1 align="center">duka.</h1>
 
 <p align="center">
-  <img src="website/public/tools.webp" width="460" alt="duka’s pencil, cursor and speech bubble mascots">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/readme-hero-still.webp">
+    <img src="docs/images/readme-hero.gif" width="860" alt="Point it out. See it change. The duka website demo cycles through Select, Sketch and Review.">
+  </picture>
 </p>
 
 <p align="center">
