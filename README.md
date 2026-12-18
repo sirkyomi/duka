@@ -4,9 +4,9 @@
 
 **Point. Sketch. Ship live.** One slash command creates real `.duka` screens and opens live mode automatically. Click any element in your browser, sketch or write feedback, watch your AI agent update the files in place, and build from the exact revision you approve. Each screen stays editable in your project, even when you switch agents.
 
-[Quick start](#quick-start) · [Workflow](#your-first-design) · [What's new in v0.5.4](#whats-new-in-v054) · [Engine reference](skills/duka/references/engine.md) · [Troubleshooting](#troubleshooting)
+[Quick start](#quick-start) · [Workflow](#your-first-design) · [What's new in v0.5.5](#whats-new-in-v055) · [Engine reference](skills/duka/references/engine.md) · [Troubleshooting](#troubleshooting)
 
-> [Website](https://duka.regbr.de/) · [Download v0.5.4](https://github.com/Sirkyomi/duka/releases/tag/v0.5.4)
+> [Website](https://duka.regbr.de/) · [Download v0.5.5](https://github.com/Sirkyomi/duka/releases/tag/v0.5.5)
 
 ## Quick start
 
@@ -20,7 +20,7 @@ Use Git and Node.js 22.20+ with npm and npx. Run this in your terminal, choose y
 npx skills@latest add Sirkyomi/duka --skill duka -g
 ```
 
-The skill follows `main` and pins a released engine version (`v0.5.4`). **Migrating from an older two-skill setup?** Remove the retired setup skill in your agent's skill manager (or run `npx skills remove duka-init -g`) and run the single-skill command above — `/duka` now handles setup and live preview automatically. See [switching from an older installation](docs/installation.md#switch-from-an-older-installation).
+The skill follows `main` and pins a released engine version (`v0.5.5`). **Migrating from an older two-skill setup?** Remove the retired setup skill in your agent's skill manager (or run `npx skills remove duka-init -g`) and run the single-skill command above — `/duka` now handles setup and live preview automatically. See [switching from an older installation](docs/installation.md#switch-from-an-older-installation).
 
 [Supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) include Codex and Claude Code. If your client is missing or you prefer to skip `npx`, copy the complete [duka skill folder](https://github.com/Sirkyomi/duka/tree/main/skills/duka) into its skills directory. For OpenBot, import the `duka` skill with its scripts and references.
 
@@ -33,7 +33,7 @@ The skill follows `main` and pins a released engine version (`v0.5.4`). **Migrat
 On the first run, `/duka` automatically:
 
 1. Detects your OS and CPU architecture (`macOS` Apple silicon or Intel, `Linux x64` with glibc, or `Windows x64`).
-2. Downloads the matching `v0.5.4` engine archive over HTTPS (no GitHub login required) and verifies its SHA-256 checksum before extraction.
+2. Downloads the matching `v0.5.5` engine archive over HTTPS (no GitHub login required) and verifies its SHA-256 checksum before extraction.
 3. Initializes `.duka/project.json` in your project.
 4. Designs and renders your screens, runs layout/contrast and anti-slop checks, and launches the local live preview server (`http://127.0.0.1:<port>`) in the background.
 
@@ -50,7 +50,7 @@ Restart your agent and run `/duka` in your project to load the matching engine. 
 <details>
 <summary>Offline installation and manual downloads</summary>
 
-Copy the `skills/duka` folder from the same release. Download your archive and its matching `.sha256` file from [v0.5.4](https://github.com/Sirkyomi/duka/releases/tag/v0.5.4).
+Copy the `skills/duka` folder from the same release. Download your archive and its matching `.sha256` file from [v0.5.5](https://github.com/Sirkyomi/duka/releases/tag/v0.5.5).
 
 | Your machine | Artifact |
 | --- | --- |
@@ -77,11 +77,11 @@ For a graphical client, set the variable in its environment and restart it. The 
 
 </details>
 
-## What's new in v0.5.4
+## What's new in v0.5.5
 
-- **Embedded raster images (preview, export & CLI):** Embed self-contained raster images (`data:image/(png|jpeg|webp|gif);base64,...`) directly in `.duka` screens via `embedFile` on `edit`/`component` operations or the read-only `duka embed-image` CLI command (with path-traversal/symlink guards). Images render across `preview.png`, `overview.html`, and `duka live` with `cover`/`contain`/`fill` object-fit, rounded clipping, fills, strokes, and effects, and export cleanly in SVG, HTML, and JSX via the new `duka export` command (`examples/embedded-image.json` included as a ready-to-use sample).
-- **Validation, limits & memory safety:** Enforces strict MIME/magic-byte, structure/CRC/zlib, and full decode checks against corrupt or truncated images, with 1 MB per-image, 4 MB per-screen, and `1–4096 px` dimension limits. Raises the `duka live` request body limit to ~33 MiB for multi-variant reviews (returning a clean `413` on overflow) and caps the decode cache with a 32 MP LRU budget cleared after each render pass.
-- **Previous release highlights (`v0.5.3`):** Full-viewport infinite canvas in offline `overview.html` with the 52px signature dock, `Views on canvas` drawer, minimap, and responsive mobile controls.
+- **Leaner skill & lazy-loaded references:** `skills/duka/SKILL.md` is ~27% smaller and now loads references on demand in parallel once per session — promptless `/duka` skips design references (`engine.md` only for `list`/`system`, -57% start load), targeted revisions keep `engine.md`, `duka-anti-slop.md`, and `interface-review.md` plus only affected `better-*.md` files (-36%), and new screens load the full set (including `better-interface.md`).
+- **Extracted live-feedback protocol & context discipline:** Moves the live server startup, `live-wait`, `live-ask`, `live-complete`, `targetRegion`, and multi-variant handling into `skills/duka/references/live-feedback.md` (loaded only when needed). Adds guidance to batch `edit` operations and PNG checks, avoid reading generated `export.html`/`jsx`/`svg` or base64 assets into context, and start post-approval implementation in a fresh session when supported.
+- **Previous release highlights (`v0.5.4`):** Embedded raster images (`embedFile` / `duka embed-image`) across preview, live mode, and SVG/HTML/JSX export (`duka export`), strict validation/size limits, and ~33 MiB live request limit with 32 MP LRU decode cache.
 
 ## Your first design
 
@@ -186,7 +186,7 @@ node /path/to/duka/dist/duka.mjs edit /path/to/duka/examples/dashboard.json
 
 Open `.duka/previews/overview.html` in a browser to inspect embedded vector previews and bundled fonts offline (zoom, pan, `+`/`-`/`0`, arrow keys, `Escape` to return to overview). Individual PNGs are written to `.duka/previews/screens/`.
 
-For release maintainers: pushing the approved `v0.5.4` tag after merging to `main` triggers `.github/workflows/ci.yml` (`Engine/release`), which builds the platform packages and creates a GitHub draft release for final review and publication.
+For release maintainers: pushing the approved `v0.5.5` tag after merging to `main` triggers `.github/workflows/ci.yml` (`Engine/release`), which builds the platform packages and creates a GitHub draft release for final review and publication.
 
 ## Contributing
 
