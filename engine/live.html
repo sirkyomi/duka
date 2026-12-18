@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>{{project}} - Project overview</title>
+<title>{{project}} - Live canvas</title>
 <style>
 @font-face{font-family:"IBM Plex Sans";src:url(data:font/woff2;base64,{{sans400}}) format("woff2");font-weight:400;font-style:normal}
 @font-face{font-family:"IBM Plex Sans";src:url(data:font/woff2;base64,{{sans500}}) format("woff2");font-weight:500;font-style:normal}
@@ -28,21 +28,38 @@
   }
   * { box-sizing:border-box }
   body {
-    margin:0; overflow-x:clip; background:var(--bg-chalk); color:var(--ink);
+    margin:0; height:100dvh; overflow:hidden;
+    display:flex; flex-direction:column;
+    background:var(--bg-mat); color:var(--ink);
     font:400 15px/1.45 var(--font-sans); -webkit-font-smoothing:antialiased;
   }
   [hidden] { display:none!important }
   :focus-visible { outline:2px solid var(--blue); outline-offset:2px }
   button { color:inherit; font:inherit; cursor:pointer }
   textarea { color:inherit; font:inherit }
-  h1, .card-heading strong { overflow-wrap:anywhere }
 
-  header { background:var(--bg-chalk); border-bottom:1px solid var(--hairline) }
-  .shell { margin-inline:auto; width:min(calc(100% - 96px),1200px) }
-  header .shell { display:flex; align-items:center; justify-content:space-between; height:64px; gap:16px }
-  .brand { font-size:24px; font-weight:700; letter-spacing:-0.8px; color:var(--ink) }
-  .header-right { display:inline-flex; align-items:center; gap:12px }
-  .meta { color:var(--muted); font:600 12px/1.4 var(--font-mono) }
+  /* Top utility bar (44px) */
+  .topbar {
+    position:relative; z-index:45; flex:none; height:44px; padding:0 16px;
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    background:var(--bg-white); border-bottom:1px solid var(--hairline);
+  }
+  .topbar-left, .topbar-right {
+    display:flex; align-items:center; gap:10px; min-width:0;
+  }
+  .topbar-right { flex:none; gap:8px }
+  .brand {
+    font-size:16px; font-weight:700; letter-spacing:-0.5px; color:var(--ink);
+    line-height:1; flex:none;
+  }
+  .bar-divider { width:1px; height:18px; background:var(--hairline); flex:none }
+  .bar-project {
+    font-size:13px; font-weight:600; color:var(--ink); line-height:1.2;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;
+  }
+  .bar-count {
+    font:400 12px/1.2 var(--font-mono); color:var(--muted); white-space:nowrap; flex:none;
+  }
   .agent-pill {
     display:inline-flex; align-items:center; gap:6px;
     padding:4px 9px; border-radius:999px;
@@ -54,153 +71,138 @@
   }
   .agent-dot { width:6px; height:6px; border-radius:50%; background:var(--hairline-strong); flex:none }
   .agent-pill.connected .agent-dot { background:var(--pine) }
-  main { padding-bottom:36px }
-
-  .project-intro {
-    padding:40px 0 20px; margin-bottom:28px;
-    border-bottom:1px solid var(--hairline);
-  }
-  .project-label { margin:0 0 8px; color:var(--muted); font-size:13px; font-weight:600 }
-  .project-title-row {
-    display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap;
-  }
-  .project-intro h1 {
-    margin:0; font-size:52px; line-height:1.02; font-weight:700; letter-spacing:-2px; color:var(--ink);
-  }
-  .count { margin:0 0 6px; color:var(--muted); font:600 13px/1.3 var(--font-mono) }
-
-  .row { display:flex; gap:20px }
-  .row + .row { margin-top:20px }
-  .card {
-    display:flex; flex-direction:column; min-width:0; padding:0 12px 12px;
-    background:var(--bg-white); border:1px solid var(--hairline); border-radius:12px; text-align:left;
-    transition:border-color 140ms ease, box-shadow 140ms ease;
-  }
-  .card:hover { border-color:var(--blue-border); box-shadow:0 8px 24px rgba(15,23,42,0.06) }
-  .landscape { flex:684 1 0 }
-  .portrait { flex:340 1 0 }
-  .landscape:only-child { max-width:780px }
-  .portrait:only-child { max-width:390px }
-  .card-heading {
-    width:100%; min-height:66px; flex:auto; display:flex; align-items:center;
-    justify-content:space-between; padding:12px 6px; gap:12px;
-  }
-  .card-heading strong { display:block; font-size:16px; font-weight:700; line-height:1.25; color:var(--ink) }
-  .card-heading .meta { display:block; margin-top:3px }
-  .card-heading svg, .back svg { color:var(--blue); flex:none }
-  .card-art {
-    width:100%; height:min(36vw,440px); background:var(--bg-mat); padding:20px; border-radius:8px;
-    display:flex; align-items:center; justify-content:center; overflow:hidden;
-  }
-  .card-art img {
-    display:block; max-width:100%; max-height:100%; width:auto; height:auto; min-width:0; min-height:0; object-fit:contain;
-    background:var(--bg-white); border-radius:4px; box-shadow:0 4px 16px rgba(15,23,42,0.08);
-  }
-  .overview-hint { margin:20px 0 0; color:var(--muted); font-size:13px; font-weight:500 }
-
-  body.is-detail {
-    height:100dvh; overflow:hidden; background:var(--bg-mat);
-  }
-  body.is-detail > header { display:none }
-  body.is-detail main.shell {
-    width:100%; max-width:none; margin:0; padding:0; height:100dvh;
-  }
-  body.is-detail #detail {
-    display:flex; flex-direction:column; height:100dvh; padding:0;
-  }
-
-  #detail { padding:0 }
-  .detail-header {
-    position:relative; z-index:20; flex:none; height:44px; padding:0 16px;
-    display:flex; align-items:center; justify-content:space-between; gap:12px;
-    background:var(--bg-white); border-bottom:1px solid var(--hairline);
-  }
-  .detail-header-left {
-    display:flex; align-items:center; gap:12px; min-width:0; flex:1;
-  }
-  .detail-divider { width:1px; height:18px; background:var(--hairline); flex:none }
-  .back {
-    display:inline-flex; align-items:center; gap:6px; min-height:32px; flex:none;
-    background:transparent; border:0; padding:0; color:var(--blue); font-size:13px; font-weight:600;
-  }
-  .back:hover { text-decoration:underline }
-  .detail-header h1 {
-    margin:0; font-size:14px; font-weight:700; line-height:1.2; letter-spacing:-0.2px;
-    color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;
-  }
-  .detail-header .meta { font-size:12px; white-space:nowrap; flex:none }
-
-  .dock-wrap {
-    position:absolute; left:50%; bottom:16px; transform:translateX(-50%); z-index:30;
-    display:flex; flex-direction:column; align-items:center; gap:6px;
-    max-width:calc(100% - 24px); pointer-events:none;
-  }
-  .tool-dock {
-    position:relative; pointer-events:auto;
-    display:inline-flex; align-items:center; gap:10px;
-    max-width:100%; padding:7px 10px;
-    background:var(--bg-white); border:1px solid var(--hairline); border-radius:12px;
-    box-shadow:var(--shadow-panel);
-    transition:opacity 140ms ease;
-  }
-  .tool-dock.is-disabled { opacity:0.5; pointer-events:none }
-  .dock-tools { display:inline-flex; align-items:center; gap:4px; flex:none }
-  .dock-divider { width:1px; height:24px; background:var(--hairline); flex:none }
-  .dock-variants { display:inline-flex; align-items:center; gap:6px; flex:none }
-  .dock-label { color:var(--muted); font-size:12px; font-weight:600; white-space:nowrap }
-  .variant-group { display:inline-flex; align-items:center; gap:4px }
-  .variant-btn {
-    width:30px; height:30px; display:inline-grid; place-items:center; padding:0;
-    background:var(--bg-white); border:1px solid var(--hairline); border-radius:6px;
-    color:var(--ink); font:600 12px/1 var(--font-mono);
+  .views-toggle {
+    display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    height:28px; padding:0 12px; border-radius:6px;
+    background:var(--bg-white); border:1px solid var(--hairline);
+    color:var(--ink); font-size:12px; font-weight:600; line-height:1;
     transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
   }
-  .variant-btn:hover:not(.active) { border-color:var(--hairline-strong); background:var(--bg-mineral) }
-  .variant-btn.active { background:var(--ink); border-color:var(--ink); color:var(--bg-white) }
-  .mode-btn {
-    display:inline-flex; align-items:center; justify-content:center; gap:6px;
-    min-width:74px; padding:7px 13px;
-    background:transparent; border:1px solid transparent; border-radius:6px;
-    color:var(--ink); font-size:13px; font-weight:600; line-height:1;
-    transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
-  }
-  .mode-btn svg { flex:none }
-  .mode-btn:hover:not(.active) { background:var(--bg-mineral) }
-  .mode-btn.active {
+  .views-toggle svg { flex:none; color:currentColor }
+  .views-toggle:hover:not(.active) { background:var(--bg-mineral); border-color:var(--hairline-strong) }
+  .views-toggle.active {
     background:var(--blue-tint); border-color:var(--blue-border); color:var(--blue);
   }
 
-  .stage-wrap { position:relative; flex:1; min-height:0; width:100% }
+  /* Infinite canvas workspace */
+  .stage-wrap {
+    position:relative; flex:1; min-height:0; width:100%; overflow:hidden;
+    background:var(--bg-mat);
+  }
   .stage {
-    position:relative; z-index:10; width:100%; height:100%;
-    overflow:auto; touch-action:none; scrollbar-width:none; overscroll-behavior:contain;
-    scroll-padding-bottom:96px;
-    border:0; border-radius:0; background:var(--bg-mat);
+    position:absolute; inset:0; overflow:hidden; touch-action:none;
+    user-select:none; -webkit-user-select:none; outline:none;
+    background:var(--bg-mat);
   }
   .stage.mode-select { cursor:default }
   .stage.mode-sketch { cursor:crosshair }
-  .stage.can-pan.mode-select { cursor:grab }
-  .stage.dragging { cursor:grabbing; user-select:none }
-  .stage-inner {
-    display:grid; place-items:center; min-height:100%; min-width:100%;
-    padding:16px 16px 88px;
+  .stage.mode-pan { cursor:grab }
+  .stage.is-panning { cursor:grabbing }
+  #canvas-world {
+    position:absolute; inset:0;
+  }
+  .artboard {
+    position:absolute; top:0; left:0;
+    background:var(--bg-white); border-radius:6px;
+    box-shadow:var(--shadow-panel);
+    outline:1px solid var(--hairline-strong);
+  }
+  .artboard.portrait { border-radius:10px }
+  .artboard.variant-artboard { cursor:pointer; outline:1.5px solid var(--hairline-strong) }
+  .artboard.variant-artboard:hover { outline-color:var(--pine-border) }
+  .artboard.variant-artboard.is-active {
+    outline:2.5px solid var(--pine);
+    box-shadow:0 0 0 4px rgba(15,81,50,0.12), var(--shadow-panel);
+  }
+  .artboard > img.artboard-img {
+    display:block; width:100%; height:100%; border-radius:inherit;
+    pointer-events:none; user-select:none; -webkit-user-drag:none;
+  }
+  .stage.mode-pan .artboard,
+  .stage.is-panning .artboard { cursor:inherit }
+
+  /* Screen-space chrome for crisp labels at any zoom */
+  #canvas-chrome {
+    position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:10;
+  }
+  .ab-label {
+    position:absolute; top:0; left:0;
+    display:inline-flex; align-items:center; gap:8px;
+    transform-origin:0 100%; white-space:nowrap;
+  }
+  .ab-label-name { font-size:12px; font-weight:600; color:var(--ink); line-height:1.2 }
+  .ab-label-dim { font:400 11px/1.2 var(--font-mono); color:var(--muted) }
+  .ab-label-badge {
+    display:inline-flex; align-items:center; padding:2px 7px; border-radius:4px;
+    font:600 10px/1.2 var(--font-mono); white-space:nowrap;
+  }
+  .ab-label-badge.is-active-var {
+    background:var(--pine); color:var(--bg-white);
+  }
+  .ab-label-badge.is-var {
+    background:var(--bg-white); color:var(--ink); border:1px solid var(--hairline-strong);
+  }
+  .ab-label-summary {
+    font:500 11px/1.2 var(--font-sans); color:var(--muted);
+    max-width:260px; overflow:hidden; text-overflow:ellipsis;
   }
 
-  .canvas-frame {
-    position:relative; display:inline-block; line-height:0;
-    background:var(--bg-white); border-radius:6px; box-shadow:0 8px 28px rgba(15,23,42,0.09);
+  /* Views on canvas drawer */
+  .views-panel {
+    position:absolute; top:16px; left:16px; width:268px;
+    max-height:calc(100% - 112px); z-index:35;
+    display:flex; flex-direction:column;
+    background:var(--bg-white); border:1px solid var(--hairline-strong);
+    border-radius:10px; box-shadow:var(--shadow-panel);
   }
-  .canvas-frame img { display:block; pointer-events:none; user-select:none; border-radius:6px }
+  .views-panel-head {
+    flex:none; height:48px; padding:0 12px 0 16px;
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    border-bottom:1px solid var(--hairline);
+  }
+  .views-panel-title { margin:0; font-size:14px; font-weight:700; color:var(--ink); line-height:1.2 }
+  .views-list {
+    flex:1; min-height:0; overflow-y:auto; padding:10px;
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .view-row {
+    width:100%; min-height:54px; padding:9px 12px; border-radius:6px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    background:var(--bg-white); border:1px solid var(--hairline); text-align:left;
+    transition:background 120ms ease, border-color 120ms ease;
+  }
+  .view-row:hover:not(.active) { background:var(--bg-mineral); border-color:var(--hairline-strong) }
+  .view-row.active {
+    background:var(--blue-tint); border-color:var(--blue-border);
+  }
+  .view-row-info { min-width:0; display:flex; flex-direction:column; gap:2px }
+  .view-row-name {
+    font-size:13px; font-weight:600; color:var(--ink); line-height:1.25;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .view-row-dim { font:400 11px/1.2 var(--font-mono); color:var(--muted) }
+  .view-row-right { display:inline-flex; align-items:center; gap:6px; flex:none }
+  .view-row-ver { font:600 11px/1.2 var(--font-mono); color:var(--muted) }
+  .view-row.active .view-row-name,
+  .view-row.active .view-row-ver { color:var(--blue) }
+  .view-row-dot { width:7px; height:7px; border-radius:50%; background:var(--blue); flex:none }
+  .view-row-dot.is-review { background:var(--pine) }
+  .view-row-dot.is-question { background:var(--amber) }
+  .views-panel-foot {
+    flex:none; padding:2px 16px 14px; margin:0;
+    font-size:11px; font-weight:500; color:var(--muted); line-height:1.35;
+  }
 
+  /* Compare slider layer (mounted on active review artboard) */
   .compare-layer {
-    position:absolute; inset:0; z-index:15; pointer-events:none; user-select:none; border-radius:6px;
+    position:absolute; inset:0; z-index:15; pointer-events:none; user-select:none; border-radius:inherit;
   }
   .compare-before-clip {
-    position:absolute; inset:0; overflow:hidden; pointer-events:none; border-radius:6px;
+    position:absolute; inset:0; overflow:hidden; pointer-events:none; border-radius:inherit;
     background:var(--bg-white);
   }
   .compare-before-img {
-    position:absolute; top:0; left:0; display:block; pointer-events:none; user-select:none; border-radius:6px;
+    position:absolute; top:0; left:0; display:block; pointer-events:none; user-select:none; border-radius:inherit;
   }
   .compare-divider {
     position:absolute; top:0; bottom:0; left:50%; width:2px; margin-left:-1px;
@@ -229,7 +231,8 @@
     transform:translateX(10px);
   }
 
-  .overlay-layer { position:absolute; inset:0; pointer-events:none; user-select:none }
+  /* Element/region overlays (mounted on target artboard) */
+  .overlay-layer { position:absolute; inset:0; z-index:16; pointer-events:none; user-select:none }
   .sketch-layer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible }
   .sketch-badges { position:absolute; inset:0; pointer-events:none }
   .sketch-badge {
@@ -239,9 +242,8 @@
     color:var(--amber); font:600 11px/1.2 var(--font-mono); white-space:nowrap;
     box-shadow:0 2px 8px rgba(15,23,42,0.08);
   }
-
   .hover-box {
-    position:absolute; border:1.5px dashed rgba(29,78,216,0.65);
+    position:absolute; z-index:12; border:1.5px dashed rgba(29,78,216,0.65);
     background:rgba(29,78,216,0.04); border-radius:3px; pointer-events:none;
   }
   .selection-box {
@@ -263,7 +265,6 @@
     font:600 11px/1.25 var(--font-mono); white-space:nowrap;
     box-shadow:0 4px 12px rgba(29,78,216,0.22);
   }
-
   .generating-box {
     position:absolute; border:1.5px solid var(--blue); border-radius:6px;
     background:rgba(239,246,255,0.58);
@@ -288,7 +289,6 @@
     font:600 11px/1.25 var(--font-mono); white-space:nowrap;
     box-shadow:0 6px 16px rgba(15,23,42,0.18);
   }
-
   .generating-box.is-question {
     border-color:var(--amber-border);
     background:rgba(254,243,199,0.45);
@@ -321,18 +321,129 @@
     box-shadow:0 2px 8px rgba(15,23,42,0.08);
   }
 
+  /* Bottom dock (52px) */
+  .dock-wrap {
+    position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:30;
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    max-width:calc(100% - 24px); pointer-events:none;
+  }
+  .tool-dock {
+    position:relative; pointer-events:auto;
+    display:inline-flex; align-items:center; gap:6px;
+    height:52px; max-width:100%; padding:0 10px;
+    background:var(--bg-white); border:1px solid var(--hairline-strong); border-radius:12px;
+    box-shadow:var(--shadow-panel);
+    transition:opacity 140ms ease;
+  }
+  .tool-dock.is-disabled { opacity:0.5; pointer-events:none }
+  .dock-tools { display:inline-flex; align-items:center; gap:4px; flex:none }
+  .dock-divider { width:1px; height:24px; background:var(--hairline); margin:0 4px; flex:none }
+  .mode-btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    height:34px; padding:0 11px;
+    background:transparent; border:1px solid transparent; border-radius:6px;
+    color:var(--ink); font-size:13px; font-weight:600; line-height:1; white-space:nowrap;
+    transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  .mode-btn svg { flex:none }
+  .mode-btn:hover:not(.active) { background:var(--bg-mineral) }
+  .mode-btn.active {
+    background:var(--blue-tint); border-color:var(--blue-border); color:var(--blue);
+  }
+
+  /* Variant slider (1-4) */
+  .dock-variants { display:inline-flex; align-items:center; gap:8px; flex:none }
+  .dock-label { color:var(--muted); font-size:12px; font-weight:600; white-space:nowrap }
+  .variant-slider-wrap { display:inline-flex; align-items:center; gap:8px }
+  .variant-slider {
+    --pct:0%;
+    -webkit-appearance:none; appearance:none;
+    width:76px; height:6px; border-radius:999px; cursor:pointer;
+    background:linear-gradient(to right, var(--ink) 0%, var(--ink) var(--pct), var(--hairline-strong) var(--pct), var(--hairline-strong) 100%);
+  }
+  .variant-slider::-webkit-slider-thumb {
+    -webkit-appearance:none; appearance:none;
+    width:16px; height:16px; border-radius:50%;
+    background:var(--ink); border:2px solid var(--bg-white);
+    box-shadow:0 1px 4px rgba(15,23,42,0.35);
+    transition:transform 120ms ease;
+  }
+  .variant-slider::-webkit-slider-thumb:hover { transform:scale(1.12) }
+  .variant-slider::-moz-range-thumb {
+    width:16px; height:16px; border-radius:50%;
+    background:var(--ink); border:2px solid var(--bg-white);
+    box-shadow:0 1px 4px rgba(15,23,42,0.35);
+    transition:transform 120ms ease;
+  }
+  .variant-slider:disabled { cursor:not-allowed; opacity:0.6 }
+  .variant-value {
+    min-width:24px; height:26px; padding:0 6px;
+    display:inline-grid; place-items:center;
+    background:var(--bg-mineral); border:1px solid var(--hairline); border-radius:6px;
+    color:var(--ink); font:600 12px/1 var(--font-mono);
+  }
+
+  /* Zoom controls */
+  .dock-zoom { display:inline-flex; align-items:center; gap:4px; flex:none }
+  .dock-zoom-btn {
+    height:30px; min-width:30px; padding:0; display:inline-grid; place-items:center;
+    background:var(--bg-white); border:1px solid var(--hairline); border-radius:6px;
+    color:var(--ink); font:600 14px/1 var(--font-mono);
+    transition:background 120ms ease, border-color 120ms ease;
+  }
+  .dock-zoom-btn:hover:not(:disabled) { background:var(--bg-mineral); border-color:var(--hairline-strong) }
+  .dock-zoom-pct {
+    height:30px; min-width:52px; padding:0 7px; display:inline-grid; place-items:center;
+    background:var(--bg-white); border:1px solid var(--hairline); border-radius:6px;
+    color:var(--ink); font:600 12px/1 var(--font-mono); white-space:nowrap;
+    transition:background 120ms ease, border-color 120ms ease;
+  }
+  .dock-zoom-pct:hover:not(:disabled) { background:var(--bg-mineral); border-color:var(--hairline-strong) }
+  .dock-fit-btn {
+    height:30px; min-width:40px; padding:0 9px;
+    display:inline-grid; place-items:center;
+    background:var(--bg-white); border:1px solid var(--hairline); border-radius:6px;
+    color:var(--ink); font:600 12px/1 var(--font-sans); white-space:nowrap;
+    transition:background 120ms ease, border-color 120ms ease;
+  }
+  .dock-fit-btn:hover:not(:disabled) { background:var(--bg-mineral); border-color:var(--hairline-strong) }
+
+  /* Minimap */
+  .minimap {
+    position:absolute; right:16px; bottom:32px; width:168px; height:104px; z-index:25;
+    padding:8px; background:var(--bg-white); border:1px solid var(--hairline-strong);
+    border-radius:8px; box-shadow:var(--shadow-panel);
+  }
+  .minimap-mat {
+    position:relative; width:100%; height:100%;
+    background:var(--bg-mat); border-radius:4px; overflow:hidden; cursor:pointer;
+    touch-action:none;
+  }
+  .mm-item {
+    position:absolute; background:var(--bg-white);
+    border:1px solid var(--hairline); border-radius:0;
+    pointer-events:none;
+  }
+  .mm-item.active { border-color:var(--blue-border) }
+  .mm-item.is-var-active { border-color:var(--pine); background:var(--pine-tint) }
+  .mm-viewport {
+    position:absolute; border:1.5px solid var(--blue); border-radius:4px;
+    background:rgba(29,78,216,0.06); pointer-events:none;
+  }
+
+  /* Anchored feedback popover */
   .feedback-panel {
-    position:absolute; top:20px; right:20px; width:320px; z-index:40;
-    max-height:calc(100% - 108px); overflow-y:auto;
-    background:var(--bg-white); border:1px solid var(--hairline); border-radius:12px;
-    padding:18px; box-shadow:var(--shadow-panel);
+    position:absolute; top:16px; left:16px; width:320px; z-index:40;
+    max-height:calc(100% - 104px); overflow-y:auto;
+    background:var(--bg-white); border:1px solid var(--hairline-strong); border-radius:12px;
+    padding:16px; box-shadow:var(--shadow-panel);
     transition:opacity 140ms ease;
   }
   .feedback-panel.is-generating { border-color:var(--blue-border) }
-  .feedback-panel.is-question { border-color:var(--amber-border); width:360px; max-width:calc(100% - 40px) }
+  .feedback-panel.is-question { border-color:var(--amber-border); width:360px; max-width:calc(100% - 32px) }
   .sheet-handle { display:none }
   .panel-top {
-    display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:14px;
+    display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px;
   }
   .node-chip {
     display:inline-flex; align-items:center; gap:6px;
@@ -348,24 +459,24 @@
   .status-pill.gen { background:var(--blue-tint); color:var(--blue) }
   .status-pill.warn { background:var(--amber-tint); color:var(--amber); border:1px solid var(--amber-border) }
   .icon-close {
-    width:28px; height:28px; display:grid; place-items:center;
+    width:28px; height:28px; display:grid; place-items:center; padding:0;
     background:transparent; border:0; border-radius:6px; color:var(--muted);
   }
   .icon-close:hover { background:var(--bg-mineral); color:var(--ink) }
-  .panel-title { margin:0 0 12px; font-size:16px; font-weight:700; line-height:1.3; color:var(--ink) }
+  .panel-title { margin:0 0 10px; font-size:15px; font-weight:700; line-height:1.3; color:var(--ink) }
 
   .prompt-input {
-    width:100%; min-height:92px; resize:vertical; padding:11px 12px;
+    width:100%; min-height:84px; resize:vertical; padding:10px 12px;
     background:var(--bg-mineral); border:1px solid var(--hairline); border-radius:8px;
     color:var(--ink); font-size:13px; line-height:1.45;
   }
   .prompt-input:focus { outline:none; border-color:var(--blue); background:var(--bg-white) }
   .prompt-input::placeholder { color:var(--muted) }
 
-  .effects-label { margin:14px 0 8px; color:var(--ink); font-size:12px; font-weight:600 }
+  .effects-label { margin:12px 0 6px; color:var(--ink); font-size:12px; font-weight:600 }
   .effects-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px }
   .effect-btn {
-    padding:7px 4px; border-radius:6px; text-align:center;
+    padding:6px 4px; border-radius:6px; text-align:center;
     background:var(--bg-mineral); border:1px solid var(--hairline);
     color:var(--ink); font-size:12px; font-weight:500;
     transition:background 120ms ease, border-color 120ms ease, color 120ms ease;
@@ -375,7 +486,7 @@
     background:var(--blue-tint); border-color:var(--blue-border); color:var(--blue); font-weight:600;
   }
 
-  .panel-divider { height:1px; background:var(--hairline); margin:16px 0 14px }
+  .panel-divider { height:1px; background:var(--hairline); margin:14px 0 12px }
   .panel-footer { display:flex; align-items:center; justify-content:space-between; gap:10px }
   .sketch-status {
     display:inline-flex; align-items:center; gap:6px;
@@ -388,7 +499,7 @@
   .link-clear:hover { color:var(--ink); text-decoration:underline }
 
   .btn-primary {
-    padding:9px 16px; border-radius:8px; border:0;
+    padding:8px 14px; border-radius:8px; border:0;
     background:var(--ink); color:var(--bg-white);
     font-size:13px; font-weight:600; line-height:1.2; white-space:nowrap;
     transition:opacity 120ms ease, background 120ms ease;
@@ -397,14 +508,14 @@
   .btn-primary:disabled { opacity:0.45; cursor:not-allowed }
   .btn-accept { background:var(--pine) }
   .btn-secondary {
-    padding:8px 14px; border-radius:8px;
+    padding:8px 13px; border-radius:8px;
     background:var(--bg-white); border:1px solid var(--hairline-strong);
     color:var(--ink); font-size:13px; font-weight:600; line-height:1.2; white-space:nowrap;
   }
   .btn-secondary:hover:not(:disabled) { background:var(--bg-mineral) }
   .btn-secondary:disabled { opacity:0.5; cursor:not-allowed }
 
-  .compose-caption { margin:10px 0 0; color:var(--muted); font-size:11px; line-height:1.4 }
+  .compose-caption { margin:8px 0 0; color:var(--muted); font-size:11px; line-height:1.4 }
 
   .gen-progress-track {
     position:relative; height:3px; border-radius:999px;
@@ -425,7 +536,7 @@
     font-size:13px; font-weight:500; color:var(--ink); line-height:1.45;
   }
   .gen-summary-meta {
-    margin-top:10px; color:var(--muted); font:600 11px/1.3 var(--font-mono);
+    margin-top:8px; color:var(--muted); font:600 11px/1.3 var(--font-mono);
   }
   .gen-note { color:var(--muted); font-size:12px; line-height:1.4 }
 
@@ -457,7 +568,7 @@
   }
   .question-input:focus { outline:none; border-color:var(--blue); background:var(--bg-white) }
   .question-input::placeholder { color:var(--muted) }
-  .question-input.is-single { min-height:84px }
+  .question-input.is-single { min-height:80px }
 
   .fallback-copy-box {
     margin:10px 0 0; padding:10px; border-radius:8px; max-height:124px; overflow:auto;
@@ -465,16 +576,17 @@
     color:var(--ink); font:400 11px/1.45 var(--font-mono); white-space:pre-wrap;
   }
 
+  /* Review bar */
   .review-wrap {
-    position:absolute; left:50%; bottom:16px; transform:translateX(-50%); z-index:30;
+    position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:30;
     display:flex; flex-direction:column; align-items:center; gap:6px;
-    width:min(calc(100% - 24px), 840px); pointer-events:none;
+    width:min(calc(100% - 24px), 980px); pointer-events:none;
   }
   .review-bar {
     position:relative; pointer-events:auto;
     display:flex; align-items:center; justify-content:space-between; gap:10px;
     width:fit-content; max-width:100%; padding:8px 12px;
-    background:var(--bg-white); border:1px solid var(--hairline); border-radius:12px;
+    background:var(--bg-white); border:1px solid var(--hairline-strong); border-radius:12px;
     box-shadow:var(--shadow-panel);
     transition:opacity 140ms ease;
   }
@@ -509,7 +621,7 @@
     background:var(--ink); border-color:var(--ink); color:var(--bg-white);
   }
   .review-compare-btn svg { flex:none }
-  .review-compare-row { display:inline-flex; align-items:center; gap:10px; min-width:0; flex:1 }
+  .review-compare-row { display:inline-flex; align-items:center; gap:8px; min-width:0; flex:1 }
   .review-summary {
     color:var(--ink); font:600 12px/1.3 var(--font-mono);
     overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;
@@ -542,7 +654,7 @@
     margin:0;
   }
   .hint.is-error {
-    position:fixed; left:50%; bottom:84px; transform:translateX(-50%); z-index:45;
+    position:fixed; left:50%; bottom:84px; transform:translateX(-50%); z-index:50;
     width:auto; height:auto; overflow:visible; clip-path:none; white-space:normal;
     max-width:min(calc(100% - 32px), 480px); padding:8px 14px; border-radius:8px;
     background:var(--crimson); color:var(--bg-white); font-size:12px; font-weight:600;
@@ -554,30 +666,32 @@
     .gen-progress-bar { animation:none; left:0; width:100% }
   }
 
-  @media (max-width:760px) {
-    .shell { width:calc(100% - 32px) }
-    .project-intro { padding:24px 0 16px; margin-bottom:20px }
-    .project-intro h1 { font-size:38px; letter-spacing:-1.4px }
-    .row { display:grid; grid-template-columns:minmax(0,1fr) }
-    .card:only-child { max-width:none }
-    .card-art { height:210px; padding:12px }
-    .portrait .card-art { height:260px }
-    .detail-header { padding:0 12px }
+  @media (max-width:860px) {
+    .minimap { display:none }
+    .dock-zoom-btn { display:none }
+  }
+
+  @media (max-width:700px) {
+    .bar-count, .topbar-right .bar-divider { display:none }
+    .views-toggle svg { display:none }
+    .mode-btn span { display:none }
+    .mode-btn { padding:0 9px; min-width:36px }
+    .dock-label { display:none }
+    .variant-slider { width:60px }
     .review-bar { gap:8px; padding:8px 10px }
-    .review-summary { max-width:140px }
+    .review-summary { max-width:120px }
   }
 
   @media (max-width:640px) {
-    .detail-header-left { gap:8px }
-    .stage-inner { padding:8px 8px 92px }
-    .stage-wrap.review-open .stage-inner { padding-bottom:196px }
+    .views-panel { left:12px; right:12px; width:auto; top:12px; max-height:calc(100% - 104px) }
     .compare-label-before { left:10px; transform:none }
     .compare-label-after { right:10px; left:auto; transform:none }
-    .dock-wrap { bottom:16px; width:calc(100% - 20px); max-width:none }
-    .tool-dock { width:100%; justify-content:space-between; padding:8px 10px }
-    .mode-btn { min-width:60px; padding:7px 10px; font-size:12px }
+    .dock-wrap { bottom:12px; width:calc(100% - 20px); max-width:none }
+    .tool-dock { width:100%; justify-content:space-between; padding:0 8px; gap:4px }
+    .dock-divider { margin:0 2px }
+    .dock-zoom-pct { display:none }
     .feedback-panel {
-      position:absolute; left:10px; right:10px; bottom:10px; top:auto;
+      position:absolute; left:10px!important; right:10px; bottom:10px; top:auto!important;
       width:auto; max-height:calc(100% - 20px); overflow-y:auto; z-index:40;
       border-radius:16px; padding:12px 16px 18px;
       box-shadow:var(--shadow-panel);
@@ -588,269 +702,281 @@
       border-radius:999px; background:var(--hairline-strong);
     }
     .effects-label { display:none }
-    .effects-grid { margin-top:12px }
+    .effects-grid { margin-top:10px }
     .panel-divider { display:none }
-    .panel-footer { flex-direction:column; align-items:stretch; margin-top:14px }
-    .panel-footer .btn-primary { width:100%; padding:12px 16px; font-size:14px }
-    .compose-caption { text-align:center; margin-top:10px }
-    .review-wrap { bottom:16px; width:calc(100% - 20px); max-width:none }
+    .panel-footer { flex-direction:column; align-items:stretch; margin-top:12px }
+    .panel-footer .btn-primary { width:100%; padding:11px 16px; font-size:14px }
+    .compose-caption { text-align:center; margin-top:8px }
+    .review-wrap { bottom:12px; width:calc(100% - 20px); max-width:none }
     .review-bar {
-      width:100%; flex-direction:column; align-items:stretch; gap:10px; padding:12px;
+      width:100%; flex-direction:column; align-items:stretch; gap:8px; padding:10px;
       border-radius:14px;
     }
-    .review-info { flex-direction:column; align-items:stretch; gap:10px }
+    .review-info { flex-direction:column; align-items:stretch; gap:8px }
     .review-divider { display:none }
     .review-variants { display:grid; grid-template-columns:repeat(auto-fit,minmax(0,1fr)); gap:6px; width:100% }
-    .review-variant-btn { width:100%; min-width:0; height:36px }
-    .review-compare-row { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100% }
-    .review-compare-btn { height:34px; padding:0 12px }
-    .review-summary { max-width:none; text-align:right; font-size:11px }
+    .review-variant-btn { width:100%; min-width:0; height:34px }
+    .review-compare-row { display:flex; align-items:center; flex-wrap:wrap; gap:6px; width:100% }
+    .review-compare-btn { height:32px; padding:0 10px }
+    .review-summary { max-width:none; font-size:11px; flex:1; text-align:right }
     .review-summary:empty { display:none }
     .review-actions {
       display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%;
-      padding-top:10px; border-top:1px solid var(--hairline);
+      padding-top:8px; border-top:1px solid var(--hairline);
     }
-    .review-actions button { width:100%; padding:10px 12px }
+    .review-actions button { width:100%; padding:9px 12px }
     .pass-through-hint { display:none }
-  }
-
-  @media (max-width:440px) {
-    .tool-dock { gap:6px; padding:7px 8px }
-    .dock-variants { gap:4px }
-    .dock-label { font-size:11px }
-    .mode-btn { min-width:52px; padding:7px 9px; font-size:12px }
-    .mode-btn svg { display:none }
-    .variant-btn { width:26px; height:26px; font-size:11px }
   }
 </style>
 <!--
 {{licenses}}
 -->
 </head>
-<body>
-<header>
-  <div class="shell">
+<body class="is-canvas">
+<header class="topbar">
+  <div class="topbar-left">
     <span class="brand">duka.</span>
-    <span class="header-right">
-      <span id="agent-pill" class="agent-pill" title="No local agent is currently listening on this session."><span class="agent-dot" aria-hidden="true"></span><span id="agent-pill-text">no agent</span></span>
-      <span class="meta">overview.html</span>
-    </span>
+    <span class="bar-divider" aria-hidden="true"></span>
+    <span id="project-title" class="bar-project">{{project}}</span>
+    <span id="view-count" class="bar-count"></span>
+  </div>
+  <div class="topbar-right">
+    <span id="agent-pill" class="agent-pill" title="No local agent is currently listening on this session."><span class="agent-dot" aria-hidden="true"></span><span id="agent-pill-text">no agent</span></span>
+    <span class="bar-divider" aria-hidden="true"></span>
+    <button id="btn-views-toggle" class="views-toggle" type="button" aria-expanded="false" aria-controls="views-panel">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 6h18"/><path d="M3 12h12"/><path d="M3 18h16"/>
+      </svg>
+      <span>Views</span>
+    </button>
   </div>
 </header>
-<main class="shell">
-<section id="overview" aria-labelledby="project-title">
-  <div class="project-intro">
-    <p class="project-label">Project overview</p>
-    <div class="project-title-row">
-      <h1 id="project-title">{{project}}</h1>
-      <p id="view-count" class="count"></p>
-    </div>
-  </div>
-  <div id="cards-root"></div>
-  <p class="overview-hint">Open any view to inspect at full size, select elements, sketch notes, and request live changes.</p>
-</section>
 
-<section id="detail" hidden aria-labelledby="view-title">
-  <div class="detail-header">
-    <div class="detail-header-left">
-      <button class="back" type="button">
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>
+<section id="canvas-view" class="stage-wrap" aria-label="Live infinite canvas">
+  <div id="canvas-stage" class="stage mode-select" tabindex="0" role="region" aria-label="Interactive live canvas" aria-describedby="hint keyboard-help">
+    <div id="canvas-world"></div>
+    <div id="canvas-chrome" aria-hidden="true"></div>
+  </div>
+
+  <aside id="views-panel" class="views-panel" hidden aria-label="Views on canvas">
+    <div class="views-panel-head">
+      <h2 class="views-panel-title">Views on canvas</h2>
+      <button id="btn-views-close" class="icon-close" type="button" aria-label="Close views panel">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
         </svg>
-        Overview
       </button>
-      <span class="detail-divider" aria-hidden="true"></span>
-      <h1 id="view-title"></h1>
     </div>
-    <div id="view-size" class="meta"></div>
+    <div id="views-list" class="views-list"></div>
+    <p class="views-panel-foot">Click a view to center it on the canvas.</p>
+  </aside>
+
+  <div id="dock-wrap" class="dock-wrap">
+    <div id="tool-dock" class="tool-dock" role="toolbar" aria-label="Design tools">
+      <div class="dock-tools" role="group" aria-label="Interaction mode">
+        <button id="mode-select" class="mode-btn active" type="button" aria-pressed="true" title="Select (V)">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></svg>
+          <span>Select</span>
+        </button>
+        <button id="mode-sketch" class="mode-btn" type="button" aria-pressed="false" title="Sketch (S)">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+          <span>Sketch</span>
+        </button>
+        <button id="mode-pan" class="mode-btn" type="button" aria-pressed="false" title="Pan (H or hold Space)">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+          </svg>
+          <span>Pan</span>
+        </button>
+      </div>
+      <span class="dock-divider" aria-hidden="true"></span>
+      <div class="dock-variants" role="group" aria-label="Number of variants">
+        <label class="dock-label" for="variant-slider">Variants</label>
+        <div id="variant-group" class="variant-slider-wrap">
+          <input id="variant-slider" class="variant-slider" type="range" min="1" max="4" step="1" value="1" aria-label="Number of variants" aria-valuemin="1" aria-valuemax="4" aria-valuenow="1">
+          <span id="variant-value" class="variant-value" aria-live="polite">1</span>
+        </div>
+      </div>
+      <span class="dock-divider" aria-hidden="true"></span>
+      <div class="dock-zoom" role="group" aria-label="Zoom controls">
+        <button id="btn-zoom-out" class="dock-zoom-btn" type="button" aria-label="Zoom out">-</button>
+        <button id="btn-zoom-pct" class="dock-zoom-pct" type="button" aria-label="Reset zoom to 100%" title="Reset to 100% (1)">100%</button>
+        <button id="btn-zoom-in" class="dock-zoom-btn" type="button" aria-label="Zoom in">+</button>
+        <button id="btn-zoom-fit" class="dock-fit-btn" type="button" aria-label="Fit all views" title="Fit all views (0)">Fit</button>
+      </div>
+    </div>
+    <span id="dock-pass-hint" class="pass-through-hint" aria-hidden="true">Hold Shift to pass through dock</span>
   </div>
 
-  <div id="stage-wrap" class="stage-wrap">
-    <div class="stage mode-select" tabindex="0" role="region" aria-label="Interactive design preview" aria-describedby="hint keyboard-help">
-      <div class="stage-inner">
-        <div id="canvas-frame" class="canvas-frame">
-          <img id="active-image" alt="" draggable="false">
-          <div id="compare-layer" class="compare-layer" hidden>
-            <div id="compare-before-clip" class="compare-before-clip">
-              <img id="compare-before-image" class="compare-before-img" alt="" draggable="false">
-            </div>
-            <div id="compare-divider" class="compare-divider">
-              <button id="compare-handle" class="compare-handle" type="button" role="slider" aria-label="Compare original and variant" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18-6-6 6-6"/><path d="m15 6 6 6-6 6"/></svg>
-              </button>
-            </div>
-            <span id="compare-label-before" class="compare-label compare-label-before">Original</span>
-            <span id="compare-label-after" class="compare-label compare-label-after">V1</span>
-          </div>
-          <div id="overlay-layer" class="overlay-layer">
-            <div id="hover-box" class="hover-box" hidden></div>
-            <div id="selection-box" class="selection-box" hidden>
-              <span class="handle handle-tl"></span>
-              <span class="handle handle-tr"></span>
-              <span class="handle handle-bl"></span>
-              <span class="handle handle-br"></span>
-              <span id="selection-badge" class="node-badge"></span>
-            </div>
-            <div id="generating-box" class="generating-box" hidden>
-              <div class="generating-clip"><div class="scan-beam"></div></div>
-              <div class="generating-pill"><span id="generating-label"></span></div>
-            </div>
-            <div id="updated-box" class="updated-box" hidden>
-              <div id="updated-pill" class="updated-pill">Updated</div>
-            </div>
-            <svg id="sketch-layer" class="sketch-layer" aria-hidden="true"></svg>
-            <div id="sketch-badges" class="sketch-badges"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div id="dock-wrap" class="dock-wrap">
-      <div id="tool-dock" class="tool-dock" role="toolbar" aria-label="Design tools">
-        <div class="dock-tools" role="group" aria-label="Interaction mode">
-          <button id="mode-select" class="mode-btn active" type="button" aria-pressed="true">
-            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 4 7.07 17 2.51-7.39L21 11.07z"/></svg>
-            Select
-          </button>
-          <button id="mode-sketch" class="mode-btn" type="button" aria-pressed="false">
-            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-            Sketch
-          </button>
-        </div>
-        <span class="dock-divider" aria-hidden="true"></span>
-        <div class="dock-variants" role="group" aria-label="Number of variants">
-          <span class="dock-label">Variants</span>
-          <div id="variant-group" class="variant-group">
-            <button type="button" class="variant-btn active" data-variants="1" aria-pressed="true">1</button>
-            <button type="button" class="variant-btn" data-variants="2" aria-pressed="false">2</button>
-            <button type="button" class="variant-btn" data-variants="3" aria-pressed="false">3</button>
-            <button type="button" class="variant-btn" data-variants="4" aria-pressed="false">4</button>
-          </div>
-        </div>
-      </div>
-      <span id="dock-pass-hint" class="pass-through-hint" aria-hidden="true">Hold Shift to pass through dock</span>
-    </div>
-
-    <aside id="feedback-panel" class="feedback-panel" hidden aria-label="Element feedback">
-      <div class="sheet-handle" aria-hidden="true"></div>
-
-      <div id="panel-compose">
-        <div class="panel-top">
-          <span id="compose-node-chip" class="node-chip"></span>
-          <button id="panel-close" class="icon-close" type="button" aria-label="Close panel">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-          </button>
-        </div>
-        <h2 class="panel-title">Request a change</h2>
-        <textarea id="prompt-input" class="prompt-input" placeholder="Describe the change you want..."></textarea>
-        <div class="effects-label">Quick effects</div>
-        <div class="effects-grid" id="effects-grid">
-          <button type="button" class="effect-btn" data-effect="Layout">Layout</button>
-          <button type="button" class="effect-btn" data-effect="Spacing">Spacing</button>
-          <button type="button" class="effect-btn" data-effect="Contrast">Contrast</button>
-          <button type="button" class="effect-btn" data-effect="Copy">Copy</button>
-        </div>
-        <div class="panel-divider"></div>
-        <div class="panel-footer">
-          <div id="sketch-status" class="sketch-status"></div>
-          <button id="send-btn" class="btn-primary" type="button">Send to agent</button>
-        </div>
-        <p id="compose-caption" class="compose-caption">Updates the live preview automatically.</p>
-      </div>
-
-      <div id="panel-generating" hidden>
-        <div class="panel-top">
-          <span id="gen-node-chip" class="node-chip"></span>
-          <span class="status-pill gen">Generating...</span>
-        </div>
-        <h2 id="gen-title" class="panel-title">Agent is updating this region</h2>
-        <div class="gen-progress-track"><div class="gen-progress-bar"></div></div>
-        <div class="gen-summary-box">
-          <div id="gen-prompt-text"></div>
-          <div id="gen-meta-text" class="gen-summary-meta"></div>
-        </div>
-        <div class="panel-divider"></div>
-        <div class="panel-footer">
-          <span class="gen-note">Preview updates automatically.</span>
-          <button id="cancel-gen-btn" class="btn-secondary" type="button">Cancel</button>
-        </div>
-      </div>
-
-      <div id="panel-question" hidden>
-        <div class="panel-top">
-          <span id="question-node-chip" class="node-chip"></span>
-          <span class="status-pill warn">Needs input</span>
-        </div>
-        <h2 id="question-title" class="panel-title">Agent needs your input</h2>
-        <div id="question-message" class="question-message" hidden></div>
-        <div id="question-list" class="question-list"></div>
-        <div class="panel-divider"></div>
-        <div class="panel-footer">
-          <button id="cancel-question-btn" class="btn-secondary" type="button">Cancel</button>
-          <button id="send-answer-btn" class="btn-primary" type="button">Send reply</button>
-        </div>
-        <p id="question-caption" class="compose-caption">Your reply will resume the agent automatically.</p>
-      </div>
-
-      <div id="panel-timeout" hidden>
-        <div class="panel-top">
-          <span id="timeout-node-chip" class="node-chip"></span>
-          <span id="timeout-status-pill" class="status-pill warn">No agent reply</span>
-        </div>
-        <h2 id="timeout-title" class="panel-title">No start confirmation in 10s</h2>
-        <p id="timeout-desc" class="gen-note" style="margin:0">No local agent confirmed the request. Copy the structured request below and paste it into your agent chat.</p>
-        <pre id="fallback-text" class="fallback-copy-box"></pre>
-        <div class="panel-divider"></div>
-        <div class="panel-footer">
-          <button id="dismiss-timeout-btn" class="btn-secondary" type="button">Dismiss</button>
-          <button id="copy-fallback-btn" class="btn-primary" type="button">Copy request</button>
-        </div>
-      </div>
-    </aside>
-
-    <div id="review-wrap" class="review-wrap" hidden>
-      <div id="review-bar" class="review-bar" role="region" aria-label="Review live change">
-        <div class="review-info">
-          <div id="review-variants" class="review-variants" role="group" aria-label="Variants" hidden></div>
-          <span id="review-compare-divider" class="review-divider" aria-hidden="true" hidden></span>
-          <div class="review-compare-row">
-            <button id="review-compare-btn" class="review-compare-btn" type="button" aria-pressed="false" hidden>
-              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="m8 8-4 4 4 4"/><path d="m16 16 4-4-4-4"/></svg>
-              Compare
-            </button>
-            <span id="review-sum-divider" class="review-divider" aria-hidden="true" hidden></span>
-            <span id="review-summary" class="review-summary"></span>
-          </div>
-        </div>
-        <div class="review-actions">
-          <button id="discard-btn" class="btn-secondary" type="button">Discard</button>
-          <button id="accept-btn" class="btn-primary btn-accept" type="button">Accept</button>
-        </div>
-      </div>
-      <span id="review-pass-hint" class="pass-through-hint" aria-hidden="true">Hold Shift to pass through bar</span>
-    </div>
+  <div id="canvas-minimap" class="minimap" aria-hidden="true">
+    <div id="minimap-mat" class="minimap-mat"></div>
   </div>
 
-  <p id="hint" class="hint">Click any element to select, or switch to Sketch to annotate. Scroll to zoom, drag to pan.</p>
-  <p id="keyboard-help" class="sr-only">Use plus and minus to zoom, zero to fit, and the arrow keys to pan.</p>
-  <output id="zoom-announcement" class="sr-only" aria-live="polite"></output>
+  <aside id="feedback-panel" class="feedback-panel" hidden aria-label="Element feedback">
+    <div class="sheet-handle" aria-hidden="true"></div>
+
+    <div id="panel-compose">
+      <div class="panel-top">
+        <span id="compose-node-chip" class="node-chip"></span>
+        <button id="panel-close" class="icon-close" type="button" aria-label="Close panel">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <h2 class="panel-title">Request a change</h2>
+      <textarea id="prompt-input" class="prompt-input" placeholder="Describe the change you want..."></textarea>
+      <div class="effects-label">Quick effects</div>
+      <div class="effects-grid" id="effects-grid">
+        <button type="button" class="effect-btn" data-effect="Layout">Layout</button>
+        <button type="button" class="effect-btn" data-effect="Spacing">Spacing</button>
+        <button type="button" class="effect-btn" data-effect="Contrast">Contrast</button>
+        <button type="button" class="effect-btn" data-effect="Copy">Copy</button>
+      </div>
+      <div class="panel-divider"></div>
+      <div class="panel-footer">
+        <div id="sketch-status" class="sketch-status"></div>
+        <button id="send-btn" class="btn-primary" type="button">Send to agent</button>
+      </div>
+      <p id="compose-caption" class="compose-caption">Updates the live preview automatically.</p>
+    </div>
+
+    <div id="panel-generating" hidden>
+      <div class="panel-top">
+        <span id="gen-node-chip" class="node-chip"></span>
+        <span class="status-pill gen">Generating...</span>
+      </div>
+      <h2 id="gen-title" class="panel-title">Agent is updating this region</h2>
+      <div class="gen-progress-track"><div class="gen-progress-bar"></div></div>
+      <div class="gen-summary-box">
+        <div id="gen-prompt-text"></div>
+        <div id="gen-meta-text" class="gen-summary-meta"></div>
+      </div>
+      <div class="panel-divider"></div>
+      <div class="panel-footer">
+        <span class="gen-note">Preview updates automatically.</span>
+        <button id="cancel-gen-btn" class="btn-secondary" type="button">Cancel</button>
+      </div>
+    </div>
+
+    <div id="panel-question" hidden>
+      <div class="panel-top">
+        <span id="question-node-chip" class="node-chip"></span>
+        <span class="status-pill warn">Needs input</span>
+      </div>
+      <h2 id="question-title" class="panel-title">Agent needs your input</h2>
+      <div id="question-message" class="question-message" hidden></div>
+      <div id="question-list" class="question-list"></div>
+      <div class="panel-divider"></div>
+      <div class="panel-footer">
+        <button id="cancel-question-btn" class="btn-secondary" type="button">Cancel</button>
+        <button id="send-answer-btn" class="btn-primary" type="button">Send reply</button>
+      </div>
+      <p id="question-caption" class="compose-caption">Your reply will resume the agent automatically.</p>
+    </div>
+
+    <div id="panel-timeout" hidden>
+      <div class="panel-top">
+        <span id="timeout-node-chip" class="node-chip"></span>
+        <span id="timeout-status-pill" class="status-pill warn">No agent reply</span>
+      </div>
+      <h2 id="timeout-title" class="panel-title">No start confirmation in 10s</h2>
+      <p id="timeout-desc" class="gen-note" style="margin:0">No local agent confirmed the request. Copy the structured request below and paste it into your agent chat.</p>
+      <pre id="fallback-text" class="fallback-copy-box"></pre>
+      <div class="panel-divider"></div>
+      <div class="panel-footer">
+        <button id="dismiss-timeout-btn" class="btn-secondary" type="button">Dismiss</button>
+        <button id="copy-fallback-btn" class="btn-primary" type="button">Copy request</button>
+      </div>
+    </div>
+  </aside>
+
+  <div id="review-wrap" class="review-wrap" hidden>
+    <div id="review-bar" class="review-bar" role="region" aria-label="Review live change">
+      <div class="review-info">
+        <div id="review-variants" class="review-variants" role="group" aria-label="Variants" hidden></div>
+        <span id="review-compare-divider" class="review-divider" aria-hidden="true" hidden></span>
+        <div class="review-compare-row">
+          <button id="review-compare-btn" class="review-compare-btn" type="button" aria-pressed="false" hidden>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="m8 8-4 4 4 4"/><path d="m16 16 4-4-4-4"/></svg>
+            Compare
+          </button>
+          <button id="review-all-btn" class="review-compare-btn" type="button" aria-pressed="false" hidden>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="18" x="3" y="3" rx="1"/><rect width="7" height="18" x="14" y="3" rx="1"/></svg>
+            <span id="review-all-label">All variants</span>
+          </button>
+          <span id="review-sum-divider" class="review-divider" aria-hidden="true" hidden></span>
+          <span id="review-summary" class="review-summary"></span>
+        </div>
+      </div>
+      <div class="review-actions">
+        <button id="discard-btn" class="btn-secondary" type="button">Discard</button>
+        <button id="accept-btn" class="btn-primary btn-accept" type="button">Accept</button>
+      </div>
+    </div>
+    <span id="review-pass-hint" class="pass-through-hint" aria-hidden="true">Hold Shift to pass through bar</span>
+  </div>
+
+  <div id="overlay-parking" hidden>
+    <div id="hover-box" class="hover-box" hidden></div>
+    <div id="compare-layer" class="compare-layer" hidden>
+      <div id="compare-before-clip" class="compare-before-clip">
+        <img id="compare-before-image" class="compare-before-img" alt="" draggable="false">
+      </div>
+      <div id="compare-divider" class="compare-divider">
+        <button id="compare-handle" class="compare-handle" type="button" role="slider" aria-label="Compare original and variant" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18-6-6 6-6"/><path d="m15 6 6 6-6 6"/></svg>
+        </button>
+      </div>
+      <span id="compare-label-before" class="compare-label compare-label-before">Original</span>
+      <span id="compare-label-after" class="compare-label compare-label-after">V1</span>
+    </div>
+    <div id="overlay-layer" class="overlay-layer">
+      <div id="selection-box" class="selection-box" hidden>
+        <span class="handle handle-tl"></span>
+        <span class="handle handle-tr"></span>
+        <span class="handle handle-bl"></span>
+        <span class="handle handle-br"></span>
+        <span id="selection-badge" class="node-badge"></span>
+      </div>
+      <div id="generating-box" class="generating-box" hidden>
+        <div class="generating-clip"><div class="scan-beam"></div></div>
+        <div class="generating-pill"><span id="generating-label"></span></div>
+      </div>
+      <div id="updated-box" class="updated-box" hidden>
+        <div id="updated-pill" class="updated-pill">Updated</div>
+      </div>
+      <svg id="sketch-layer" class="sketch-layer" aria-hidden="true"></svg>
+      <div id="sketch-badges" class="sketch-badges"></div>
+    </div>
+  </div>
 </section>
-</main>
+
+<p id="hint" class="hint">Click any element to select, switch to Sketch to annotate, or hold Space to pan. Scroll to zoom.</p>
+<p id="keyboard-help" class="sr-only">Press V for Select, S for Sketch, H or hold Space to Pan, plus and minus to zoom, zero to fit all views, one for 100 percent, and arrow keys to pan.</p>
+<output id="zoom-announcement" class="sr-only" aria-live="polite"></output>
+
 <script>
-const overview = document.querySelector("#overview");
-const detail = document.querySelector("#detail");
+const ARTBOARD_GAP = 80;
+const MIN_ZOOM = 0.08;
+const MAX_ZOOM = 8;
+
 const projectTitle = document.querySelector("#project-title");
 const viewCount = document.querySelector("#view-count");
-const cardsRoot = document.querySelector("#cards-root");
 const agentPill = document.querySelector("#agent-pill");
 const agentPillText = document.querySelector("#agent-pill-text");
-const titleEl = document.querySelector("#view-title");
-const sizeEl = document.querySelector("#view-size");
-const stageWrap = document.querySelector("#stage-wrap");
-const stage = document.querySelector(".stage");
-const surface = document.querySelector(".stage-inner");
-const canvasFrame = document.querySelector("#canvas-frame");
-const image = document.querySelector("#active-image");
+const btnViewsToggle = document.querySelector("#btn-views-toggle");
+const viewsPanel = document.querySelector("#views-panel");
+const btnViewsClose = document.querySelector("#btn-views-close");
+const viewsList = document.querySelector("#views-list");
+
+const stageWrap = document.querySelector("#canvas-view");
+const stage = document.querySelector("#canvas-stage");
+const canvasWorld = document.querySelector("#canvas-world");
+const canvasChrome = document.querySelector("#canvas-chrome");
+const minimap = document.querySelector("#canvas-minimap");
+const minimapMat = document.querySelector("#minimap-mat");
+
+const overlayParking = document.querySelector("#overlay-parking");
+const hoverBoxEl = document.querySelector("#hover-box");
 const compareLayer = document.querySelector("#compare-layer");
 const compareBeforeClip = document.querySelector("#compare-before-clip");
 const compareBeforeImage = document.querySelector("#compare-before-image");
@@ -858,7 +984,7 @@ const compareDivider = document.querySelector("#compare-divider");
 const compareHandle = document.querySelector("#compare-handle");
 const compareLabelBefore = document.querySelector("#compare-label-before");
 const compareLabelAfter = document.querySelector("#compare-label-after");
-const hoverBoxEl = document.querySelector("#hover-box");
+const overlayLayer = document.querySelector("#overlay-layer");
 const selectionBoxEl = document.querySelector("#selection-box");
 const selectionBadgeEl = document.querySelector("#selection-badge");
 const generatingBoxEl = document.querySelector("#generating-box");
@@ -867,10 +993,20 @@ const updatedBoxEl = document.querySelector("#updated-box");
 const updatedPillEl = document.querySelector("#updated-pill");
 const sketchLayer = document.querySelector("#sketch-layer");
 const sketchBadges = document.querySelector("#sketch-badges");
+
 const dockWrap = document.querySelector("#dock-wrap");
 const dockPassHint = document.querySelector("#dock-pass-hint");
 const toolDock = document.querySelector("#tool-dock");
-const variantGroup = document.querySelector("#variant-group");
+const modeSelectBtn = document.querySelector("#mode-select");
+const modeSketchBtn = document.querySelector("#mode-sketch");
+const modePanBtn = document.querySelector("#mode-pan");
+const variantSlider = document.querySelector("#variant-slider");
+const variantValueEl = document.querySelector("#variant-value");
+const btnZoomOut = document.querySelector("#btn-zoom-out");
+const btnZoomPct = document.querySelector("#btn-zoom-pct");
+const btnZoomIn = document.querySelector("#btn-zoom-in");
+const btnZoomFit = document.querySelector("#btn-zoom-fit");
+
 const feedbackPanel = document.querySelector("#feedback-panel");
 const panelCompose = document.querySelector("#panel-compose");
 const panelGenerating = document.querySelector("#panel-generating");
@@ -900,33 +1036,40 @@ const copyFallbackBtn = document.querySelector("#copy-fallback-btn");
 const fallbackTextEl = document.querySelector("#fallback-text");
 const genPromptText = document.querySelector("#gen-prompt-text");
 const genMetaText = document.querySelector("#gen-meta-text");
+const panelCloseBtn = document.querySelector("#panel-close");
+
 const reviewWrap = document.querySelector("#review-wrap");
 const reviewPassHint = document.querySelector("#review-pass-hint");
-const reviewBar = document.querySelector("#review-bar");
 const reviewVariantsEl = document.querySelector("#review-variants");
 const reviewCompareDivider = document.querySelector("#review-compare-divider");
 const reviewCompareBtn = document.querySelector("#review-compare-btn");
+const reviewAllBtn = document.querySelector("#review-all-btn");
+const reviewAllLabel = document.querySelector("#review-all-label");
 const reviewSumDivider = document.querySelector("#review-sum-divider");
 const reviewSummaryEl = document.querySelector("#review-summary");
 const discardBtn = document.querySelector("#discard-btn");
 const acceptBtn = document.querySelector("#accept-btn");
-const modeSelectBtn = document.querySelector("#mode-select");
-const modeSketchBtn = document.querySelector("#mode-sketch");
-const panelCloseBtn = document.querySelector("#panel-close");
-const backBtn = document.querySelector(".back");
+
 const hintEl = document.querySelector("#hint");
 const announcement = document.querySelector("#zoom-announcement");
 
 let state = { projectName: projectTitle.textContent, revision: 0, views: [], activeRequest: null, agentConnected: false };
 let activeViewId = null;
-let overviewScroll = 0;
-let scale = 1;
-let mode = "select";
+let mode = "select"; // "select" | "sketch" | "pan"
+let spaceHeld = false;
+let viewsOpen = false;
+let canvasInitialized = false;
+let panX = 0;
+let panY = 0;
+let zoom = 1;
+let worldBounds = { width: 0, height: 0 };
+let mmTransform = { scale: 1, offsetX: 0, offsetY: 0 };
+
 let selectedNode = null;
 let selectedRegion = null;
 let capturedNodeIds = [];
 let selectedVariants = 1;
-let hoveredNode = null;
+let hoveredTarget = null; // { viewId, box }
 let selectedEffects = new Set();
 let sketches = [];
 let drawingSketch = null;
@@ -935,15 +1078,44 @@ let lastSubmissionCopiedId = null;
 let reviewViewingOriginal = false;
 let compareActive = false;
 let comparePercent = 50;
+let reviewAllActive = false;
+let savedCameraBeforeAll = null;
 let lastReviewRequestId = null;
 let renderedQuestionId = null;
 let questionDrafts = new Map();
 let draggingCompare = false;
 let shiftHeld = false;
 
+const viewItems = new Map(); // viewId -> { kind:"view", id, view, x, y, width, height, el, imgEl, labelEl, mmEl, rowEl }
+let variantItems = []; // [{ kind:"variant", index, variant, x, y, width, height, el, imgEl, labelEl, mmEl }]
+let visibleItems = [];
+
+const mmViewport = document.createElement("div");
+mmViewport.className = "mm-viewport";
+minimapMat.appendChild(mmViewport);
+
 const pointers = new Map();
-let pointerDownOrigin = null;
-let pointerDragged = false;
+let dragState = null;
+
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function isCompact() {
+  return window.innerWidth <= 860;
+}
+
+function isMobileSheet() {
+  return window.innerWidth <= 640;
+}
+
+function stageSize() {
+  return { width: stage.clientWidth || 1, height: stage.clientHeight || 1 };
+}
+
+function isPanMode() {
+  return mode === "pan" || spaceHeld;
+}
 
 function formatNodeId(id) {
   return id ? "#" + id : "";
@@ -962,6 +1134,10 @@ function formatTargetLabel(req) {
 
 function activeView() {
   return state.views.find((v) => v.id === activeViewId) || null;
+}
+
+function requestForView(viewId) {
+  return state.activeRequest && state.activeRequest.screenId === viewId ? state.activeRequest : null;
 }
 
 function hasBeforeView(req) {
@@ -988,11 +1164,10 @@ function activeVariantLabel(req) {
   return "V1";
 }
 
-function displayView() {
-  const view = activeView();
+function displayViewFor(view) {
   if (!view) return null;
-  const req = state.activeRequest && state.activeRequest.screenId === view.id ? state.activeRequest : null;
-  if (req && req.status === "review") {
+  const req = requestForView(view.id);
+  if (req && req.status === "review" && !reviewAllActive) {
     if (reviewViewingOriginal && hasBeforeView(req)) {
       return { ...view, ...req.beforeView };
     }
@@ -1001,16 +1176,20 @@ function displayView() {
   return view;
 }
 
+function displayView() {
+  return displayViewFor(activeView());
+}
+
 function isTextInputFocused(el) {
   const node = el || document.activeElement;
   return Boolean(
-    node && (node.tagName === "INPUT" || node.tagName === "TEXTAREA" || node.isContentEditable),
+    node && (node.tagName === "INPUT" || node.tagName === "TEXTAREA" || node.tagName === "SELECT" || node.isContentEditable),
   );
 }
 
 function updatePassThrough() {
-  const active = Boolean(activeViewId && shiftHeld);
-  const sketching = Boolean(activeViewId && drawingSketch);
+  const active = Boolean(shiftHeld);
+  const sketching = Boolean(drawingSketch);
   stageWrap.classList.toggle("pass-through", active);
   stageWrap.classList.toggle("is-sketching", sketching);
   dockPassHint.textContent = active ? "Shift active: pass-through" : "Hold Shift to pass through dock";
@@ -1019,69 +1198,8 @@ function updatePassThrough() {
   reviewPassHint.classList.toggle("is-active", active);
 }
 
-function applyComparePosition() {
-  const pct = Math.max(0, Math.min(100, comparePercent));
-  comparePercent = pct;
-  compareBeforeClip.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
-  compareDivider.style.left = pct + "%";
-  compareHandle.setAttribute("aria-valuenow", String(Math.round(pct)));
-  if (window.innerWidth > 640) {
-    compareLabelBefore.style.left = pct + "%";
-    compareLabelBefore.style.right = "";
-    compareLabelAfter.style.left = pct + "%";
-    compareLabelAfter.style.right = "";
-  } else {
-    compareLabelBefore.style.left = "10px";
-    compareLabelBefore.style.right = "";
-    compareLabelAfter.style.left = "";
-    compareLabelAfter.style.right = "10px";
-  }
-  const view = activeView();
-  const req = view && state.activeRequest && state.activeRequest.screenId === view.id ? state.activeRequest : null;
-  if (compareActive && req && req.status === "review" && hasBeforeView(req)) {
-    const label = activeVariantLabel(req);
-    reviewSummaryEl.textContent =
-      window.innerWidth <= 640 ? `Original vs ${label} (${Math.round(pct)}%)` : `Original vs ${label}`;
-  }
-}
-
-function updateCompareFromClientX(clientX) {
-  const rect = canvasFrame.getBoundingClientRect();
-  if (!rect.width) return;
-  comparePercent = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-  applyComparePosition();
-}
-
-function updateReviewMedia() {
-  const baseView = activeView();
-  if (!baseView) {
-    compareLayer.hidden = true;
-    return;
-  }
-  const req = state.activeRequest && state.activeRequest.screenId === baseView.id ? state.activeRequest : null;
-  const showCompare = Boolean(req && req.status === "review" && compareActive && hasBeforeView(req));
-  if (showCompare) {
-    const after = activeVariantView(req, baseView);
-    if (after && after.svgDataUrl && image.src !== after.svgDataUrl) {
-      image.src = after.svgDataUrl;
-    }
-    if (compareBeforeImage.src !== req.beforeView.svgDataUrl) {
-      compareBeforeImage.src = req.beforeView.svgDataUrl;
-    }
-    compareLabelAfter.textContent = activeVariantLabel(req);
-    compareLayer.hidden = false;
-    applyComparePosition();
-  } else {
-    compareLayer.hidden = true;
-    const shown = displayView();
-    if (shown && shown.svgDataUrl && image.src !== shown.svgDataUrl) {
-      image.src = shown.svgDataUrl;
-    }
-  }
-}
-
 function findBox(view, nodeId) {
-  if (!view || !nodeId) return null;
+  if (!view || !nodeId || !Array.isArray(view.boxes)) return null;
   return view.boxes.find((b) => b.id === nodeId) || view.boxes[0] || null;
 }
 
@@ -1123,7 +1241,7 @@ function captureNodesInRegion(view, region) {
 }
 
 function setBoxRect(el, box, view) {
-  if (!box || !view) {
+  if (!box || !view || !view.width || !view.height) {
     el.hidden = true;
     return;
   }
@@ -1135,7 +1253,7 @@ function setBoxRect(el, box, view) {
 }
 
 function hitTest(view, dx, dy) {
-  if (!view || !view.boxes.length) return null;
+  if (!view || !Array.isArray(view.boxes) || !view.boxes.length) return null;
   let best = null;
   for (const box of view.boxes) {
     if (dx >= box.x && dx <= box.x + box.width && dy >= box.y && dy <= box.y + box.height) {
@@ -1147,20 +1265,35 @@ function hitTest(view, dx, dy) {
   return best || view.boxes[0];
 }
 
-function clientToDesign(clientX, clientY, clamp = false) {
-  const view = displayView();
-  if (!view) return null;
-  const rect = canvasFrame.getBoundingClientRect();
+function itemAtClient(clientX, clientY) {
+  const rect = stage.getBoundingClientRect();
+  const wx = (clientX - rect.left - panX) / zoom;
+  const wy = (clientY - rect.top - panY) / zoom;
+  for (let i = visibleItems.length - 1; i >= 0; i--) {
+    const item = visibleItems[i];
+    if (wx >= item.x && wx <= item.x + item.width && wy >= item.y && wy <= item.y + item.height) {
+      return { item, wx, wy };
+    }
+  }
+  return null;
+}
+
+function clientToViewDesign(clientX, clientY, viewId, clampToBounds = false) {
+  const item = viewItems.get(viewId);
+  if (!item || item.el.hidden) return null;
+  const shown = displayViewFor(item.view);
+  if (!shown || !shown.width || !shown.height) return null;
+  const rect = item.el.getBoundingClientRect();
   if (!rect.width || !rect.height) return null;
-  const rawX = ((clientX - rect.left) / rect.width) * view.width;
-  const rawY = ((clientY - rect.top) / rect.height) * view.height;
-  if (clamp) {
+  const rawX = ((clientX - rect.left) / rect.width) * shown.width;
+  const rawY = ((clientY - rect.top) / rect.height) * shown.height;
+  if (clampToBounds) {
     return {
-      x: Math.max(0, Math.min(view.width, rawX)),
-      y: Math.max(0, Math.min(view.height, rawY)),
+      x: clamp(rawX, 0, shown.width),
+      y: clamp(rawY, 0, shown.height),
     };
   }
-  if (rawX < 0 || rawY < 0 || rawX > view.width || rawY > view.height) return null;
+  if (rawX < 0 || rawY < 0 || rawX > shown.width || rawY > shown.height) return null;
   return { x: rawX, y: rawY };
 }
 
@@ -1263,101 +1396,648 @@ function renderAgentStatus() {
   }
 }
 
-function renderOverviewCards() {
-  projectTitle.textContent = state.projectName;
-  document.title = `${state.projectName} - Project overview`;
-  const count = state.views.length;
-  viewCount.textContent = count === 1 ? "1 view" : `${count} views`;
-  cardsRoot.textContent = "";
-  for (let i = 0; i < state.views.length; i += 2) {
-    const row = document.createElement("div");
-    row.className = "row";
-    for (const view of state.views.slice(i, i + 2)) {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = `card ${view.height > view.width ? "portrait" : "landscape"}`;
-      card.dataset.id = view.id;
-
-      const heading = document.createElement("span");
-      heading.className = "card-heading";
-      const left = document.createElement("span");
-      const strong = document.createElement("strong");
-      strong.textContent = view.name;
-      const meta = document.createElement("span");
-      meta.className = "meta";
-      meta.textContent = `${view.width} x ${view.height}`;
-      left.append(strong, meta);
-
-      const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      icon.setAttribute("aria-hidden", "true");
-      icon.setAttribute("width", "20");
-      icon.setAttribute("height", "20");
-      icon.setAttribute("viewBox", "0 0 24 24");
-      icon.setAttribute("fill", "none");
-      icon.setAttribute("stroke", "currentColor");
-      icon.setAttribute("stroke-width", "2");
-      icon.setAttribute("stroke-linecap", "round");
-      icon.setAttribute("stroke-linejoin", "round");
-      icon.innerHTML = '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>';
-      heading.append(left, icon);
-
-      const art = document.createElement("span");
-      art.className = "card-art";
-      const img = document.createElement("img");
-      img.alt = "";
-      img.src = view.svgDataUrl;
-      art.append(img);
-
-      card.append(heading, art);
-      card.addEventListener("click", () => openView(view.id));
-      row.append(card);
-    }
-    cardsRoot.append(row);
-  }
-}
-
 function setVariantCount(count) {
-  const next = Math.max(1, Math.min(4, Number.parseInt(count, 10) || 1));
+  const next = clamp(Number.parseInt(count, 10) || 1, 1, 4);
   selectedVariants = next;
-  for (const btn of variantGroup.querySelectorAll(".variant-btn")) {
-    const active = Number(btn.dataset.variants) === next;
-    btn.classList.toggle("active", active);
-    btn.setAttribute("aria-pressed", String(active));
-  }
+  variantSlider.value = String(next);
+  variantSlider.setAttribute("aria-valuenow", String(next));
+  variantSlider.style.setProperty("--pct", ((next - 1) / 3) * 100 + "%");
+  variantValueEl.textContent = String(next);
   renderAgentStatus();
 }
 
-function setMode(nextMode) {
-  mode = nextMode;
-  modeSelectBtn.classList.toggle("active", mode === "select");
-  modeSketchBtn.classList.toggle("active", mode === "sketch");
-  modeSelectBtn.setAttribute("aria-pressed", String(mode === "select"));
-  modeSketchBtn.setAttribute("aria-pressed", String(mode === "sketch"));
-  stage.classList.toggle("mode-select", mode === "select");
-  stage.classList.toggle("mode-sketch", mode === "sketch");
-  if (mode === "sketch") {
-    hoveredNode = null;
+function updateToolUI() {
+  const panning = isPanMode();
+  const isSketch = !panning && mode === "sketch";
+  const isSelect = !panning && mode === "select";
+  stage.classList.toggle("mode-pan", panning);
+  stage.classList.toggle("mode-sketch", isSketch);
+  stage.classList.toggle("mode-select", isSelect);
+  modeSelectBtn.classList.toggle("active", isSelect);
+  modeSelectBtn.setAttribute("aria-pressed", String(isSelect));
+  modeSketchBtn.classList.toggle("active", isSketch);
+  modeSketchBtn.setAttribute("aria-pressed", String(isSketch));
+  modePanBtn.classList.toggle("active", panning);
+  modePanBtn.setAttribute("aria-pressed", String(panning));
+  if (!isSelect && hoveredTarget) {
+    hoveredTarget = null;
     hoverBoxEl.hidden = true;
   }
 }
 
-function renderSketches() {
-  const view = activeView();
+function setMode(nextMode) {
+  mode = nextMode;
+  updateToolUI();
+}
+
+function setViewsOpen(open) {
+  viewsOpen = open;
+  viewsPanel.hidden = !open;
+  btnViewsToggle.classList.toggle("active", open);
+  btnViewsToggle.setAttribute("aria-expanded", String(open));
+}
+
+function setDockState(visible, disabled) {
+  dockWrap.hidden = !visible;
+  toolDock.classList.toggle("is-disabled", Boolean(disabled));
+  toolDock.setAttribute("aria-disabled", String(Boolean(disabled)));
+  for (const ctrl of toolDock.querySelectorAll("button, input")) {
+    ctrl.disabled = Boolean(disabled);
+  }
+  updatePassThrough();
+}
+
+function parkOverlays() {
+  if (hoverBoxEl.parentNode !== overlayParking) overlayParking.appendChild(hoverBoxEl);
+  if (compareLayer.parentNode !== overlayParking) overlayParking.appendChild(compareLayer);
+  if (overlayLayer.parentNode !== overlayParking) overlayParking.appendChild(overlayLayer);
+}
+
+function clearVariantItems() {
+  for (const item of variantItems) {
+    item.el.remove();
+    item.labelEl.remove();
+    item.mmEl.remove();
+  }
+  variantItems = [];
+}
+
+function syncCanvasItems() {
+  const req = state.activeRequest;
+  const variantsList = req && req.status === "review" && Array.isArray(req.reviewVariants) ? req.reviewVariants : [];
+  if (reviewAllActive && variantsList.length <= 1) {
+    reviewAllActive = false;
+    if (savedCameraBeforeAll) {
+      panX = savedCameraBeforeAll.panX;
+      panY = savedCameraBeforeAll.panY;
+      zoom = savedCameraBeforeAll.zoom;
+      savedCameraBeforeAll = null;
+    }
+  }
+
+  projectTitle.textContent = state.projectName;
+  document.title = `${state.projectName} - Live canvas`;
+  const count = state.views.length;
+  viewCount.textContent = count === 1 ? "1 view" : `${count} views`;
+
+  // Sync normal view artboards (reuse existing DOM elements).
+  const currentIds = new Set(state.views.map((v) => v.id));
+  for (const [id, item] of viewItems.entries()) {
+    if (!currentIds.has(id)) {
+      if (item.el.contains(hoverBoxEl)) overlayParking.appendChild(hoverBoxEl);
+      if (item.el.contains(compareLayer)) overlayParking.appendChild(compareLayer);
+      if (item.el.contains(overlayLayer)) overlayParking.appendChild(overlayLayer);
+      item.el.remove();
+      item.labelEl.remove();
+      item.mmEl.remove();
+      item.rowEl.remove();
+      viewItems.delete(id);
+    }
+  }
+
+  viewsList.textContent = "";
+  let cursorX = 0;
+  let maxH = 0;
+  const activeViewList = [];
+
+  for (const view of state.views) {
+    let item = viewItems.get(view.id);
+    if (!item) {
+      const el = document.createElement("div");
+      el.className = "artboard";
+      el.dataset.viewId = view.id;
+      const imgEl = document.createElement("img");
+      imgEl.className = "artboard-img";
+      imgEl.alt = view.name;
+      imgEl.draggable = false;
+      el.appendChild(imgEl);
+      canvasWorld.appendChild(el);
+
+      const labelEl = document.createElement("div");
+      labelEl.className = "ab-label";
+      const lname = document.createElement("span");
+      lname.className = "ab-label-name";
+      const ldim = document.createElement("span");
+      ldim.className = "ab-label-dim";
+      labelEl.append(lname, ldim);
+      canvasChrome.appendChild(labelEl);
+
+      const mmEl = document.createElement("div");
+      mmEl.className = "mm-item";
+      minimapMat.insertBefore(mmEl, mmViewport);
+
+      const rowEl = document.createElement("button");
+      rowEl.type = "button";
+      rowEl.className = "view-row";
+      rowEl.addEventListener("click", () => {
+        if (reviewAllActive) exitReviewAll(false);
+        if (!state.activeRequest) {
+          if (activeViewId !== view.id) {
+            selectedNode = null;
+            selectedRegion = null;
+            capturedNodeIds = [];
+            sketches = [];
+            hoveredTarget = null;
+          }
+          activeViewId = view.id;
+          if (location.hash !== `#screen=${view.id}`) {
+            history.replaceState(null, "", `#screen=${view.id}`);
+          }
+          refreshUI();
+        }
+        centerItem(viewItems.get(view.id));
+        if (isCompact()) setViewsOpen(false);
+      });
+
+      item = { kind: "view", id: view.id, view, x: 0, y: 0, width: view.width, height: view.height, el, imgEl, labelEl, lname, ldim, mmEl, rowEl };
+      viewItems.set(view.id, item);
+    }
+
+    item.view = view;
+    const vReq = requestForView(view.id);
+    const showCompare = Boolean(vReq && vReq.status === "review" && compareActive && !reviewAllActive && hasBeforeView(vReq));
+    const shown = displayViewFor(view) || view;
+    let dispW = shown.width || view.width;
+    let dispH = shown.height || view.height;
+    let imgW = dispW;
+    let imgH = dispH;
+    let imgSrc = shown.svgDataUrl;
+
+    if (showCompare) {
+      const after = activeVariantView(vReq, view) || view;
+      const before = vReq.beforeView;
+      dispW = Math.max(after.width || 1, before.width || 1);
+      dispH = Math.max(after.height || 1, before.height || 1);
+      imgW = after.width || dispW;
+      imgH = after.height || dispH;
+      imgSrc = after.svgDataUrl;
+    }
+
+    item.x = cursorX;
+    item.y = 0;
+    item.width = dispW;
+    item.height = dispH;
+    item.imgW = imgW;
+    item.imgH = imgH;
+    cursorX += dispW + ARTBOARD_GAP;
+    if (dispH > maxH) maxH = dispH;
+
+    item.el.classList.toggle("portrait", dispH > dispW);
+    if (imgSrc && item.imgEl.src !== imgSrc) item.imgEl.src = imgSrc;
+    item.imgEl.alt = view.name;
+    item.lname.textContent = view.name;
+    item.ldim.textContent = `${view.width} x ${view.height}`;
+
+    item.el.hidden = reviewAllActive;
+    item.labelEl.hidden = reviewAllActive;
+    item.mmEl.hidden = reviewAllActive;
+    if (!reviewAllActive) activeViewList.push(item);
+
+    // Views drawer row
+    item.rowEl.textContent = "";
+    const info = document.createElement("span");
+    info.className = "view-row-info";
+    const rname = document.createElement("span");
+    rname.className = "view-row-name";
+    rname.textContent = view.name;
+    const rdim = document.createElement("span");
+    rdim.className = "view-row-dim";
+    rdim.textContent = `${view.width} x ${view.height}`;
+    info.append(rname, rdim);
+    item.rowEl.appendChild(info);
+
+    const right = document.createElement("span");
+    right.className = "view-row-right";
+    if (vReq) {
+      const dot = document.createElement("span");
+      dot.className = "view-row-dot" + (vReq.status === "review" ? " is-review" : vReq.status === "awaiting_input" ? " is-question" : "");
+      right.appendChild(dot);
+    }
+    if (Number.isInteger(view.version) && view.version > 0) {
+      const rver = document.createElement("span");
+      rver.className = "view-row-ver";
+      rver.textContent = `v${view.version}`;
+      right.appendChild(rver);
+    }
+    item.rowEl.appendChild(right);
+    viewsList.appendChild(item.rowEl);
+  }
+
+  // Side-by-side variant artboards
+  if (reviewAllActive && variantsList.length > 1) {
+    parkOverlays();
+    const activeIdx = clamp(req.activeVariantIndex || 0, 0, variantsList.length - 1);
+    const needsRebuild =
+      variantItems.length !== variantsList.length ||
+      variantItems.some((vi, idx) => vi.variant.sha256 !== variantsList[idx].sha256 || vi.variant.id !== variantsList[idx].id);
+
+    if (needsRebuild) {
+      clearVariantItems();
+      for (let i = 0; i < variantsList.length; i++) {
+        const v = variantsList[i];
+        const el = document.createElement("div");
+        el.className = "artboard variant-artboard" + ((v.height || 1) > (v.width || 1) ? " portrait" : "");
+        el.dataset.variantIndex = String(i);
+        const imgEl = document.createElement("img");
+        imgEl.className = "artboard-img";
+        imgEl.alt = v.label || `V${i + 1}`;
+        imgEl.draggable = false;
+        if (v.svgDataUrl) imgEl.src = v.svgDataUrl;
+        el.appendChild(imgEl);
+        canvasWorld.appendChild(el);
+
+        const labelEl = document.createElement("div");
+        labelEl.className = "ab-label";
+        const badge = document.createElement("span");
+        badge.className = "ab-label-badge";
+        const summary = document.createElement("span");
+        summary.className = "ab-label-summary";
+        labelEl.append(badge, summary);
+        canvasChrome.appendChild(labelEl);
+
+        const mmEl = document.createElement("div");
+        mmEl.className = "mm-item";
+        minimapMat.insertBefore(mmEl, mmViewport);
+
+        variantItems.push({
+          kind: "variant",
+          index: i,
+          variant: v,
+          x: 0,
+          y: 0,
+          width: v.width || 1,
+          height: v.height || 1,
+          imgW: v.width || 1,
+          imgH: v.height || 1,
+          el,
+          imgEl,
+          labelEl,
+          badge,
+          summary,
+          mmEl,
+        });
+      }
+    }
+
+    let vx = 0;
+    let vmaxH = 0;
+    for (let i = 0; i < variantItems.length; i++) {
+      const vi = variantItems[i];
+      const v = variantsList[i];
+      vi.variant = v;
+      vi.width = v.width || 1;
+      vi.height = v.height || 1;
+      vi.imgW = vi.width;
+      vi.imgH = vi.height;
+      vi.x = vx;
+      vi.y = 0;
+      vx += vi.width + ARTBOARD_GAP;
+      if (vi.height > vmaxH) vmaxH = vi.height;
+      const isAct = i === activeIdx;
+      vi.el.classList.toggle("is-active", isAct);
+      vi.mmEl.classList.toggle("is-var-active", isAct);
+      vi.badge.className = "ab-label-badge " + (isAct ? "is-active-var" : "is-var");
+      vi.badge.textContent = isAct ? `${v.label || `V${i + 1}`}  Active` : v.label || `V${i + 1}`;
+      vi.summary.textContent = v.summary || "";
+      if (v.svgDataUrl && vi.imgEl.src !== v.svgDataUrl) vi.imgEl.src = v.svgDataUrl;
+    }
+    visibleItems = variantItems;
+    worldBounds = { width: Math.max(0, vx - ARTBOARD_GAP), height: vmaxH };
+  } else {
+    if (variantItems.length) clearVariantItems();
+    visibleItems = activeViewList;
+    worldBounds = { width: Math.max(0, cursorX - ARTBOARD_GAP), height: maxH };
+  }
+
+  minimap.hidden = visibleItems.length === 0 || isCompact();
+  syncViewsPanelHighlight();
+}
+
+function syncViewsPanelHighlight() {
+  for (const [id, item] of viewItems.entries()) {
+    const isSel = id === activeViewId;
+    item.rowEl.classList.toggle("active", isSel);
+    item.rowEl.setAttribute("aria-current", isSel ? "true" : "false");
+    item.mmEl.classList.toggle("active", isSel);
+  }
+}
+
+function applyComparePosition() {
+  const pct = clamp(comparePercent, 0, 100);
+  comparePercent = pct;
+  compareBeforeClip.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
+  compareDivider.style.left = pct + "%";
+  compareHandle.setAttribute("aria-valuenow", String(Math.round(pct)));
+  if (!isMobileSheet()) {
+    compareLabelBefore.style.left = pct + "%";
+    compareLabelBefore.style.right = "";
+    compareLabelAfter.style.left = pct + "%";
+    compareLabelAfter.style.right = "";
+  } else {
+    compareLabelBefore.style.left = "10px";
+    compareLabelBefore.style.right = "";
+    compareLabelAfter.style.left = "";
+    compareLabelAfter.style.right = "10px";
+  }
+  const req = state.activeRequest;
+  if (compareActive && req && req.status === "review" && hasBeforeView(req)) {
+    const label = activeVariantLabel(req);
+    reviewSummaryEl.textContent = isMobileSheet() ? `Original vs ${label} (${Math.round(pct)}%)` : `Original vs ${label}`;
+  }
+}
+
+function updateCompareFromClientX(clientX) {
+  const parent = compareLayer.parentElement;
+  if (!parent) return;
+  const rect = parent.getBoundingClientRect();
+  if (!rect.width) return;
+  comparePercent = clamp(((clientX - rect.left) / rect.width) * 100, 0, 100);
+  applyComparePosition();
+}
+
+function positionFeedbackPanel() {
+  if (feedbackPanel.hidden) return;
+  if (isMobileSheet()) {
+    feedbackPanel.style.left = "";
+    feedbackPanel.style.top = "";
+    delete feedbackPanel.dataset.placement;
+    return;
+  }
+  const { width: vw, height: vh } = stageSize();
+  const pad = 12;
+  const gap = 12;
+  const bottomReserve = 92;
+  const maxPh = Math.max(180, vh - pad - bottomReserve);
+  feedbackPanel.style.maxHeight = maxPh + "px";
+
+  const pw = feedbackPanel.offsetWidth || (feedbackPanel.classList.contains("is-question") ? 360 : 320);
+  const ph = Math.min(feedbackPanel.offsetHeight || 340, maxPh);
+
+  const req = state.activeRequest;
+  const targetViewId = req ? req.screenId : activeViewId;
+  const item = viewItems.get(targetViewId);
+  const shown = item ? displayViewFor(item.view) || item.view : null;
+  const box = req ? resolveTargetBox(shown, req) : selectedRegion || selectedNode;
+
+  let left = vw - pw - pad;
+  let top = pad;
+  let placement = "right";
+
+  if (item && shown && box && shown.width > 0 && shown.height > 0 && !item.el.hidden) {
+    const sw = item.width * zoom;
+    const sh = item.height * zoom;
+    const rawTx = item.x * zoom + panX + (box.x / shown.width) * sw;
+    const rawTy = item.y * zoom + panY + (box.y / shown.height) * sh;
+    const rawTw = (box.width / shown.width) * sw;
+    const rawTh = (box.height / shown.height) * sh;
+
+    const tx = clamp(rawTx, pad, vw - pad);
+    const ty = clamp(rawTy, pad, vh - bottomReserve);
+    const tx2 = clamp(rawTx + rawTw, pad, vw - pad);
+    const ty2 = clamp(rawTy + rawTh, pad, vh - bottomReserve);
+    const tw = Math.max(0, tx2 - tx);
+    const th = Math.max(0, ty2 - ty);
+
+    const spaceRight = vw - pad - (tx + tw + gap);
+    const spaceLeft = tx - gap - pad;
+    const spaceTop = ty - gap - pad;
+    const spaceBottom = vh - bottomReserve - (ty + th + gap);
+
+    if (spaceRight >= pw) {
+      placement = "right";
+      left = tx + tw + gap;
+      top = clamp(ty, pad, vh - bottomReserve - ph);
+    } else if (spaceLeft >= pw) {
+      placement = "left";
+      left = tx - gap - pw;
+      top = clamp(ty, pad, vh - bottomReserve - ph);
+    } else if (spaceTop >= ph) {
+      placement = "top";
+      left = clamp(tx + tw / 2 - pw / 2, pad, vw - pad - pw);
+      top = ty - gap - ph;
+    } else if (spaceBottom >= ph) {
+      placement = "bottom";
+      left = clamp(tx + tw / 2 - pw / 2, pad, vw - pad - pw);
+      top = ty + th + gap;
+    } else {
+      const best = [
+        { side: "right", space: spaceRight },
+        { side: "left", space: spaceLeft },
+        { side: "top", space: spaceTop },
+        { side: "bottom", space: spaceBottom },
+      ].sort((a, b) => b.space - a.space)[0].side;
+      placement = best;
+      if (best === "right") {
+        left = clamp(tx + tw + gap, pad, vw - pad - pw);
+        top = clamp(ty, pad, vh - bottomReserve - ph);
+      } else if (best === "left") {
+        left = clamp(tx - gap - pw, pad, vw - pad - pw);
+        top = clamp(ty, pad, vh - bottomReserve - ph);
+      } else if (best === "top") {
+        left = clamp(tx + tw / 2 - pw / 2, pad, vw - pad - pw);
+        top = clamp(ty - gap - ph, pad, vh - bottomReserve - ph);
+      } else {
+        left = clamp(tx + tw / 2 - pw / 2, pad, vw - pad - pw);
+        top = clamp(ty + th + gap, pad, vh - bottomReserve - ph);
+      }
+    }
+  }
+
+  feedbackPanel.style.left = Math.round(clamp(left, pad, Math.max(pad, vw - pad - pw))) + "px";
+  feedbackPanel.style.top = Math.round(clamp(top, pad, Math.max(pad, vh - bottomReserve - ph))) + "px";
+  feedbackPanel.dataset.placement = placement;
+}
+
+function renderCanvas() {
+  const { width: vw, height: vh } = stageSize();
+  for (const item of visibleItems) {
+    const sx = Math.round(item.x * zoom + panX);
+    const sy = Math.round(item.y * zoom + panY);
+    const sw = Math.max(1, Math.round(item.width * zoom));
+    const sh = Math.max(1, Math.round(item.height * zoom));
+    item.el.style.transform = `translate(${sx}px, ${sy}px)`;
+    item.el.style.width = sw + "px";
+    item.el.style.height = sh + "px";
+    const iw = Math.max(1, Math.round((item.imgW || item.width) * zoom));
+    const ih = Math.max(1, Math.round((item.imgH || item.height) * zoom));
+    if (item.imgEl) {
+      item.imgEl.style.width = iw + "px";
+      item.imgEl.style.height = ih + "px";
+      item.imgEl.width = iw;
+      item.imgEl.height = ih;
+    }
+    if (item.labelEl) {
+      item.labelEl.style.transform = `translate(${sx}px, ${sy - 24}px)`;
+    }
+    if (!compareLayer.hidden && compareLayer.parentElement === item.el) {
+      const req = state.activeRequest;
+      if (req && req.beforeView) {
+        const bw = Math.max(1, Math.round((req.beforeView.width || item.width) * zoom));
+        const bh = Math.max(1, Math.round((req.beforeView.height || item.height) * zoom));
+        compareBeforeImage.style.width = bw + "px";
+        compareBeforeImage.style.height = bh + "px";
+        compareBeforeImage.width = bw;
+        compareBeforeImage.height = bh;
+      }
+      applyComparePosition();
+    }
+  }
+
+  btnZoomPct.textContent = Math.round(zoom * 100) + "%";
+  positionFeedbackPanel();
+
+  if (!visibleItems.length || isCompact()) return;
+  minimap.hidden = false;
+  const mw = minimapMat.clientWidth || 152;
+  const mh = minimapMat.clientHeight || 88;
+  const pad = 12;
+  const s = Math.min((mw - pad * 2) / Math.max(worldBounds.width, 1), (mh - pad * 2) / Math.max(worldBounds.height, 1));
+  const ox = (mw - worldBounds.width * s) / 2;
+  const oy = (mh - worldBounds.height * s) / 2;
+  mmTransform = { scale: s, offsetX: ox, offsetY: oy };
+
+  for (const item of visibleItems) {
+    item.mmEl.style.left = ox + item.x * s + "px";
+    item.mmEl.style.top = oy + item.y * s + "px";
+    item.mmEl.style.width = Math.max(4, item.width * s) + "px";
+    item.mmEl.style.height = Math.max(4, item.height * s) + "px";
+  }
+  const visX = -panX / zoom;
+  const visY = -panY / zoom;
+  const visW = vw / zoom;
+  const visH = vh / zoom;
+  const vx = clamp(ox + visX * s, 0, mw - 8);
+  const vy = clamp(oy + visY * s, 0, mh - 8);
+  const vx2 = clamp(ox + (visX + visW) * s, vx + 8, mw);
+  const vy2 = clamp(oy + (visY + visH) * s, vy + 8, mh);
+  mmViewport.style.left = vx + "px";
+  mmViewport.style.top = vy + "px";
+  mmViewport.style.width = vx2 - vx + "px";
+  mmViewport.style.height = vy2 - vy + "px";
+}
+
+function zoomAt(nextZoom, clientX, clientY) {
+  const box = stage.getBoundingClientRect();
+  const px = clientX - box.left;
+  const py = clientY - box.top;
+  const clamped = clamp(nextZoom, MIN_ZOOM, MAX_ZOOM);
+  const worldX = (px - panX) / zoom;
+  const worldY = (py - panY) / zoom;
+  zoom = clamped;
+  panX = px - worldX * zoom;
+  panY = py - worldY * zoom;
+  renderCanvas();
+  announcement.value = "Zoom " + Math.round(zoom * 100) + " percent";
+}
+
+function zoomCenter(nextZoom) {
+  const box = stage.getBoundingClientRect();
+  zoomAt(nextZoom, box.left + box.width / 2, box.top + box.height / 2);
+}
+
+function fitAll() {
+  if (!visibleItems.length) return;
+  const { width: vw, height: vh } = stageSize();
+  const compact = isCompact();
+  const leftInset = !compact && viewsOpen ? 300 : compact ? 20 : 64;
+  const rightInset = compact ? 20 : 64;
+  const topInset = compact ? 48 : 64;
+  const bottomInset = compact ? 104 : 112;
+  const availW = Math.max(80, vw - leftInset - rightInset);
+  const availH = Math.max(80, vh - topInset - bottomInset);
+  zoom = clamp(Math.min(availW / Math.max(worldBounds.width, 1), availH / Math.max(worldBounds.height, 1), 1), MIN_ZOOM, MAX_ZOOM);
+  panX = leftInset + (availW - worldBounds.width * zoom) / 2;
+  panY = topInset + (availH - worldBounds.height * zoom) / 2;
+  renderCanvas();
+}
+
+function centerItem(item, targetZoom) {
+  if (!item) return;
+  const { width: vw, height: vh } = stageSize();
+  const compact = isCompact();
+  const leftInset = !compact && viewsOpen ? 300 : compact ? 20 : 56;
+  const rightInset = compact ? 20 : 56;
+  const topInset = compact ? 48 : 60;
+  const bottomInset = compact ? 104 : 112;
+  const availW = Math.max(80, vw - leftInset - rightInset);
+  const availH = Math.max(80, vh - topInset - bottomInset);
+  if (typeof targetZoom === "number") {
+    zoom = clamp(targetZoom, MIN_ZOOM, MAX_ZOOM);
+  } else {
+    const fitOne = Math.min(availW / Math.max(item.width, 1), availH / Math.max(item.height, 1), 1);
+    if (zoom < fitOne * 0.6 || zoom > 2.5) zoom = clamp(fitOne, MIN_ZOOM, MAX_ZOOM);
+  }
+  panX = leftInset + (availW - item.width * zoom) / 2 - item.x * zoom;
+  panY = topInset + (availH - item.height * zoom) / 2 - item.y * zoom;
+  renderCanvas();
+}
+
+function initialFrame() {
+  if (!visibleItems.length) return;
+  const hashMatch = location.hash.match(/^#screen=([a-z0-9_-]+)$/i);
+  if (hashMatch && viewItems.has(hashMatch[1])) {
+    activeViewId = hashMatch[1];
+    syncViewsPanelHighlight();
+    const item = viewItems.get(activeViewId);
+    const { width: vw, height: vh } = stageSize();
+    const fitOne = Math.min((vw - 120) / item.width, (vh - 176) / item.height, 1);
+    centerItem(item, fitOne);
+    return;
+  }
+  if (state.activeRequest && viewItems.has(state.activeRequest.screenId)) {
+    activeViewId = state.activeRequest.screenId;
+    syncViewsPanelHighlight();
+    const item = viewItems.get(activeViewId);
+    const { width: vw, height: vh } = stageSize();
+    const fitOne = Math.min((vw - 120) / item.width, (vh - 176) / item.height, 1);
+    centerItem(item, fitOne);
+    return;
+  }
+  fitAll();
+}
+
+function enterReviewAll() {
+  const req = state.activeRequest;
+  if (!req || req.status !== "review" || !Array.isArray(req.reviewVariants) || req.reviewVariants.length <= 1) return;
+  if (reviewAllActive) return;
+  savedCameraBeforeAll = { panX, panY, zoom };
+  reviewAllActive = true;
+  compareActive = false;
+  reviewViewingOriginal = false;
+  hoveredTarget = null;
+  refreshUI();
+  fitAll();
+}
+
+function exitReviewAll(restoreCamera = true) {
+  if (!reviewAllActive) return;
+  reviewAllActive = false;
+  if (restoreCamera && savedCameraBeforeAll) {
+    panX = savedCameraBeforeAll.panX;
+    panY = savedCameraBeforeAll.panY;
+    zoom = savedCameraBeforeAll.zoom;
+  }
+  savedCameraBeforeAll = null;
+  refreshUI();
+}
+
+function renderSketches(targetView) {
   sketchLayer.textContent = "";
   sketchBadges.textContent = "";
   const req = state.activeRequest;
-  const hideSketchesForView =
+  const hideSketches =
     req &&
-    req.screenId === activeViewId &&
+    targetView &&
+    req.screenId === targetView.id &&
     (req.status === "queued" || req.status === "generating" || req.status === "awaiting_input" || req.status === "review");
-  if (hideSketchesForView) return;
-  const timeoutForView = req && req.screenId === activeViewId && req.status === "timeout";
+  if (hideSketches) return;
+  const timeoutForView = req && targetView && req.screenId === targetView.id && req.status === "timeout";
   const list = timeoutForView ? req.sketches || [] : sketches;
   const all = drawingSketch ? [drawingSketch] : list;
-  if (!view || !all.length) return;
+  if (!targetView || !all.length) return;
 
-  sketchLayer.setAttribute("viewBox", `0 0 ${view.width} ${view.height}`);
-  const strokeWidth = Math.max(2.5, Math.min(5, view.width / 320));
+  sketchLayer.setAttribute("viewBox", `0 0 ${targetView.width} ${targetView.height}`);
+  const strokeWidth = Math.max(2.5, Math.min(5, targetView.width / 320));
 
   for (const s of all) {
     if (!s.points || s.points.length < 2) continue;
@@ -1375,8 +2055,8 @@ function renderSketches() {
       const badge = document.createElement("div");
       badge.className = "sketch-badge";
       badge.textContent = selectedRegion ? "Sketch region" : `Sketch #${s.id}`;
-      badge.style.left = (s.bounds.x / view.width) * 100 + "%";
-      badge.style.top = ((s.bounds.y + s.bounds.height) / view.height) * 100 + "%";
+      badge.style.left = (s.bounds.x / targetView.width) * 100 + "%";
+      badge.style.top = ((s.bounds.y + s.bounds.height) / targetView.height) * 100 + "%";
       sketchBadges.append(badge);
     }
   }
@@ -1399,8 +2079,7 @@ function updateSketchStatus() {
       sketches = [];
       selectedRegion = null;
       capturedNodeIds = [];
-      renderDetailOverlays();
-      layout(false);
+      refreshUI();
     });
     sketchStatus.append(label, clear);
   }
@@ -1418,24 +2097,40 @@ function resetDraft() {
   }
 }
 
-function setDockState(visible, disabled) {
-  dockWrap.hidden = !visible;
-  toolDock.classList.toggle("is-disabled", Boolean(disabled));
-  toolDock.setAttribute("aria-disabled", String(Boolean(disabled)));
-  for (const btn of toolDock.querySelectorAll("button")) {
-    btn.disabled = Boolean(disabled);
+function renderHoverOverlay() {
+  if (
+    !hoveredTarget ||
+    mode !== "select" ||
+    isPanMode() ||
+    state.activeRequest ||
+    reviewAllActive ||
+    (selectedNode && hoveredTarget.viewId === activeViewId && hoveredTarget.box.id === selectedNode.id)
+  ) {
+    hoverBoxEl.hidden = true;
+    return;
   }
-  updatePassThrough();
+  const item = viewItems.get(hoveredTarget.viewId);
+  const shown = item ? displayViewFor(item.view) : null;
+  if (!item || !shown || item.el.hidden) {
+    hoverBoxEl.hidden = true;
+    return;
+  }
+  if (hoverBoxEl.parentElement !== item.el) item.el.appendChild(hoverBoxEl);
+  setBoxRect(hoverBoxEl, hoveredTarget.box, shown);
 }
 
-function renderDetailOverlays() {
-  const baseView = activeView();
-  const view = displayView();
-  if (!baseView || !view) return;
-  const req = state.activeRequest && state.activeRequest.screenId === baseView.id ? state.activeRequest : null;
-  const otherReq = state.activeRequest && state.activeRequest.screenId !== baseView.id ? state.activeRequest : null;
-
+function renderOverlays() {
+  const req = state.activeRequest;
   if (!req || req.status !== "review") {
+    if (reviewAllActive) {
+      reviewAllActive = false;
+      if (savedCameraBeforeAll) {
+        panX = savedCameraBeforeAll.panX;
+        panY = savedCameraBeforeAll.panY;
+        zoom = savedCameraBeforeAll.zoom;
+        savedCameraBeforeAll = null;
+      }
+    }
     reviewViewingOriginal = false;
     compareActive = false;
     comparePercent = 50;
@@ -1444,15 +2139,23 @@ function renderDetailOverlays() {
     reviewViewingOriginal = false;
     compareActive = false;
     comparePercent = 50;
+    reviewAllActive = false;
+    savedCameraBeforeAll = null;
     lastReviewRequestId = req.id;
   }
 
-  hoverBoxEl.hidden = true;
+  if (req && viewItems.has(req.screenId)) {
+    activeViewId = req.screenId;
+  } else if (!activeViewId && state.views.length > 0) {
+    activeViewId = state.views[0].id;
+  }
+
   selectionBoxEl.hidden = true;
   generatingBoxEl.hidden = true;
   generatingBoxEl.classList.remove("is-question");
   updatedBoxEl.hidden = true;
   updatedBoxEl.classList.remove("is-original");
+  compareLayer.hidden = true;
   feedbackPanel.hidden = true;
   feedbackPanel.classList.remove("is-generating", "is-question");
   panelCompose.hidden = true;
@@ -1460,22 +2163,29 @@ function renderDetailOverlays() {
   panelQuestion.hidden = true;
   panelTimeout.hidden = true;
   reviewWrap.hidden = true;
-  compareLayer.hidden = true;
   hintEl.classList.remove("is-error");
   stageWrap.classList.remove("panel-open", "review-open");
   setDockState(true, false);
 
   const activeQuestionId =
-    state.activeRequest && state.activeRequest.status === "awaiting_input" && state.activeRequest.question
-      ? state.activeRequest.question.id
-      : null;
+    req && req.status === "awaiting_input" && req.question ? req.question.id : null;
   if (!activeQuestionId || activeQuestionId !== renderedQuestionId) {
     renderedQuestionId = null;
     questionDrafts.clear();
     questionListEl.textContent = "";
   }
 
-  if (req && (req.status === "queued" || req.status === "generating")) {
+  const targetItem = activeViewId ? viewItems.get(activeViewId) : null;
+  const baseView = targetItem ? targetItem.view : null;
+  const view = baseView ? displayViewFor(baseView) || baseView : null;
+
+  if (targetItem && !targetItem.el.hidden) {
+    if (overlayLayer.parentElement !== targetItem.el) targetItem.el.appendChild(overlayLayer);
+  } else {
+    parkOverlays();
+  }
+
+  if (req && (req.status === "queued" || req.status === "generating") && view && targetItem) {
     const box = resolveTargetBox(view, req);
     const targetLabel = formatTargetLabel(req);
     const reqVariants = Number.isInteger(req.variants) ? req.variants : 1;
@@ -1512,7 +2222,7 @@ function renderDetailOverlays() {
         : req.status === "generating"
           ? "Waiting for updated geometry from the local agent. Live preview refreshes automatically."
           : `Waiting for local agent confirmation on ${targetLabel}.`;
-  } else if (req && req.status === "awaiting_input" && req.question) {
+  } else if (req && req.status === "awaiting_input" && req.question && view && targetItem) {
     const q = req.question;
     const box = resolveTargetBox(view, req);
     const targetLabel = formatTargetLabel(req);
@@ -1628,7 +2338,7 @@ function renderDetailOverlays() {
     hintEl.textContent = state.agentConnected
       ? "The agent asked a clarifying question. Reply in the panel to continue."
       : "The agent asked a clarifying question. Reply in the panel to copy it for chat.";
-  } else if (req && req.status === "timeout") {
+  } else if (req && req.status === "timeout" && view && targetItem) {
     const box = resolveTargetBox(view, req);
     const targetLabel = formatTargetLabel(req);
     setBoxRect(selectionBoxEl, box, view);
@@ -1641,15 +2351,9 @@ function renderDetailOverlays() {
       const copied = lastSubmissionCopiedId === req.id;
       timeoutStatusPill.textContent = copied ? "Copied for chat" : "Ready to copy";
       timeoutTitle.textContent = copied ? "Paste into your agent chat" : "Copy and paste into your agent chat";
-      if (isMultiVariant) {
-        timeoutDesc.textContent = copied
-          ? `No agent listener was running. Paste this request into chat; the agent must submit the ${req.variants} variants via live-complete (a plain disk edit will not open review).`
-          : `No agent listener was running. Copy the request below and paste it into chat; the agent must submit the ${req.variants} variants via live-complete (a plain disk edit will not open review).`;
-      } else {
-        timeoutDesc.textContent = copied
-          ? "No agent listener was running. Paste this request into chat and keep this tab open to review the update."
-          : "No agent listener was running. Copy the request below, paste it into chat, and keep this tab open to review the update.";
-      }
+      timeoutDesc.textContent = isMultiVariant
+        ? `No agent listener was running. ${copied ? "Paste this request" : "Copy the request below and paste it"} into chat; the agent must submit the ${req.variants} variants via live-complete (a plain disk edit will not open review).`
+        : `No agent listener was running. ${copied ? "Paste this request" : "Copy the request below, paste it"} into chat and keep this tab open to review the update.`;
     } else {
       timeoutStatusPill.textContent = "No agent reply";
       timeoutTitle.textContent = "No start confirmation in 10s";
@@ -1661,14 +2365,7 @@ function renderDetailOverlays() {
     panelTimeout.hidden = false;
     stageWrap.classList.add("panel-open");
     setDockState(true, true);
-    hintEl.textContent = isMultiVariant
-      ? lastSubmissionCopiedId === req.id
-        ? "Paste the copied request into your agent chat. Keep this tab open until the agent submits variants via live-complete."
-        : "Copy the request below and paste it into your agent chat. Keep this tab open until the agent submits variants via live-complete."
-      : lastSubmissionCopiedId === req.id
-        ? "Paste the copied request into your agent chat. Keep this tab open to review the updated preview."
-        : "Copy the request below and paste it into your agent chat. Keep this tab open to review the updated preview.";
-  } else if (req && req.status === "review") {
+  } else if (req && req.status === "review" && view && baseView) {
     const canCompare = hasBeforeView(req);
     if (!canCompare) {
       reviewViewingOriginal = false;
@@ -1676,22 +2373,30 @@ function renderDetailOverlays() {
     }
     const targetLabel = formatTargetLabel(req);
     const variantsList = Array.isArray(req.reviewVariants) ? req.reviewVariants : [];
-    const activeIdx = Math.max(0, Math.min(Math.max(0, variantsList.length - 1), req.activeVariantIndex || 0));
+    const activeIdx = clamp(req.activeVariantIndex || 0, 0, Math.max(0, variantsList.length - 1));
     const varLabel = activeVariantLabel(req);
 
-    const activeDisplay = displayView() || view;
-    if (compareActive) {
-      updatedBoxEl.hidden = true;
-    } else if (reviewViewingOriginal) {
-      const box = resolveTargetBox(activeDisplay, req);
-      setBoxRect(updatedBoxEl, box, activeDisplay);
-      updatedBoxEl.classList.add("is-original");
-      updatedPillEl.textContent = "Original (before edit)";
-    } else {
-      const box = resolveTargetBox(activeDisplay, req);
-      setBoxRect(updatedBoxEl, box, activeDisplay);
-      updatedBoxEl.classList.remove("is-original");
-      updatedPillEl.textContent = req.targetRegion ? "Updated region" : "Updated";
+    if (!reviewAllActive && targetItem && !targetItem.el.hidden) {
+      if (compareActive && canCompare) {
+        updatedBoxEl.hidden = true;
+        if (compareLayer.parentElement !== targetItem.el) targetItem.el.appendChild(compareLayer);
+        if (compareBeforeImage.src !== req.beforeView.svgDataUrl) {
+          compareBeforeImage.src = req.beforeView.svgDataUrl;
+        }
+        compareLabelAfter.textContent = varLabel;
+        compareLayer.hidden = false;
+        applyComparePosition();
+      } else if (reviewViewingOriginal) {
+        const box = resolveTargetBox(view, req);
+        setBoxRect(updatedBoxEl, box, view);
+        updatedBoxEl.classList.add("is-original");
+        updatedPillEl.textContent = "Original (before edit)";
+      } else {
+        const box = resolveTargetBox(view, req);
+        setBoxRect(updatedBoxEl, box, view);
+        updatedBoxEl.classList.remove("is-original");
+        updatedPillEl.textContent = req.targetRegion ? "Updated region" : "Updated";
+      }
     }
 
     reviewVariantsEl.textContent = "";
@@ -1708,10 +2413,10 @@ function renderDetailOverlays() {
         origBtn.disabled = busyAction;
         origBtn.addEventListener("click", () => {
           if (busyAction) return;
+          if (reviewAllActive) exitReviewAll(true);
           reviewViewingOriginal = true;
           compareActive = false;
-          renderDetailOverlays();
-          layout(false);
+          refreshUI();
         });
         reviewVariantsEl.append(origBtn);
       }
@@ -1729,8 +2434,7 @@ function renderDetailOverlays() {
             if (busyAction) return;
             if (i === activeIdx && reviewViewingOriginal) {
               reviewViewingOriginal = false;
-              renderDetailOverlays();
-              layout(false);
+              refreshUI();
             } else {
               selectReviewVariant(i);
             }
@@ -1747,66 +2451,47 @@ function renderDetailOverlays() {
         v1Btn.addEventListener("click", () => {
           if (busyAction) return;
           reviewViewingOriginal = false;
-          renderDetailOverlays();
-          layout(false);
+          refreshUI();
         });
         reviewVariantsEl.append(v1Btn);
       }
     }
 
+    const canShowAll = variantsList.length > 1;
     reviewCompareBtn.hidden = !canCompare;
-    reviewCompareDivider.hidden = !(showSwitcher && canCompare);
+    reviewAllBtn.hidden = !canShowAll;
+    reviewCompareDivider.hidden = !(showSwitcher && (canCompare || canShowAll));
     reviewCompareBtn.classList.toggle("active", compareActive);
     reviewCompareBtn.setAttribute("aria-pressed", String(compareActive));
     reviewCompareBtn.disabled = busyAction;
+    reviewAllBtn.classList.toggle("active", reviewAllActive);
+    reviewAllBtn.setAttribute("aria-pressed", String(reviewAllActive));
+    reviewAllBtn.disabled = busyAction;
+    if (canShowAll) {
+      reviewAllLabel.textContent = `All ${variantsList.length}`;
+    }
 
     let summaryText = "";
-    if (reviewViewingOriginal) {
+    if (reviewAllActive) {
+      summaryText = `Viewing all ${variantsList.length} variants`;
+    } else if (reviewViewingOriginal) {
       summaryText = "Pick a variant or Discard";
     } else if (compareActive) {
-      summaryText =
-        window.innerWidth <= 640
-          ? `Original vs ${varLabel} (${Math.round(comparePercent)}%)`
-          : `Original vs ${varLabel}`;
+      summaryText = isMobileSheet() ? `Original vs ${varLabel} (${Math.round(comparePercent)}%)` : `Original vs ${varLabel}`;
     } else {
-      summaryText =
-        variantsList[activeIdx]?.summary || req.summary || targetLabel || "Updated preview ready";
+      summaryText = variantsList[activeIdx]?.summary || req.summary || targetLabel || "Updated preview ready";
     }
     reviewSummaryEl.textContent = summaryText;
-    reviewSumDivider.hidden = !summaryText || (!canCompare && !showSwitcher);
+    reviewSumDivider.hidden = !summaryText || (!canCompare && !canShowAll && !showSwitcher);
 
     acceptBtn.disabled = busyAction || reviewViewingOriginal;
     acceptBtn.title = reviewViewingOriginal ? "Pick a variant or Discard" : "";
     discardBtn.disabled = busyAction;
 
-    if (reviewViewingOriginal) {
-      hintEl.textContent = "Viewing original before edit. Pick a variant or Discard.";
-    } else if (compareActive) {
-      hintEl.textContent = `Comparing Original and ${varLabel}. Drag the handle or use arrow keys.`;
-    } else if (variantsList.length > 1) {
-      hintEl.textContent = `Switch between V1 to V${variantsList.length} at full size. Accept keeps the active variant, or Discard restores the previous state.`;
-    } else {
-      const revLabel = req.afterVersion ? `rev ${req.afterVersion}` : "this change";
-      hintEl.textContent = `Review the updated region. Accept keeps ${revLabel}, or Discard restores the previous state.`;
-    }
-
     reviewWrap.hidden = false;
     stageWrap.classList.add("review-open");
     setDockState(false, true);
-    updateReviewMedia();
-  } else if (otherReq) {
-    selectedNode = null;
-    selectedRegion = null;
-    hoveredNode = null;
-    setDockState(true, true);
-    hintEl.textContent =
-      otherReq.status === "awaiting_input"
-        ? `Agent has a question on "${otherReq.screenName}" (${formatTargetLabel(otherReq)}). Return there to reply or cancel.`
-        : `Active request on "${otherReq.screenName}" (${formatTargetLabel(otherReq)}). Return there to finish or cancel before starting another.`;
-  } else {
-    if (hoveredNode && mode === "select" && (!selectedNode || hoveredNode.id !== selectedNode.id)) {
-      setBoxRect(hoverBoxEl, hoveredNode, view);
-    }
+  } else if (view && targetItem) {
     if (selectedRegion) {
       const label = formatRegionLabel(selectedRegion);
       setBoxRect(selectionBoxEl, selectedRegion, view);
@@ -1831,144 +2516,22 @@ function renderDetailOverlays() {
         stageWrap.classList.add("panel-open");
       }
     }
-    hintEl.textContent = "Draw around any area to target its exact bounding box, or switch to Select. Choose 1 to 4 variants in the dock.";
   }
 
-  renderSketches();
+  renderSketches(baseView);
+  renderHoverOverlay();
   updatePassThrough();
-}
-
-function center() {
-  const box = stage.getBoundingClientRect();
-  return { x: box.left + stage.clientWidth / 2, y: box.top + stage.clientHeight / 2 };
-}
-
-function localPoint(point) {
-  const box = stage.getBoundingClientRect();
-  return { x: point.x - box.left - stage.clientLeft, y: point.y - box.top - stage.clientTop };
-}
-
-function layout(reset = false, previousPoint = center(), nextPoint = previousPoint) {
-  const baseView = activeView();
-  const view = displayView();
-  if (!baseView || !view) return;
-  const req = state.activeRequest && state.activeRequest.screenId === baseView.id ? state.activeRequest : null;
-  const showCompare = Boolean(req && req.status === "review" && compareActive && hasBeforeView(req));
-
-  const beforePt = localPoint(previousPoint);
-  const afterPt = localPoint(nextPoint);
-  const previousWidth = canvasFrame.offsetWidth || image.width || 1;
-  const previousHeight = canvasFrame.offsetHeight || image.height || 1;
-  const anchorX = reset
-    ? 0.5
-    : (stage.scrollLeft + beforePt.x - (surface.offsetWidth - previousWidth) / 2) / previousWidth;
-  const anchorY = reset
-    ? 0.5
-    : (stage.scrollTop + beforePt.y - (surface.offsetHeight - previousHeight) / 2) / previousHeight;
-
-  const isDesktop = window.innerWidth > 640;
-  const padH = isDesktop ? 32 : 16;
-  const padV = isDesktop ? 32 : 16;
-  const bottomPad = stageWrap.classList.contains("review-open") && !isDesktop ? 188 : 88;
-  const availW = Math.max(160, stage.clientWidth - padH);
-  const availH = Math.max(140, stage.clientHeight - padV);
-
-  let w;
-  let h;
-  if (showCompare) {
-    const after = activeVariantView(req, baseView);
-    const before = req.beforeView;
-    const frameW = Math.max(after.width || 1, before.width || 1);
-    const frameH = Math.max(after.height || 1, before.height || 1);
-    const fit = Math.min(availW / frameW, availH / frameH);
-    w = Math.max(1, Math.round(frameW * fit * scale));
-    h = Math.max(1, Math.round(frameH * fit * scale));
-    image.width = Math.max(1, Math.round((after.width || frameW) * fit * scale));
-    image.height = Math.max(1, Math.round((after.height || frameH) * fit * scale));
-    compareBeforeImage.width = Math.max(1, Math.round((before.width || frameW) * fit * scale));
-    compareBeforeImage.height = Math.max(1, Math.round((before.height || frameH) * fit * scale));
-  } else {
-    const fit = Math.min(availW / view.width, availH / view.height);
-    w = Math.max(1, Math.round(view.width * fit * scale));
-    h = Math.max(1, Math.round(view.height * fit * scale));
-    image.width = w;
-    image.height = h;
+  if (!feedbackPanel.hidden) {
+    positionFeedbackPanel();
+    requestAnimationFrame(positionFeedbackPanel);
   }
-
-  canvasFrame.style.width = w + "px";
-  canvasFrame.style.height = h + "px";
-  surface.style.width = Math.max(stage.clientWidth, w + padH) + "px";
-  surface.style.height = Math.max(stage.clientHeight, h + (isDesktop ? 16 : 8) + bottomPad) + "px";
-  if (reset) {
-    stage.scrollLeft = 0;
-    stage.scrollTop = 0;
-  } else {
-    stage.scrollLeft = (surface.offsetWidth - w) / 2 + anchorX * w - afterPt.x;
-    stage.scrollTop = (surface.offsetHeight - h) / 2 + anchorY * h - afterPt.y;
-  }
-  stage.classList.toggle(
-    "can-pan",
-    stage.scrollWidth > stage.clientWidth + 2 || stage.scrollHeight > stage.clientHeight + 2,
-  );
-  if (showCompare) applyComparePosition();
-  const message = "Zoom " + Math.round(scale * 100) + " percent";
-  if (announcement.value !== message) announcement.value = message;
 }
 
-function zoom(multiplier, previousPoint, nextPoint) {
-  scale = Math.min(8, Math.max(1, scale * multiplier));
-  layout(false, previousPoint, nextPoint);
-}
-
-function openView(viewId, preserveState = false) {
-  const view = state.views.find((v) => v.id === viewId);
-  if (!view) return;
-  if (!preserveState) {
-    overviewScroll = window.scrollY;
-    selectedNode = null;
-    hoveredNode = null;
-    resetDraft();
-    setMode("select");
-    setVariantCount(1);
-    scale = 1;
-  }
-  activeViewId = view.id;
-  if (location.hash !== `#screen=${view.id}`) {
-    history.replaceState(null, "", `#screen=${view.id}`);
-  }
-  const shown = displayView() || view;
-  titleEl.textContent = view.name;
-  sizeEl.textContent = `${view.width} x ${view.height}`;
-  image.src = shown.svgDataUrl;
-  image.alt = view.name;
-  document.body.classList.add("is-detail");
-  overview.hidden = true;
-  detail.hidden = false;
-  window.scrollTo(0, 0);
-  renderDetailOverlays();
-  layout(true);
-}
-
-function closeDetail() {
-  if (!activeViewId) return;
-  activeViewId = null;
-  selectedNode = null;
-  selectedRegion = null;
-  capturedNodeIds = [];
-  hoveredNode = null;
-  reviewViewingOriginal = false;
-  compareActive = false;
-  comparePercent = 50;
-  shiftHeld = false;
-  draggingCompare = false;
-  pointers.clear();
-  stage.classList.remove("dragging");
-  document.body.classList.remove("is-detail");
-  updatePassThrough();
-  detail.hidden = true;
-  overview.hidden = false;
-  history.replaceState(null, "", location.pathname);
-  window.scrollTo(0, overviewScroll);
+function refreshUI() {
+  syncCanvasItems();
+  renderOverlays();
+  syncCanvasItems();
+  renderCanvas();
 }
 
 function applyServerState(next) {
@@ -1977,24 +2540,14 @@ function applyServerState(next) {
     lastSubmissionCopiedId = null;
   }
   renderAgentStatus();
-  renderOverviewCards();
-  if (activeViewId) {
-    const view = activeView();
-    if (!view) {
-      closeDetail();
-      return;
-    }
-    const shown = displayView() || view;
-    titleEl.textContent = view.name;
-    sizeEl.textContent = `${view.width} x ${view.height}`;
-    if (image.src !== shown.svgDataUrl) image.src = shown.svgDataUrl;
-    renderDetailOverlays();
-    layout(false);
+  syncCanvasItems();
+  renderOverlays();
+  syncCanvasItems();
+  if (!canvasInitialized && visibleItems.length > 0) {
+    canvasInitialized = true;
+    initialFrame();
   } else {
-    const hashMatch = location.hash.match(/^#screen=([a-z0-9_-]+)$/i);
-    if (hashMatch && state.views.some((v) => v.id === hashMatch[1])) {
-      openView(hashMatch[1], true);
-    }
+    renderCanvas();
   }
 }
 
@@ -2009,21 +2562,29 @@ async function apiPost(path, payload = {}) {
   return data;
 }
 
+btnViewsToggle.addEventListener("click", () => setViewsOpen(!viewsOpen));
+btnViewsClose.addEventListener("click", () => {
+  setViewsOpen(false);
+  btnViewsToggle.focus({ preventScroll: true });
+});
+
 modeSelectBtn.addEventListener("click", () => setMode("select"));
 modeSketchBtn.addEventListener("click", () => setMode("sketch"));
-variantGroup.addEventListener("click", (event) => {
-  const btn = event.target.closest(".variant-btn");
-  if (!btn || btn.disabled) return;
-  setVariantCount(btn.dataset.variants);
-});
-backBtn.addEventListener("click", closeDetail);
+modePanBtn.addEventListener("click", () => setMode("pan"));
+
+variantSlider.addEventListener("input", () => setVariantCount(variantSlider.value));
+
+btnZoomOut.addEventListener("click", () => zoomCenter(zoom * 0.8));
+btnZoomIn.addEventListener("click", () => zoomCenter(zoom * 1.25));
+btnZoomPct.addEventListener("click", () => zoomCenter(1));
+btnZoomFit.addEventListener("click", () => fitAll());
+
 panelCloseBtn.addEventListener("click", () => {
   selectedNode = null;
   selectedRegion = null;
   capturedNodeIds = [];
   sketches = [];
-  renderDetailOverlays();
-  layout(false);
+  refreshUI();
 });
 
 effectsGrid.addEventListener("click", (event) => {
@@ -2079,8 +2640,7 @@ async function submitFeedback() {
         lastSubmissionCopiedId = null;
       }
     }
-    renderDetailOverlays();
-    layout(false);
+    refreshUI();
   } catch (error) {
     lastSubmissionCopiedId = null;
     hintEl.textContent = error.message;
@@ -2108,8 +2668,7 @@ async function cancelActiveRequest() {
     await apiPost(`/api/feedback/${encodeURIComponent(req.id)}/cancel`);
     state.activeRequest = null;
     lastSubmissionCopiedId = null;
-    renderDetailOverlays();
-    layout(false);
+    refreshUI();
   } catch (error) {
     hintEl.textContent = error.message;
     hintEl.classList.add("is-error");
@@ -2117,6 +2676,7 @@ async function cancelActiveRequest() {
     busyAction = false;
   }
 }
+
 async function submitQuestionAnswer() {
   const req = state.activeRequest;
   if (!req || req.status !== "awaiting_input" || !req.question || busyAction) return;
@@ -2163,8 +2723,7 @@ async function submitQuestionAnswer() {
         lastSubmissionCopiedId = null;
       }
     }
-    renderDetailOverlays();
-    layout(false);
+    refreshUI();
   } catch (error) {
     lastSubmissionCopiedId = null;
     hintEl.textContent = error.message;
@@ -2187,7 +2746,7 @@ copyFallbackBtn.addEventListener("click", async () => {
     await copyText(fallbackTextEl.textContent);
     if (state.activeRequest) {
       lastSubmissionCopiedId = state.activeRequest.id;
-      renderDetailOverlays();
+      refreshUI();
     }
     copyFallbackBtn.textContent = "Copied!";
     setTimeout(() => {
@@ -2204,8 +2763,7 @@ async function selectReviewVariant(index) {
   if (req.activeVariantIndex === index) {
     if (reviewViewingOriginal) {
       reviewViewingOriginal = false;
-      renderDetailOverlays();
-      layout(false);
+      refreshUI();
     }
     return;
   }
@@ -2217,17 +2775,12 @@ async function selectReviewVariant(index) {
       state.activeRequest.activeVariantIndex = index;
       reviewViewingOriginal = false;
     }
-    const shown = displayView();
-    if (shown && shown.svgDataUrl && image.src !== shown.svgDataUrl) {
-      image.src = shown.svgDataUrl;
-    }
-    renderDetailOverlays();
-    layout(false);
+    refreshUI();
   } catch (error) {
     errorMessage = error?.message || "Failed to switch variant";
   } finally {
     busyAction = false;
-    renderDetailOverlays();
+    refreshUI();
     if (errorMessage) hintEl.textContent = errorMessage;
     if (errorMessage) hintEl.classList.add("is-error");
   }
@@ -2236,12 +2789,22 @@ async function selectReviewVariant(index) {
 reviewCompareBtn.addEventListener("click", () => {
   const req = state.activeRequest;
   if (!req || req.status !== "review" || busyAction || !hasBeforeView(req)) return;
+  if (reviewAllActive) exitReviewAll(true);
   compareActive = !compareActive;
   if (compareActive) {
     reviewViewingOriginal = false;
   }
-  renderDetailOverlays();
-  layout(false);
+  refreshUI();
+});
+
+reviewAllBtn.addEventListener("click", () => {
+  const req = state.activeRequest;
+  if (!req || req.status !== "review" || busyAction) return;
+  if (reviewAllActive) {
+    exitReviewAll(true);
+  } else {
+    enterReviewAll();
+  }
 });
 
 for (const target of [compareDivider, compareHandle]) {
@@ -2338,6 +2901,285 @@ discardBtn.addEventListener("click", async () => {
   }
 });
 
+/* Canvas pointer & wheel interactions */
+function position(event) {
+  return { x: event.clientX, y: event.clientY };
+}
+function distance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+function midpoint(a, b) {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+stage.addEventListener(
+  "wheel",
+  (event) => {
+    if (!visibleItems.length) return;
+    event.preventDefault();
+    const units = [1, 16, stageSize().height][event.deltaMode] || 1;
+    const deltaY = clamp(event.deltaY * units, -120, 120);
+    if (deltaY !== 0) {
+      const factor = event.ctrlKey ? 0.008 : 0.0025;
+      zoomAt(zoom * Math.exp(-deltaY * factor), event.clientX, event.clientY);
+    }
+  },
+  { passive: false },
+);
+
+stage.addEventListener("pointerdown", (event) => {
+  if (draggingCompare) return;
+  if (event.pointerType === "mouse" && event.button !== 0 && event.button !== 1) return;
+  if (pointers.size >= 2) return;
+
+  const hit = itemAtClient(event.clientX, event.clientY);
+
+  // Sketch mode on an artboard (only when no active request & not side-by-side)
+  if (!isPanMode() && mode === "sketch" && !state.activeRequest && !reviewAllActive && event.button === 0 && hit && hit.item.kind === "view") {
+    const viewId = hit.item.id;
+    const pt = clientToViewDesign(event.clientX, event.clientY, viewId, false);
+    if (pt) {
+      event.preventDefault();
+      activeViewId = viewId;
+      syncViewsPanelHighlight();
+      try {
+        stage.setPointerCapture(event.pointerId);
+      } catch {}
+      drawingSketch = {
+        id: 1,
+        viewId,
+        pointerId: event.pointerId,
+        points: [[pt.x, pt.y]],
+        bounds: null,
+      };
+      if (overlayLayer.parentElement !== hit.item.el) hit.item.el.appendChild(overlayLayer);
+      updatePassThrough();
+      renderSketches(hit.item.view);
+      return;
+    }
+  }
+
+  stage.focus({ preventScroll: true });
+  try {
+    stage.setPointerCapture(event.pointerId);
+  } catch {}
+  const pt = position(event);
+  pointers.set(event.pointerId, pt);
+
+  if (pointers.size === 1) {
+    const startPan = isPanMode() || event.button === 1 || event.pointerType === "touch" || !hit || Boolean(state.activeRequest);
+    dragState = {
+      pointerId: event.pointerId,
+      startX: pt.x,
+      startY: pt.y,
+      moved: false,
+      panning: startPan,
+      hit,
+      pointerType: event.pointerType,
+    };
+    if (startPan && event.pointerType === "mouse") {
+      stage.classList.add("is-panning");
+    }
+  } else if (dragState) {
+    dragState.panning = false;
+    dragState.moved = true;
+    stage.classList.remove("is-panning");
+  }
+});
+
+stage.addEventListener("pointermove", (event) => {
+  if (drawingSketch && event.pointerId === drawingSketch.pointerId) {
+    const item = viewItems.get(drawingSketch.viewId);
+    const pt = clientToViewDesign(event.clientX, event.clientY, drawingSketch.viewId, true);
+    if (item && pt) {
+      const last = drawingSketch.points[drawingSketch.points.length - 1];
+      if (!last || Math.hypot(pt.x - last[0], pt.y - last[1]) >= 2) {
+        drawingSketch.points.push([pt.x, pt.y]);
+        renderSketches(item.view);
+      }
+    }
+    return;
+  }
+
+  const previous = pointers.get(event.pointerId);
+  if (previous) {
+    const next = position(event);
+    pointers.set(event.pointerId, next);
+
+    if (pointers.size === 2) {
+      const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)[1];
+      const prevMid = midpoint(previous, other);
+      const nextMid = midpoint(next, other);
+      const ratio = distance(next, other) / Math.max(distance(previous, other), 1);
+      const box = stage.getBoundingClientRect();
+      const worldX = (prevMid.x - box.left - panX) / zoom;
+      const worldY = (prevMid.y - box.top - panY) / zoom;
+      zoom = clamp(zoom * ratio, MIN_ZOOM, MAX_ZOOM);
+      panX = nextMid.x - box.left - worldX * zoom;
+      panY = nextMid.y - box.top - worldY * zoom;
+      renderCanvas();
+      return;
+    }
+
+    if (!dragState || dragState.pointerId !== event.pointerId) return;
+    const dx = next.x - previous.x;
+    const dy = next.y - previous.y;
+    if (!dragState.moved && Math.hypot(next.x - dragState.startX, next.y - dragState.startY) > 4) {
+      dragState.moved = true;
+      if (dragState.panning) stage.classList.add("is-panning");
+    }
+    if (dragState.panning && dragState.moved) {
+      panX += dx;
+      panY += dy;
+      renderCanvas();
+    }
+    return;
+  }
+
+  // Hover highlight across any artboard
+  if (mode === "select" && !isPanMode() && !state.activeRequest && !reviewAllActive) {
+    const hit = itemAtClient(event.clientX, event.clientY);
+    if (hit && hit.item.kind === "view") {
+      const pt = clientToViewDesign(event.clientX, event.clientY, hit.item.id, false);
+      const shown = displayViewFor(hit.item.view);
+      const box = pt && shown ? hitTest(shown, pt.x, pt.y) : null;
+      if (box && (!hoveredTarget || hoveredTarget.viewId !== hit.item.id || hoveredTarget.box.id !== box.id)) {
+        hoveredTarget = { viewId: hit.item.id, box };
+        renderHoverOverlay();
+      } else if (!box && hoveredTarget) {
+        hoveredTarget = null;
+        renderHoverOverlay();
+      }
+    } else if (hoveredTarget) {
+      hoveredTarget = null;
+      renderHoverOverlay();
+    }
+  }
+});
+
+stage.addEventListener("pointerleave", () => {
+  if (hoveredTarget) {
+    hoveredTarget = null;
+    renderHoverOverlay();
+  }
+});
+
+function finishPointer(event) {
+  if (drawingSketch && event.pointerId === drawingSketch.pointerId) {
+    const finished = drawingSketch;
+    drawingSketch = null;
+    updatePassThrough();
+    const item = viewItems.get(finished.viewId);
+    if (item && finished.points.length >= 2) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const [x, y] of finished.points) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+      finished.bounds = {
+        x: minX,
+        y: minY,
+        width: Math.max(1, maxX - minX),
+        height: Math.max(1, maxY - minY),
+      };
+      activeViewId = finished.viewId;
+      selectedNode = null;
+      selectedRegion = finished.bounds;
+      capturedNodeIds = captureNodesInRegion(item.view, finished.bounds);
+      sketches = [{ id: 1, points: finished.points, bounds: finished.bounds }];
+    }
+    refreshUI();
+    return;
+  }
+
+  const had = pointers.delete(event.pointerId);
+  if (!had) return;
+  if (dragState && dragState.pointerId === event.pointerId) {
+    const ds = dragState;
+    dragState = null;
+    stage.classList.remove("is-panning");
+    if (!ds.moved && event.type === "pointerup" && !isPanMode()) {
+      const hit = itemAtClient(event.clientX, event.clientY);
+      if (reviewAllActive && hit && hit.item.kind === "variant") {
+        selectReviewVariant(hit.item.index);
+        return;
+      }
+      if (!state.activeRequest && mode === "select") {
+        if (hit && hit.item.kind === "view") {
+          const pt = clientToViewDesign(event.clientX, event.clientY, hit.item.id, false);
+          const shown = displayViewFor(hit.item.view);
+          const box = pt && shown ? hitTest(shown, pt.x, pt.y) : null;
+          if (box) {
+            activeViewId = hit.item.id;
+            selectedRegion = null;
+            capturedNodeIds = [];
+            sketches = [];
+            selectedNode = box;
+            hoveredTarget = null;
+            if (location.hash !== `#screen=${hit.item.id}`) {
+              history.replaceState(null, "", `#screen=${hit.item.id}`);
+            }
+            refreshUI();
+          }
+        } else if (selectedNode || selectedRegion) {
+          selectedNode = null;
+          selectedRegion = null;
+          capturedNodeIds = [];
+          sketches = [];
+          refreshUI();
+        }
+      }
+    }
+  }
+  if (pointers.size === 0) stage.classList.remove("is-panning");
+}
+
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  stage.addEventListener(type, finishPointer);
+}
+
+stage.addEventListener("dblclick", (event) => {
+  if (!reviewAllActive || isPanMode()) return;
+  const hit = itemAtClient(event.clientX, event.clientY);
+  if (hit && hit.item.kind === "variant") {
+    selectReviewVariant(hit.item.index);
+    exitReviewAll(true);
+  }
+});
+
+/* Minimap navigation */
+let mmDragging = false;
+function panToMinimapEvent(event) {
+  const box = minimapMat.getBoundingClientRect();
+  const mx = event.clientX - box.left;
+  const my = event.clientY - box.top;
+  const worldX = (mx - mmTransform.offsetX) / mmTransform.scale;
+  const worldY = (my - mmTransform.offsetY) / mmTransform.scale;
+  const { width: vw, height: vh } = stageSize();
+  panX = vw / 2 - worldX * zoom;
+  panY = vh / 2 - worldY * zoom;
+  renderCanvas();
+}
+minimapMat.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || !visibleItems.length) return;
+  event.preventDefault();
+  mmDragging = true;
+  try {
+    minimapMat.setPointerCapture(event.pointerId);
+  } catch {}
+  panToMinimapEvent(event);
+});
+minimapMat.addEventListener("pointermove", (event) => {
+  if (!mmDragging) return;
+  panToMinimapEvent(event);
+});
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  minimapMat.addEventListener(type, () => { mmDragging = false; });
+}
+
+/* Global keyboard shortcuts */
 document.addEventListener("keydown", (event) => {
   if (isTextInputFocused(event.target)) return;
   if (event.key === "Shift") {
@@ -2348,27 +3190,74 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (event.key === "Escape") {
-    if ((selectedNode || selectedRegion) && !state.activeRequest) {
+    if (viewsOpen) {
+      setViewsOpen(false);
+      btnViewsToggle.focus({ preventScroll: true });
+    } else if (reviewAllActive) {
+      exitReviewAll(true);
+    } else if ((selectedNode || selectedRegion) && !state.activeRequest) {
       selectedNode = null;
       selectedRegion = null;
       capturedNodeIds = [];
       sketches = [];
-      renderDetailOverlays();
-      layout(false);
-    } else {
-      closeDetail();
+      refreshUI();
+    }
+    return;
+  }
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.code === "Space") {
+    if (event.target && event.target.closest && event.target.closest("button, a, input, textarea, select, [contenteditable]")) {
+      return;
+    }
+    event.preventDefault();
+    if (!event.repeat) {
+      spaceHeld = true;
+      updateToolUI();
+    }
+    return;
+  }
+  const key = event.key.toLowerCase();
+  if (key === "v" && !state.activeRequest) setMode("select");
+  else if (key === "s" && !state.activeRequest) setMode("sketch");
+  else if (key === "h" && !state.activeRequest) setMode("pan");
+  else if (event.key === "+" || event.key === "=") {
+    event.preventDefault();
+    zoomCenter(zoom * 1.25);
+  } else if (event.key === "-") {
+    event.preventDefault();
+    zoomCenter(zoom * 0.8);
+  } else if (event.key === "0") {
+    event.preventDefault();
+    fitAll();
+  } else if (event.key === "1") {
+    event.preventDefault();
+    zoomCenter(1);
+  } else if (event.target === stage) {
+    const step = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[event.key];
+    if (step) {
+      event.preventDefault();
+      panX += step[0];
+      panY += step[1];
+      renderCanvas();
     }
   }
 });
 
-window.addEventListener("resize", () => layout());
 document.addEventListener("keyup", (event) => {
+  if (event.code === "Space" && spaceHeld) {
+    spaceHeld = false;
+    updateToolUI();
+  }
   if ((event.key === "Shift" || !event.shiftKey) && shiftHeld) {
     shiftHeld = false;
     updatePassThrough();
   }
 });
 window.addEventListener("blur", () => {
+  if (spaceHeld) {
+    spaceHeld = false;
+    updateToolUI();
+  }
   if (shiftHeld) {
     shiftHeld = false;
     updatePassThrough();
@@ -2392,193 +3281,13 @@ document.addEventListener("focusin", (event) => {
     updatePassThrough();
   }
 });
-
-stage.addEventListener(
-  "wheel",
-  (event) => {
-    if (!activeViewId || event.deltaY === 0) return;
-    event.preventDefault();
-    const units = [1, 16, stage.clientHeight][event.deltaMode] || 1;
-    const delta = Math.min(120, Math.max(-120, event.deltaY * units));
-    zoom(Math.exp(-delta * 0.0025), { x: event.clientX, y: event.clientY });
-  },
-  { passive: false },
-);
-
-stage.addEventListener("keydown", (event) => {
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
-  const pan = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] };
-  if (event.key === "+" || event.key === "=") zoom(1.25);
-  else if (event.key === "-") zoom(0.8);
-  else if (event.key === "0") {
-    scale = 1;
-    layout(true);
-  } else if (pan[event.key]) stage.scrollBy(...pan[event.key]);
-  else return;
-  event.preventDefault();
+window.addEventListener("resize", () => {
+  minimap.hidden = visibleItems.length === 0 || isCompact();
+  renderCanvas();
 });
 
-function position(event) {
-  return { x: event.clientX, y: event.clientY };
-}
-function distance(a, b) {
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
-function midpoint(a, b) {
-  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-}
-
-stage.addEventListener("pointermove", (event) => {
-  if (drawingSketch && event.pointerId === drawingSketch.pointerId) {
-    const pt = clientToDesign(event.clientX, event.clientY, true);
-    if (pt) {
-      const last = drawingSketch.points[drawingSketch.points.length - 1];
-      if (!last || Math.hypot(pt.x - last[0], pt.y - last[1]) >= 2) {
-        drawingSketch.points.push([pt.x, pt.y]);
-        renderSketches();
-      }
-    }
-    return;
-  }
-
-  const previous = pointers.get(event.pointerId);
-  if (previous) {
-    const next = position(event);
-    pointers.set(event.pointerId, next);
-    if (pointerDownOrigin && distance(pointerDownOrigin, next) > 5) {
-      pointerDragged = true;
-    }
-    if (pointers.size === 1) {
-      if (stage.classList.contains("can-pan")) {
-        stage.scrollLeft += previous.x - next.x;
-        stage.scrollTop += previous.y - next.y;
-      }
-      return;
-    }
-    const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)[1];
-    const ratio = distance(next, other) / Math.max(distance(previous, other), 1);
-    zoom(ratio, midpoint(previous, other), midpoint(next, other));
-    return;
-  }
-
-  if (mode === "select" && activeViewId && !state.activeRequest) {
-    const pt = clientToDesign(event.clientX, event.clientY);
-    const nextHover = pt ? hitTest(activeView(), pt.x, pt.y) : null;
-    if ((nextHover && nextHover.id) !== (hoveredNode && hoveredNode.id)) {
-      hoveredNode = nextHover;
-      renderDetailOverlays();
-    }
-  }
-});
-
-stage.addEventListener("pointerleave", () => {
-  if (hoveredNode) {
-    hoveredNode = null;
-    renderDetailOverlays();
-  }
-});
-
-function safeCapture(pointerId) {
-  try {
-    stage.setPointerCapture(pointerId);
-  } catch {}
-}
-
-stage.addEventListener("pointerdown", (event) => {
-  if (!activeViewId || event.button !== 0) return;
-  if (state.activeRequest) {
-    if (pointers.size < 2 && stage.classList.contains("can-pan")) {
-      event.preventDefault();
-      safeCapture(event.pointerId);
-      pointers.set(event.pointerId, position(event));
-      stage.classList.add("dragging");
-    }
-    return;
-  }
-
-  if (mode === "sketch") {
-    const pt = clientToDesign(event.clientX, event.clientY);
-    if (!pt) return;
-    event.preventDefault();
-    safeCapture(event.pointerId);
-    drawingSketch = {
-      id: 1,
-      pointerId: event.pointerId,
-      points: [[pt.x, pt.y]],
-      bounds: null,
-    };
-    updatePassThrough();
-    renderSketches();
-    return;
-  }
-
-  if (pointers.size >= 2) return;
-  pointerDownOrigin = position(event);
-  pointerDragged = false;
-  if (stage.classList.contains("can-pan") || event.pointerType !== "mouse") {
-    safeCapture(event.pointerId);
-    pointers.set(event.pointerId, position(event));
-    if (stage.classList.contains("can-pan")) stage.classList.add("dragging");
-  }
-});
-
-function finishPointer(event) {
-  if (drawingSketch && event.pointerId === drawingSketch.pointerId) {
-    const finished = drawingSketch;
-    drawingSketch = null;
-    updatePassThrough();
-    if (finished.points.length >= 2) {
-      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-      for (const [x, y] of finished.points) {
-        if (x < minX) minX = x;
-        if (y < minY) minY = y;
-        if (x > maxX) maxX = x;
-        if (y > maxY) maxY = y;
-      }
-      finished.bounds = {
-        x: minX,
-        y: minY,
-        width: Math.max(1, maxX - minX),
-        height: Math.max(1, maxY - minY),
-      };
-      const view = activeView();
-      selectedNode = null;
-      selectedRegion = finished.bounds;
-      capturedNodeIds = captureNodesInRegion(view, finished.bounds);
-      sketches = [{ id: 1, points: finished.points, bounds: finished.bounds }];
-    }
-    renderDetailOverlays();
-    layout(false);
-    return;
-  }
-
-  const wasClick = pointerDownOrigin && !pointerDragged && pointers.size <= 1 && mode === "select";
-  pointers.delete(event.pointerId);
-  if (pointers.size === 0) {
-    stage.classList.remove("dragging");
-    pointerDownOrigin = null;
-  }
-  if (wasClick && event.type === "pointerup" && !state.activeRequest) {
-    const pt = clientToDesign(event.clientX, event.clientY);
-    if (pt) {
-      const hit = hitTest(activeView(), pt.x, pt.y);
-      if (hit) {
-        const wasOpen = Boolean(selectedNode || selectedRegion);
-        selectedRegion = null;
-        capturedNodeIds = [];
-        sketches = [];
-        selectedNode = hit;
-        hoveredNode = null;
-        renderDetailOverlays();
-        if (!wasOpen) layout(false);
-      }
-    }
-  }
-}
-
-for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-  stage.addEventListener(type, finishPointer);
-}
+setVariantCount(1);
+updateToolUI();
 
 async function boot() {
   const initial = await fetch("/api/state").then((r) => r.json());

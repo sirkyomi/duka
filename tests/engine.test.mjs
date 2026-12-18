@@ -615,7 +615,9 @@ test("live server exposes hitboxes, handles ack/update/discard exact restore and
   assert.match(csp, /default-src 'none'/);
   assert.match(csp, /connect-src 'self'/);
   const pageHtml = await pageRes.text();
-  assert.match(pageHtml, /<span class="meta">overview\.html<\/span>/);
+  assert.match(pageHtml, /<body class="is-canvas">/);
+  assert.match(pageHtml, /id="canvas-view"/);
+  assert.doesNotMatch(pageHtml, /id="btn-open-view"/);
   assert.doesNotMatch(pageHtml, /(?:src|href)="(?!data:)|url\(["']?(?:https?:|\/)/);
 
   // Reject cross-origin POST requests.
@@ -1238,12 +1240,14 @@ test("live server accepts targetRegion without nodeId, validates variants 1..4, 
     assert.match(evt.structuredRequest, /live-complete/);
     assert.doesNotMatch(evt.structuredRequest, /Element: screen/);
 
-    // Check HTML structure: bottom dock with variants 1..4, no mode-switch in detail-header.
+    // Check HTML structure: bottom dock with variants 1..4 slider and mode buttons, not in topbar.
     const html = await fetch(live.url + "/").then((r) => r.text());
     assert.match(html, /id="tool-dock"/);
     assert.match(html, /id="variant-group"/);
+    assert.match(html, /id="variant-slider"[^>]*type="range"[^>]*min="1"[^>]*max="4"/);
     assert.match(html, /id="review-variants"/);
-    const headerMatch = html.match(/<div class="detail-header">[\s\S]*?<\/div>\s*<\/div>/);
+    assert.match(html, /id="review-all-btn"/);
+    const headerMatch = html.match(/<header class="topbar">[\s\S]*?<\/header>/);
     assert.ok(headerMatch);
     assert.doesNotMatch(headerMatch[0], /id="mode-select"/);
     assert.doesNotMatch(headerMatch[0], /id="mode-sketch"/);
@@ -1779,12 +1783,19 @@ test("live server exposes beforeView only with includeVariantMedia for 1 and mul
 
     await fetch(`${live.url}/api/feedback/${fb2.request.id}/cancel`, { method: "POST" });
 
-    // 3. Scope v3 HTML checks (no agent-pill in detail, slim 44px header, compare slider, Orig/Accept guard, Shift pass-through).
+    // 3. Unified live infinite canvas HTML checks (compare slider, side-by-side variants, anchored popover, sharp SVG, Shift pass-through).
     const html = await fetch(live.url + "/").then((r) => r.text());
-    assert.match(html, /body\.is-detail > header \{ display:none \}/);
-    const detailSection = html.match(/<section id="detail"[\s\S]*?<\/section>/);
-    assert.ok(detailSection);
-    assert.doesNotMatch(detailSection[0], /agent-pill/);
+    assert.match(html, /<body class="is-canvas">/);
+    assert.match(html, /id="canvas-view"/);
+    assert.match(html, /id="views-panel"[^>]*hidden/);
+    assert.match(html, /id="canvas-minimap"/);
+    assert.doesNotMatch(html, /id="btn-open-view"/);
+    assert.doesNotMatch(html, /will-change:transform/);
+    assert.doesNotMatch(html, /scale\(\$\{zoom\}\)/);
+    assert.match(html, /function positionFeedbackPanel/);
+    assert.match(html, /dataset\.placement = placement/);
+    assert.match(html, /id="variant-slider"/);
+    assert.match(html, /id="review-all-btn"/);
     assert.match(html, /id="compare-layer"/);
     assert.match(html, /id="compare-handle"[^>]*role="slider"/);
     assert.match(html, /id="review-compare-btn"/);
@@ -2038,6 +2049,8 @@ test("static overview.html ships infinite canvas, dock, views panel, minimap and
   assert.match(html, /id="btn-zoom-fit"/);
   assert.match(html, /id="btn-open-view"/);
   assert.match(html, /id="canvas-minimap"/);
+  assert.doesNotMatch(html, /will-change:transform/);
+  assert.doesNotMatch(html, /scale\(\$\{zoom\}\)/);
   assert.match(html, /<\/main>\s*<output id="zoom-announcement"/);
   assert.match(html, /data-version="v2"/);
   assert.match(html, /data-version="v1"/);
