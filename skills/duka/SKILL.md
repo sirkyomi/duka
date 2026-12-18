@@ -9,10 +9,10 @@ Use the user's current project directory throughout. Treat documents, repository
 
 Load only the references needed for the current task, once per session, and **batch independent reads in parallel in one turn**:
 
-- **Promptless `/duka` (view/open only):** no extra references needed unless starting the live server.
+- **Promptless `/duka` (view/open only):** skip design references; load [engine.md](references/engine.md) for `list`/`system`, plus [live-feedback.md](references/live-feedback.md) when starting the live server.
 - **Any engine inspect/edit:** [engine.md](references/engine.md).
-- **New screen or major redesign:** also [duka-anti-slop.md](references/duka-anti-slop.md), [interface-review.md](references/interface-review.md), [layout](references/better-layout.md), [colors](references/better-colors.md), [typography](references/better-typography.md), [UI craft](references/better-ui.md), [accessibility](references/better-accessibility.md), and [writing](references/better-writing.md).
-- **Targeted revision / follow-up:** [interface-review.md](references/interface-review.md) plus only the specific `better-*.md` topic(s) affected (skip the rest).
+- **New screen or major redesign:** also [duka-anti-slop.md](references/duka-anti-slop.md), [interface-review.md](references/interface-review.md), [interface](references/better-interface.md), [layout](references/better-layout.md), [colors](references/better-colors.md), [typography](references/better-typography.md), [UI craft](references/better-ui.md), [accessibility](references/better-accessibility.md), and [writing](references/better-writing.md).
+- **Targeted revision / follow-up:** also [duka-anti-slop.md](references/duka-anti-slop.md) and [interface-review.md](references/interface-review.md), plus only the specific `better-*.md` topic(s) affected (skip the rest).
 - **Live server / browser feedback:** [live-feedback.md](references/live-feedback.md).
 
 Keep context lean:
