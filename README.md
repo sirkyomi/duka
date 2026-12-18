@@ -1,6 +1,13 @@
-# duka.
+<h1 align="center">duka. Point it out. See it change.</h1>
 
-Design screens with your AI agent and give feedback right in the browser. [Watch the demo](https://duka.regbr.de/)
+<p align="center">
+  <img src="website/public/tools.webp" width="460" alt="duka’s pencil, cursor and speech bubble mascots">
+</p>
+
+<p align="center">
+  <a href="#quick-start"><strong>Install duka</strong></a> ·
+  <a href="https://duka.regbr.de/#demo">Watch demo</a>
+</p>
 
 ## Quick start
 
