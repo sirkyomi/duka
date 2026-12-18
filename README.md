@@ -48,12 +48,7 @@ Pick a version and click **Accept**. Ready to build? Ask your agent in chat to a
 
 ![Three variants side by side, with the green version selected and Accept below](docs/images/live-compare.webp)
 
-```mermaid
-flowchart LR
-    A["Prompt"] --> B["Preview"] --> C["Feedback"] --> D["Review"]
-    D -->|Refine| C
-    D -->|Approve in chat| E["Build"]
-```
+![duka workflow: Prompt, Preview, Feedback, Review, then approve in chat and Build. To refine, return from Review to Feedback.](docs/images/readme-workflow.png)
 
 [Setup and updates](docs/installation.md) · [Troubleshooting](docs/technical-reference.md#troubleshooting) · [Technical reference](docs/technical-reference.md) · [Releases](https://github.com/sirkyomi/duka/releases)
 
