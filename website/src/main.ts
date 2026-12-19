@@ -43,39 +43,6 @@ new IntersectionObserver(([entry]) => {
   updatePlayback()
 }).observe(hero.querySelector('.showcase')!)
 
-const demo = document.querySelector('video')!
-const mobile = matchMedia('(max-width: 820px)')
-const desktopSrc = demo.src
-const desktopPoster = demo.poster
-function chooseDemo() {
-  const wasPlaying = !demo.paused && !demo.ended
-  demo.poster = mobile.matches ? demo.dataset.mobilePoster! : desktopPoster
-  demo.src = mobile.matches ? demo.dataset.mobileSrc! : desktopSrc
-  if (wasPlaying) demo.play().catch(() => {})
-}
-if (mobile.matches) chooseDemo()
-mobile.addEventListener('change', chooseDemo)
-
-let demoVisible = false
-let autoStarted = false
-function startDemoWhenVisible() {
-  if (!demoVisible || reduced.matches || autoStarted) return
-  autoStarted = true
-  demo.play().catch(() => {})
-}
-new IntersectionObserver(([entry]) => {
-  demoVisible = entry.isIntersecting
-  startDemoWhenVisible()
-}).observe(demo)
-reduced.addEventListener('change', () => {
-  if (reduced.matches) demo.pause()
-  else startDemoWhenVisible()
-})
-document.querySelector('.watch')?.addEventListener('click', () => {
-  autoStarted = true
-  demo.play().catch(() => demo.focus())
-})
-
 const copyStatus = document.querySelector<HTMLElement>('.status')!
 const copyButtons = document.querySelectorAll<HTMLButtonElement>('[data-copy]')
 let reset: number | undefined
@@ -116,7 +83,7 @@ if (!reduced.matches) {
       reveals.unobserve(entry.target)
     }
   })
-  const sections = '.intro, .demo-heading > *, .demo video, .setup h2, .setup p, .command, footer'
+  const sections = '.intro, .demo-heading > *, .setup h2, .setup p, .command, footer'
   for (const item of document.querySelectorAll(sections)) {
     if (item.getBoundingClientRect().top < window.innerHeight) continue
     item.classList.add('scroll-reveal', 'awaiting-scroll')

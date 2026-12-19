@@ -6,6 +6,7 @@ import '@fontsource/ibm-plex-sans/latin-700.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import '../style.css'
 import FleetComparison from '../FleetComparison.astro'
+import PickupDemo from '../PickupDemo.astro'
 import { ArrowUpRight, Check, Copy, Layers, MousePointer2, Pause, Pencil, Play } from '@lucide/astro'
 
 const root = import.meta.env.BASE_URL.replace(/\/$/, '')
@@ -91,23 +92,17 @@ const commands = [
           <p class="narrow">Design a screen with your coding agent. Point to a detail, describe the change and compare the results live.</p>
           <div class="actions">
             <a href="#install" class="pill">Install duka <ArrowUpRight size={23} aria-hidden="true" /></a>
-            <a href="#demo" class="watch"><Play size={19} aria-hidden="true" /> Watch demo</a>
+            <a href="#demo" class="watch"><Play size={19} aria-hidden="true" /> Try the demo</a>
           </div>
         </div>
       </div>
     </section>
     <section class="wrap demo" id="demo" aria-labelledby="demo-heading">
       <div class="demo-heading">
-        <h2 id="demo-heading"><span class="wide">One detail. Three ways.</span><span class="narrow">Three ways to<br/>change one detail.</span></h2>
-        <p class="wide">Pick a detail in the preview and ask for three variations. Compare them side by side before you commit to one.</p>
-        <p class="narrow">Ask for three variations. Compare them side by side, then keep the one that fits.</p>
+        <h2 id="demo-heading">One detail. Two alternatives.</h2>
+        <p>Mark an element, compare it with the original, and accept a version.</p>
       </div>
-      <video width="1280" height="714" playsinline controls muted preload="none"
-        aria-label="A selected revenue figure becomes three alternatives in blue, green and plum."
-        poster={root + '/demo/duka-live-poster.png'} src={root + '/demo/duka-live.mp4'}
-        data-mobile-poster={root + '/demo/duka-pocket-poster.png'} data-mobile-src={root + '/demo/duka-pocket.mp4'}>
-        <a href={root + '/demo/duka-live.mp4'}>Watch the demo</a>
-      </video>
+      <PickupDemo root={root} />
     </section>
     <FleetComparison root={root} promptUrl={repo + '/blob/main/docs/fleet-comparison.md'} />
     <section id="install" aria-labelledby="setup">
