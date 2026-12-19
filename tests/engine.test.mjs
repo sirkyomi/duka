@@ -1263,60 +1263,63 @@ test("live feedback keeps each note and restores a version without moving its ap
   run("edit", sample);
   const original = run("read", { id: sample.id });
   const live = await startLive(resolve(dir, ".."));
-  t.after(() => live.stop());
-  const post = (path, body = {}) => fetch(live.url + path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const state = () => fetch(live.url + "/api/state").then((response) => response.json());
+  try {
+    const post = (path, body = {}) => fetch(live.url + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const state = () => fetch(live.url + "/api/state").then((response) => response.json());
 
-  const invalid = await post("/api/feedback", {
-    screenId: sample.id,
-    targets: [{ nodeId: "missing", note: "Not on the screen" }],
-  });
-  assert.equal(invalid.status, 400);
-  const targets = [
-    { nodeId: "title", note: "Shorten this heading" },
-    { targetRegion: { x: 20, y: 145, width: 220, height: 90 }, note: "Add a status signal" },
-    { targetRegion: { x: 480, y: 320, width: 180, height: 90 }, note: "Leave space for two actions" },
-  ];
-  const feedback = await post("/api/feedback", { screenId: sample.id, targets, manual: true });
-  assert.equal(feedback.status, 201);
-  const { request } = await feedback.json();
-  const { request: pending } = await fetch(live.url + "/api/agent/pending").then((response) => response.json());
-  assert.deepEqual(pending.targets.map((target) => target.note), targets.map((target) => target.note));
-  assert.deepEqual(pending.targets[1].targetRegion, targets[1].targetRegion);
-  assert.equal(pending.nodeId, "title");
+    const invalid = await post("/api/feedback", {
+      screenId: sample.id,
+      targets: [{ nodeId: "missing", note: "Not on the screen" }],
+    });
+    assert.equal(invalid.status, 400);
+    const targets = [
+      { nodeId: "title", note: "Shorten this heading" },
+      { targetRegion: { x: 20, y: 145, width: 220, height: 90 }, note: "Add a status signal" },
+      { targetRegion: { x: 480, y: 320, width: 180, height: 90 }, note: "Leave space for two actions" },
+    ];
+    const feedback = await post("/api/feedback", { screenId: sample.id, targets, manual: true });
+    assert.equal(feedback.status, 201);
+    const { request } = await feedback.json();
+    const { request: pending } = await fetch(live.url + "/api/agent/pending").then((response) => response.json());
+    assert.deepEqual(pending.targets.map((target) => target.note), targets.map((target) => target.note));
+    assert.deepEqual(pending.targets[1].targetRegion, targets[1].targetRegion);
+    assert.equal(pending.nodeId, "title");
 
-  run("edit", { id: sample.id, base: 1, operations: [update("title", { content: "Projects" })] });
-  assert.equal((await state()).activeRequest.status, "review");
-  assert.equal((await post(`/api/feedback/${request.id}/accept`)).status, 200);
-  const accepted = run("read", { id: sample.id });
-  run("approve", { id: sample.id, base: run("list").revision, version: 2, sha256: accepted.sha256 });
-  assert.deepEqual((await state()).undoScreens, [sample.id]);
-  assert.equal((await post("/api/feedback/undo", { screenId: sample.id })).status, 200);
-  const restored = run("read", { id: sample.id });
-  assert.equal(restored.version, 3);
-  assert.equal(restored.sha256, original.sha256);
-  assert.equal(run("approved", { id: sample.id }).sha256, accepted.sha256);
-  assert.deepEqual((await state()).undoScreens, []);
-  assert.equal((await post("/api/feedback/undo", { screenId: sample.id })).status, 404);
+    run("edit", { id: sample.id, base: 1, operations: [update("title", { content: "Projects" })] });
+    assert.equal((await state()).activeRequest.status, "review");
+    assert.equal((await post(`/api/feedback/${request.id}/accept`)).status, 200);
+    const accepted = run("read", { id: sample.id });
+    run("approve", { id: sample.id, base: run("list").revision, version: 2, sha256: accepted.sha256 });
+    assert.deepEqual((await state()).undoScreens, [sample.id]);
+    assert.equal((await post("/api/feedback/undo", { screenId: sample.id })).status, 200);
+    const restored = run("read", { id: sample.id });
+    assert.equal(restored.version, 3);
+    assert.equal(restored.sha256, original.sha256);
+    assert.equal(run("approved", { id: sample.id }).sha256, accepted.sha256);
+    assert.deepEqual((await state()).undoScreens, []);
+    assert.equal((await post("/api/feedback/undo", { screenId: sample.id })).status, 404);
 
-  const second = await post("/api/feedback", { screenId: sample.id, targets, manual: true });
-  const secondRequest = (await second.json()).request;
-  const editTitle = (content) => run("edit", {
-    id: sample.id,
-    base: run("list").revision,
-    operations: [update("title", { content })],
-  });
-  editTitle("Projects this week");
-  assert.equal((await state()).activeRequest.status, "review");
-  assert.equal((await post(`/api/feedback/${secondRequest.id}/accept`)).status, 200);
-  editTitle("New work from another editor");
-  assert.deepEqual((await state()).undoScreens, []);
-  assert.equal((await post("/api/feedback/undo", { screenId: sample.id })).status, 409);
-  assert.equal(run("read", { id: sample.id }).document.nodes.title.content, "New work from another editor");
+    const second = await post("/api/feedback", { screenId: sample.id, targets, manual: true });
+    const secondRequest = (await second.json()).request;
+    const editTitle = (content) => run("edit", {
+      id: sample.id,
+      base: run("list").revision,
+      operations: [update("title", { content })],
+    });
+    editTitle("Projects this week");
+    assert.equal((await state()).activeRequest.status, "review");
+    assert.equal((await post(`/api/feedback/${secondRequest.id}/accept`)).status, 200);
+    editTitle("New work from another editor");
+    assert.deepEqual((await state()).undoScreens, []);
+    assert.equal((await post("/api/feedback/undo", { screenId: sample.id })).status, 409);
+    assert.equal(run("read", { id: sample.id }).document.nodes.title.content, "New work from another editor");
+  } finally {
+    await live.stop();
+  }
 });
 
 test("live server accepts targetRegion without nodeId, validates variants 1..4, and forwards them to live-wait", async (t) => {
