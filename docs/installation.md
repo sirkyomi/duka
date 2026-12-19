@@ -53,7 +53,7 @@ Restart your agent after changing the active skill. Run `/duka` from the project
 
 ## Offline installation and manual downloads
 
-Copy the `skills/duka` folder from the same release. Download your archive and its matching `.sha256` file from [v0.5.7](https://github.com/Sirkyomi/duka/releases/tag/v0.5.7).
+Copy the `skills/duka` folder from the same release. Download your archive and its matching `.sha256` file from [v0.6.1](https://github.com/Sirkyomi/duka/releases/tag/v0.6.1).
 
 | Your machine | Artifact |
 | --- | --- |
