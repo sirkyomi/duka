@@ -9,7 +9,8 @@
 
 <p align="center">
   <a href="#quick-start"><strong>Install duka</strong></a> ·
-  <a href="https://duka.regbr.de/#demo">Watch demo</a>
+  <a href="https://duka.regbr.de/#demo">Watch demo</a> ·
+  <a href="#with-and-without-duka">With and without duka</a>
 </p>
 
 ## Quick start
@@ -51,6 +52,19 @@ Pick a version and click **Accept**. Ready to build? Ask your agent in chat to a
 ![duka workflow: Prompt, Preview, Feedback, Review, then approve in chat and Build. To refine, return from Review to Feedback.](docs/images/readme-workflow.png)
 
 [Setup and updates](docs/installation.md) · [Troubleshooting](docs/technical-reference.md#troubleshooting) · [Technical reference](docs/technical-reference.md) · [Releases](https://github.com/sirkyomi/duka/releases)
+
+## With and without duka
+
+Two illustrative takes on a fictional morning shift use the same
+[fleet dispatch prompt](docs/fleet-comparison.md). The duka design highlights
+affected routes and puts dispatch decisions in departure order.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="website/public/demo/fleet/with-duka.webp">
+  <img src="docs/images/fleet-comparison.gif" width="860" alt="The same fleet dashboard switches between a direct HTML design and a duka design that highlights affected routes and orders decisions by departure.">
+</picture>
+
+[Try the comparison slider](https://duka.regbr.de/#compare) · [Without duka, still image](website/public/demo/fleet/without-duka.webp) · [With duka, still image](website/public/demo/fleet/with-duka.webp)
 
 ## License
 
