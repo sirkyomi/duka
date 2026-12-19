@@ -1,0 +1,547 @@
+{
+  "base": 0,
+  "id": "fieldnotes",
+  "operations": [
+    {
+      "op": "insert",
+      "parentId": "root_main",
+      "node": {
+        "type": "frame",
+        "id": "screen",
+        "name": "Fieldnotes",
+        "width": 1280,
+        "height": 900,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#f4f4ed"
+          }
+        ]
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "brand",
+        "name": "Brand",
+        "type": "text",
+        "x": 64,
+        "y": 34,
+        "width": 300,
+        "height": 45,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#272a26"
+          }
+        ],
+        "content": "Fieldnotes",
+        "fontFamily": "Instrument Serif",
+        "fontSize": 30,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "nav",
+        "name": "Nav",
+        "type": "text",
+        "x": 977,
+        "y": 44,
+        "width": 265,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#54584f"
+          }
+        ],
+        "content": "Product     How it works",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 16,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "header-rule",
+        "name": "Header rule",
+        "type": "rect",
+        "x": 64,
+        "y": 91,
+        "width": 1152,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d6d6c9"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "title-one",
+        "name": "Title one",
+        "type": "text",
+        "x": 64,
+        "y": 177,
+        "width": 615,
+        "height": 114,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#272a26"
+          }
+        ],
+        "content": "Every shift starts",
+        "fontFamily": "Instrument Serif",
+        "fontSize": 76,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "title-two",
+        "name": "Title two",
+        "type": "text",
+        "x": 63,
+        "y": 255,
+        "width": 635,
+        "height": 104,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#272a26"
+          }
+        ],
+        "content": "where the last left off.",
+        "fontFamily": "Instrument Serif",
+        "fontSize": 69,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "lead",
+        "name": "Lead",
+        "type": "text",
+        "x": 68,
+        "y": 362,
+        "width": 550,
+        "height": 70,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#54584f"
+          }
+        ],
+        "content": "Keep repair notes, open jobs, and the next step\nin one place for the crew coming in.",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 22,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "trial",
+        "name": "Trial",
+        "type": "rect",
+        "x": 68,
+        "y": 460,
+        "width": 162,
+        "height": 46,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#953824"
+          }
+        ],
+        "cornerRadius": 6
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "trial-label",
+        "name": "Trial label",
+        "type": "text",
+        "x": 108,
+        "y": 472,
+        "width": 104,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#ffffff"
+          }
+        ],
+        "content": "Start a trial",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 16,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "product-background",
+        "name": "Product background",
+        "type": "rect",
+        "x": 715,
+        "y": 145,
+        "width": 501,
+        "height": 441,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#e7e8da"
+          }
+        ],
+        "cornerRadius": 12
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "product-preview",
+        "name": "Product preview",
+        "type": "rect",
+        "x": 744,
+        "y": 173,
+        "width": 443,
+        "height": 385,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#fafaf5"
+          }
+        ],
+        "cornerRadius": 8
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "product-title",
+        "name": "Product title",
+        "type": "text",
+        "x": 768,
+        "y": 197,
+        "width": 390,
+        "height": 39,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#272a26"
+          }
+        ],
+        "content": "Workshop handoff",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 26,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "product-shift",
+        "name": "Product shift",
+        "type": "text",
+        "x": 768,
+        "y": 240,
+        "width": 392,
+        "height": 22,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#54584f"
+          }
+        ],
+        "content": "Wednesday  /  Evening shift",
+        "fontFamily": "IBM Plex Mono",
+        "fontSize": 15,
+        "fontWeight": 500,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "product-rule-0",
+        "name": "Product rule 0",
+        "type": "rect",
+        "x": 768,
+        "y": 290,
+        "width": 394,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d6d6c9"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "note-id-0",
+        "name": "Note id 0",
+        "type": "text",
+        "x": 769,
+        "y": 308,
+        "width": 38,
+        "height": 20,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#953824"
+          }
+        ],
+        "content": "01",
+        "fontFamily": "IBM Plex Mono",
+        "fontSize": 13,
+        "fontWeight": 500,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "note-title-0",
+        "name": "Note title 0",
+        "type": "text",
+        "x": 811,
+        "y": 306,
+        "width": 344,
+        "height": 27,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#272a26"
+          }
+        ],
+        "content": "Bay 4 · Replace the drive belt",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 18,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "note-body-0",
+        "name": "Note body 0",
+        "type": "text",
+        "x": 811,
+        "y": 339,
+        "width": 344,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#54584f"
+          }
+        ],
+        "content": "Parts are at the bench. Check tracking first.",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 16,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "product-rule-1",
+        "name": "Product rule 1",
+        "type": "rect",
+        "x": 768,
+        "y": 398,
+        "width": 394,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d6d6c9"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "note-id-1",
+        "name": "Note id 1",
+        "type": "text",
+        "x": 769,
+        "y": 416,
+        "width": 38,
+        "height": 20,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#953824"
+          }
+        ],
+        "content": "02",
+        "fontFamily": "IBM Plex Mono",
+        "fontSize": 13,
+        "fontWeight": 500,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "note-title-1",
+        "name": "Note title 1",
+        "type": "text",
+        "x": 811,
+        "y": 414,
+        "width": 344,
+        "height": 27,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#272a26"
+          }
+        ],
+        "content": "Bay 7 · Listen for a bearing rattle",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 18,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "note-body-1",
+        "name": "Note body 1",
+        "type": "text",
+        "x": 811,
+        "y": 447,
+        "width": 344,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#54584f"
+          }
+        ],
+        "content": "The motor was warm. Test after cool-down.",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 16,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "section-rule",
+        "name": "Section rule",
+        "type": "rect",
+        "x": 64,
+        "y": 652,
+        "width": 1152,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d6d6c9"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "section-title",
+        "name": "Section title",
+        "type": "text",
+        "x": 64,
+        "y": 696,
+        "width": 960,
+        "height": 75,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#272a26"
+          }
+        ],
+        "content": "Give the next crew a head start.",
+        "fontFamily": "Instrument Serif",
+        "fontSize": 50,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "section-description",
+        "name": "Section description",
+        "type": "text",
+        "x": 68,
+        "y": 770,
+        "width": 970,
+        "height": 32,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#54584f"
+          }
+        ],
+        "content": "Keep the last observation and the next action together, right where the team looks first.",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 21,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    }
+  ]
+}

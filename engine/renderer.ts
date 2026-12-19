@@ -111,6 +111,33 @@ function applyEffects(
   }
 }
 
+export const bundledFonts = [
+  { pkg: "ibm-plex-sans", family: "IBM Plex Sans", weights: [400, 500, 600, 700] },
+  { pkg: "ibm-plex-mono", family: "IBM Plex Mono", weights: [400, 500, 600, 700] },
+  { pkg: "instrument-serif", family: "Instrument Serif", weights: [400] },
+  { pkg: "plus-jakarta-sans", family: "Plus Jakarta Sans", weights: [400, 500, 600, 700] },
+];
+
+export function bundledFontName(family: string, weight: number): string {
+  return `Duka ${family} ${weight}`;
+}
+
+export function canvasTextFont(size: number, family: string, weight: number | string): string {
+  const first = family.split(",")[0].trim().replace(/^["']|["']$/g, "");
+  const bundled = bundledFonts.find((font) => font.family.toLowerCase() === first.toLowerCase());
+  if (!bundled) return `${weight} ${size}px ${family}, Inter, sans-serif`;
+
+  const requested = weight === "bold" ? 700 : Number(weight) || 400;
+  const available = bundled.weights.reduce((nearest, option) =>
+    Math.abs(option - requested) < Math.abs(nearest - requested) ? option : nearest,
+  );
+  // Each static face has its own alias. Registering them under one alias can
+  // make the canvas use the last registered face for all four CSS weights.
+  return `400 ${size}px "${bundledFontName(bundled.family, available)}", Inter, sans-serif`;
+}
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
 export function wrapTextLines(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -126,11 +153,26 @@ export function wrapTextLines(
     let current = "";
     for (const word of words) {
       const candidate = current ? `${current} ${word}` : word;
-      if (ctx.measureText(candidate).width > maxWidth && current) {
-        lines.push(current);
-        current = word;
-      } else {
+      if (ctx.measureText(candidate).width <= maxWidth) {
         current = candidate;
+        continue;
+      }
+      if (current) {
+        lines.push(current);
+        current = "";
+      }
+      if (ctx.measureText(word).width <= maxWidth) {
+        current = word;
+        continue;
+      }
+      // Long identifiers and URLs still need to fit. Keep accents and emoji
+      // together so breaks never split a visible character.
+      for (const { segment } of graphemes.segment(word)) {
+        if (current && ctx.measureText(current + segment).width > maxWidth) {
+          lines.push(current);
+          current = "";
+        }
+        current += segment;
       }
     }
     lines.push(current);
@@ -204,7 +246,7 @@ function drawNode(
       if (isTopLevel) {
         ctx.save();
         ctx.fillStyle = captionColor;
-        ctx.font = `500 ${Math.max(10, 12 / viewport.zoom)}px IBM Plex Sans, sans-serif`;
+        ctx.font = canvasTextFont(Math.max(10, 12 / viewport.zoom), "IBM Plex Sans", 500);
         ctx.textBaseline = "bottom";
         ctx.fillText(node.name, bounds.x, bounds.y - 6 / viewport.zoom);
         ctx.restore();
@@ -439,7 +481,7 @@ function drawNode(
           ? resolveColor(node.fills[0].color, doc.tokens)
           : "#F8FAFC";
       ctx.fillStyle = fillColor;
-      ctx.font = `${node.fontWeight} ${node.fontSize}px ${node.fontFamily}, Inter, sans-serif`;
+      ctx.font = canvasTextFont(node.fontSize, node.fontFamily, node.fontWeight);
       // SVG places its first tspan one em below y on the alphabetic baseline.
       ctx.textBaseline = "alphabetic";
       ctx.textAlign = node.textAlign === "justify" ? "left" : node.textAlign;

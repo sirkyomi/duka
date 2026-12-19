@@ -231,7 +231,7 @@ test("PNG text follows SVG baselines for labels and explicit line breaks", async
     const url = import.meta.resolve(
       `@fontsource/${pkg}/files/${pkg}-latin-${fontWeight}-normal.woff`,
     );
-    assert.ok(GlobalFonts.registerFromPath(fileURLToPath(url), fontFamily));
+    assert.ok(GlobalFonts.registerFromPath(fileURLToPath(url), "Reference weight " + i));
     return {
       type: "text", id: "label" + i, name: "Label " + i,
       x: 10, y: 10 + i * 100, width: 360, height: 85,
@@ -268,7 +268,7 @@ test("PNG text follows SVG baselines for labels and explicit line breaks", async
     const text = svg.split(`<text id="${node.id}"`)[1].split("</text>")[0];
     const spans = [...text.matchAll(/<tspan x="([^"]+)" dy="([^"]+)">([^<]+)<\/tspan>/g)];
     assert.equal(spans.length, node.content.split("\n").length);
-    expected.font = `${node.fontWeight} ${node.fontSize}px ${node.fontFamily}, Inter, sans-serif`;
+    expected.font = `400 ${node.fontSize}px "Reference weight ${i}", sans-serif`;
     expected.textAlign = node.textAlign;
     let baseline = Number(text.match(/ y="([^"]+)"/)[1]);
     for (const [, x, dy, line] of spans) {
@@ -1219,6 +1219,109 @@ test("live-wait defers timeout while an ack request is in flight", async (t) => 
   }
 });
 
+test("long pickup identifiers wrap without overflowing fixed artwork", (t) => {
+  const { run } = workspace(t);
+  run("edit", {
+    ...sample,
+    operations: [
+      ...sample.operations,
+      update("title", {
+        content: "NordwestlichesStadtteilbibliotheksNebeneingang",
+        width: 180, height: 110, fontSize: 22, lineHeight: 1.25,
+      }),
+    ],
+  });
+  const { audit } = run("read", { id: sample.id });
+  assert.ok(!audit.geometry.some((hint) => hint.id === "title" && hint.type === "text-overflow"));
+});
+
+test("bundled regular and bold type render with visibly different weights", async (t) => {
+  const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+  const { run, dir } = workspace(t);
+  run("edit", {
+    ...sample,
+    operations: [
+      ...sample.operations,
+      update("title", { content: "Next departures", fontWeight: 400 }),
+      {
+        op: "insert",
+        parentId: "screen",
+        node: { ...sample.operations[1].node, id: "bold", y: 156, content: "Next departures", fontWeight: 700 },
+      },
+    ],
+  });
+  const image = await loadImage(join(dir, "previews", "screens", sample.id + ".png"));
+  const ctx = createCanvas(image.width, image.height).getContext("2d");
+  ctx.drawImage(image, 0, 0);
+  const darkPixels = (y) => ctx.getImageData(64, y, 700, 70).data
+    .filter((channel, index) => index % 4 === 0 && channel < 128).length;
+  assert.ok(darkPixels(156) > darkPixels(56) * 1.15);
+});
+
+test("live feedback keeps each note and restores a version without moving its approval", async (t) => {
+  const { run, dir } = workspace(t);
+  run("edit", sample);
+  const original = run("read", { id: sample.id });
+  const live = await startLive(resolve(dir, ".."));
+  try {
+    const post = (path, body = {}) => fetch(live.url + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const state = () => fetch(live.url + "/api/state").then((response) => response.json());
+
+    const invalid = await post("/api/feedback", {
+      screenId: sample.id,
+      targets: [{ nodeId: "missing", note: "Not on the screen" }],
+    });
+    assert.equal(invalid.status, 400);
+    const targets = [
+      { nodeId: "title", note: "Shorten this heading" },
+      { targetRegion: { x: 20, y: 145, width: 220, height: 90 }, note: "Add a status signal" },
+      { targetRegion: { x: 480, y: 320, width: 180, height: 90 }, note: "Leave space for two actions" },
+    ];
+    const feedback = await post("/api/feedback", { screenId: sample.id, targets, manual: true });
+    assert.equal(feedback.status, 201);
+    const { request } = await feedback.json();
+    const { request: pending } = await fetch(live.url + "/api/agent/pending").then((response) => response.json());
+    assert.deepEqual(pending.targets.map((target) => target.note), targets.map((target) => target.note));
+    assert.deepEqual(pending.targets[1].targetRegion, targets[1].targetRegion);
+    assert.equal(pending.nodeId, "title");
+
+    run("edit", { id: sample.id, base: 1, operations: [update("title", { content: "Projects" })] });
+    assert.equal((await state()).activeRequest.status, "review");
+    assert.equal((await post(`/api/feedback/${request.id}/accept`)).status, 200);
+    const accepted = run("read", { id: sample.id });
+    run("approve", { id: sample.id, base: run("list").revision, version: 2, sha256: accepted.sha256 });
+    assert.deepEqual((await state()).undoScreens, [sample.id]);
+    assert.equal((await post("/api/feedback/undo", { screenId: sample.id })).status, 200);
+    const restored = run("read", { id: sample.id });
+    assert.equal(restored.version, 3);
+    assert.equal(restored.sha256, original.sha256);
+    assert.equal(run("approved", { id: sample.id }).sha256, accepted.sha256);
+    assert.deepEqual((await state()).undoScreens, []);
+    assert.equal((await post("/api/feedback/undo", { screenId: sample.id })).status, 404);
+
+    const second = await post("/api/feedback", { screenId: sample.id, targets, manual: true });
+    const secondRequest = (await second.json()).request;
+    const editTitle = (content) => run("edit", {
+      id: sample.id,
+      base: run("list").revision,
+      operations: [update("title", { content })],
+    });
+    editTitle("Projects this week");
+    assert.equal((await state()).activeRequest.status, "review");
+    assert.equal((await post(`/api/feedback/${secondRequest.id}/accept`)).status, 200);
+    editTitle("New work from another editor");
+    assert.deepEqual((await state()).undoScreens, []);
+    assert.equal((await post("/api/feedback/undo", { screenId: sample.id })).status, 409);
+    assert.equal(run("read", { id: sample.id }).document.nodes.title.content, "New work from another editor");
+  } finally {
+    await live.stop();
+  }
+});
+
 test("live server accepts targetRegion without nodeId, validates variants 1..4, and forwards them to live-wait", async (t) => {
   const { run, dir } = workspace(t);
   const cwd = resolve(dir, "..");
@@ -1871,7 +1974,7 @@ test("live server exposes beforeView only with includeVariantMedia for 1 and mul
 
     await fetch(`${live.url}/api/feedback/${fb2.request.id}/cancel`, { method: "POST" });
 
-    // 3. Unified live infinite canvas HTML checks (compare slider, side-by-side variants, anchored popover, sharp SVG, Shift pass-through).
+    // 3. Unified live infinite canvas HTML checks.
     const html = await fetch(live.url + "/").then((r) => r.text());
     assert.match(html, /<body class="is-canvas">/);
     assert.match(html, /id="canvas-view"/);
@@ -1880,14 +1983,15 @@ test("live server exposes beforeView only with includeVariantMedia for 1 and mul
     assert.doesNotMatch(html, /id="btn-open-view"/);
     assert.doesNotMatch(html, /will-change:transform/);
     assert.doesNotMatch(html, /scale\(\$\{zoom\}\)/);
-    assert.match(html, /function positionFeedbackPanel/);
-    assert.match(html, /dataset\.placement = placement/);
+    assert.match(html, /id="project-chat"[^>]*aria-label="Project chat"/);
+    assert.match(html, /id="prompt-input"[^>]*aria-controls="mention-options"/);
+    assert.match(html, /id="mention-options"[^>]*role="listbox"/);
+    assert.doesNotMatch(html, /id="target-list"|id="saved-target-markers"|id="selection-box"/);
     assert.match(html, /id="variant-slider"/);
     assert.match(html, /id="review-all-btn"/);
     assert.match(html, /id="compare-layer"/);
     assert.match(html, /id="compare-handle"[^>]*role="slider"/);
     assert.match(html, /id="review-compare-btn"/);
-    assert.match(html, /Original \(before edit\)/);
     assert.match(html, /Pick a variant or Discard/);
     assert.match(html, /Hold Shift to pass through dock/);
     assert.match(html, /Hold Shift to pass through bar/);
@@ -1902,6 +2006,87 @@ test("live server exposes beforeView only with includeVariantMedia for 1 and mul
       html,
       /await apiPost\(`\/api\/feedback\/\$\{encodeURIComponent\(req\.id\)\}\/variant`,\s*\{\s*index\s*\}\);[\s\S]{0,160}reviewViewingOriginal\s*=\s*false;/,
     );
+  } finally {
+    await live.stop();
+  }
+});
+
+test("project chat retains inline references, legacy context, outcomes, and dock side across a restart", async (t) => {
+  const { run, dir } = workspace(t);
+  const cwd = resolve(dir, "..");
+  run("edit", sample);
+  const baseDoc = run("read", { id: sample.id }).document;
+  const makeVariantDoc = (text) => {
+    const copy = structuredClone(baseDoc);
+    copy.nodes.title.content = text;
+    return copy;
+  };
+  let live = await startLive(cwd);
+  const post = (path, body) => fetch(live.url + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  try {
+    assert.equal((await post("/api/chat/side", { side: "top" })).status, 400);
+    assert.equal((await post("/api/chat/side", { side: "left" })).status, 200);
+    const inlinePrompt = "Give @title more room and align @region with the heading.";
+    const markedFeedback = {
+      screenId: sample.id, variants: 3, prompt: inlinePrompt, manual: true,
+      targets: [
+        { nodeId: "title", mention: "@title" },
+        { targetRegion: { x: 10, y: 30, width: 40, height: 50 }, mention: "@region" },
+      ],
+    };
+    const duplicate = await post("/api/feedback", {
+      ...markedFeedback,
+      targets: [markedFeedback.targets[0], { ...markedFeedback.targets[1], mention: "@title" }],
+    });
+    assert.equal(duplicate.status, 400);
+    const feedback = await post("/api/feedback", markedFeedback);
+    assert.equal(feedback.status, 201);
+    const { request } = await feedback.json();
+    assert.equal(request.prompt, inlinePrompt);
+    assert.deepEqual(request.targets.map(({ mention }) => mention), ["@title", "@region"]);
+    assert.equal((await post("/api/agent/question", {
+      requestId: request.id, question: "Keep the colors?",
+    })).status, 200);
+    assert.equal((await post(`/api/feedback/${request.id}/answer`, {
+      answer: "Yes", manual: true,
+    })).status, 200);
+    assert.equal((await post("/api/agent/complete", {
+      requestId: request.id, summary: "Three spacing options",
+      variants: ["A", "B", "C"].map((name) => ({ document: makeVariantDoc(name) })),
+    })).status, 200);
+    assert.equal((await post(`/api/feedback/${request.id}/accept`, { variantIndex: 1 })).status, 200);
+    await live.stop();
+    live = await startLive(cwd);
+    const { activeRequest, chat } = await fetch(live.url + "/api/state").then((r) => r.json());
+    assert.equal(activeRequest, null);
+    assert.equal(chat.side, "left");
+    const [entry] = chat.history;
+    assert.equal(entry.id, request.id);
+    assert.equal(entry.variants, 3);
+    assert.equal(entry.status, "accepted");
+    assert.equal(entry.summary, "Three spacing options");
+    assert.equal(entry.qaHistory[0].answer, "Yes");
+    assert.equal(entry.prompt, inlinePrompt);
+    assert.deepEqual(entry.targets.map(({ mention }) => mention), ["@title", "@region"]);
+    assert.equal(entry.targets[0].nodeId, "title");
+    assert.deepEqual(entry.targets[1].targetRegion, { x: 10, y: 30, width: 40, height: 50 });
+    const legacy = await post("/api/feedback", {
+      screenId: sample.id, manual: true, targets: [{ nodeId: "title", note: "Keep it on one line" }],
+    });
+    assert.equal(legacy.status, 201);
+    const { request: legacyRequest } = await legacy.json();
+    assert.equal((await post(`/api/feedback/${legacyRequest.id}/cancel`, {})).status, 200);
+    const legacyChat = await fetch(live.url + "/api/state").then((response) => response.json());
+    assert.equal(legacyChat.chat.history.at(-1).targets[0].note, "Keep it on one line");
+    const whole = await post("/api/feedback", {
+      screenId: sample.id, wholeScreen: true, prompt: "Rebalance the composition", manual: true,
+    });
+    assert.equal(whole.status, 201);
+    assert.equal((await whole.json()).request.wholeScreen, true);
   } finally {
     await live.stop();
   }
@@ -2097,7 +2282,7 @@ test("live-ask routes clarifying questions to web UI and resumes live-wait on re
     assert.match(html, /renderedQuestionId/);
     assert.match(html, /async function submitQuestionAnswer/);
     assert.match(html, /\.feedback-panel\.is-question/);
-    assert.match(html, /Waiting for your reply/);
+    assert.match(html, /id="send-answer-btn"[^>]*>Send reply/);
   } finally {
     await live.stop();
   }

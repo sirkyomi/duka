@@ -214,7 +214,10 @@
   }
 
   /* Infinite canvas workspace */
+  .live-workspace { position:relative; flex:1; display:flex; min-height:0 }
+  .live-workspace[data-chat-side="left"] { flex-direction:row-reverse }
   .stage-wrap {
+    min-width:0;
     position:relative; flex:1; min-height:0; width:100%; overflow:hidden;
     background:var(--bg-mat);
   }
@@ -363,92 +366,11 @@
   /* Element/region overlays (mounted on target artboard) */
   .overlay-layer { position:absolute; inset:0; z-index:16; pointer-events:none; user-select:none }
   .sketch-layer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible }
-  .sketch-badges { position:absolute; inset:0; pointer-events:none }
-  .sketch-badge {
-    position:absolute; transform:translateY(6px);
-    padding:3px 8px; border-radius:4px;
-    background:var(--amber-tint); border:1px solid var(--amber-border);
-    color:var(--amber); font:600 11px/1.2 var(--font-mono); white-space:nowrap;
-    box-shadow:0 2px 8px rgba(15,23,42,0.08);
-  }
   .hover-box {
     position:absolute; z-index:12; border:1.5px dashed rgba(41,75,232,0.65);
     background:rgba(41,75,232,0.04); border-radius:3px; pointer-events:none;
   }
-  .selection-box {
-    position:absolute; border:1.5px solid var(--blue);
-    background:rgba(41,75,232,0.05); border-radius:2px;
-  }
-  .selection-box .handle {
-    position:absolute; width:7px; height:7px; background:var(--bg-white);
-    border:1.5px solid var(--blue); border-radius:1px;
-  }
-  .handle-tl { top:-4px; left:-4px }
-  .handle-tr { top:-4px; right:-4px }
-  .handle-bl { bottom:-4px; left:-4px }
-  .handle-br { bottom:-4px; right:-4px }
-  .node-badge {
-    position:absolute; top:-25px; left:-1.5px;
-    padding:3px 8px; border-radius:4px;
-    background:var(--blue); color:var(--bg-white);
-    font:600 11px/1.25 var(--font-mono); white-space:nowrap;
-    box-shadow:0 4px 12px rgba(41,75,232,0.22);
-  }
-  .generating-box {
-    position:absolute; border:1.5px solid var(--blue); border-radius:6px;
-    background:rgba(238,241,255,0.58);
-    box-shadow:0 0 0 3px rgba(41,75,232,0.14);
-    overflow:visible;
-  }
-  .generating-clip { position:absolute; inset:0; border-radius:5px; overflow:hidden }
-  .scan-beam {
-    position:absolute; top:0; bottom:0; width:34%; left:-34%;
-    background:linear-gradient(90deg, rgba(41,75,232,0) 0%, rgba(41,75,232,0.28) 76%, rgba(41,75,232,0.75) 97%, rgba(41,75,232,0) 100%);
-    animation:duka-scan 1.75s ease-in-out infinite;
-  }
-  @keyframes duka-scan {
-    from { transform:translateX(0) }
-    to { transform:translateX(400%) }
-  }
-  .generating-pill {
-    position:absolute; left:50%; bottom:-14px; transform:translateX(-50%);
-    display:inline-flex; align-items:center; gap:6px;
-    padding:4px 12px; border-radius:6px;
-    background:var(--ink); color:var(--bg-white);
-    font:600 11px/1.25 var(--font-mono); white-space:nowrap;
-    box-shadow:0 6px 16px rgba(15,23,42,0.18);
-  }
-  .generating-box.is-question {
-    border-color:var(--amber-border);
-    background:rgba(254,243,199,0.45);
-    box-shadow:0 0 0 3px rgba(245,158,11,0.16);
-  }
-  .generating-box.is-question .scan-beam { display:none }
-  .generating-box.is-question .generating-pill {
-    background:var(--amber); color:var(--bg-white);
-  }
-  .updated-box {
-    position:absolute; border:1.5px solid var(--pine); border-radius:6px;
-    background:rgba(236,253,243,0.32);
-    box-shadow:0 0 0 2px rgba(15,81,50,0.10);
-  }
-  .updated-box.is-original {
-    border:1.5px solid var(--hairline-strong);
-    background:transparent;
-    box-shadow:0 0 0 2px rgba(15,23,42,0.05);
-  }
-  .updated-pill {
-    position:absolute; top:-25px; left:-1.5px;
-    display:inline-flex; align-items:center; gap:6px;
-    padding:3px 10px; border-radius:4px;
-    background:var(--pine); color:var(--bg-white);
-    font:600 11px/1.25 var(--font-sans); white-space:nowrap;
-    box-shadow:0 4px 12px rgba(15,81,50,0.20);
-  }
-  .updated-box.is-original .updated-pill {
-    background:var(--bg-white); color:var(--muted); border:1px solid var(--hairline-strong);
-    box-shadow:0 2px 8px rgba(15,23,42,0.08);
-  }
+  .undo-bar { position:absolute; z-index:12; top:14px; right:14px; }
 
   /* Bottom dock (52px) */
   .dock-wrap {
@@ -562,7 +484,7 @@
     background:rgba(41,75,232,0.06); pointer-events:none;
   }
 
-  /* Anchored feedback popover */
+  /* First screen request panel */
   .feedback-panel {
     position:absolute; top:16px; left:16px; width:320px; z-index:40;
     max-height:calc(100% - 104px); overflow-y:auto;
@@ -572,7 +494,69 @@
   }
   .feedback-panel.is-generating { border-color:var(--blue-border) }
   .feedback-panel.is-question { border-color:var(--amber-border); width:360px; max-width:calc(100% - 32px) }
-  .sheet-handle { display:none }
+  .project-chat {
+    display:flex; flex-direction:column; flex:none; width:clamp(280px, 26vw, 350px);
+    min-height:0; background:var(--bg-white); border-inline-start:1px solid var(--hairline);
+  }
+  [data-chat-side="left"] .project-chat { border-inline-start:0; border-inline-end:1px solid var(--hairline) }
+  .chat-header {
+    display:flex; padding:8px 12px; align-items:center; gap:8px;
+    min-height:46px; border-bottom:1px solid var(--hairline);
+  }
+  .chat-grip {
+    display:flex; flex:1; min-width:0; align-items:center; gap:8px; padding:5px 4px;
+    background:none; border:0; border-radius:4px; font-size:14px; font-weight:600;
+    touch-action:none; user-select:none; cursor:grab; text-align:left;
+  }
+  .chat-grip:active { cursor:grabbing }
+  .chat-grip svg { color:var(--muted); flex:none }
+  .chat-toggle { display:none }
+  .chat-drop {
+    position:absolute; z-index:46; top:6px; bottom:6px; width:48px; display:none;
+    pointer-events:none; border:2px dashed var(--blue-border); border-radius:8px;
+    background:var(--blue-tint);
+  }
+  .chat-drop[data-side="left"] { left:6px }
+  .chat-drop[data-side="right"] { right:6px }
+  .live-workspace.is-chat-dragging .chat-drop { display:block }
+  .chat-drop.is-drop-target { background:var(--blue-border); border-color:var(--blue) }
+  .chat-history {
+    flex:1; overflow:auto; min-height:80px; padding:12px;
+    overscroll-behavior:contain;
+  }
+  .chat-empty, .chat-storage, .chat-meta, .chat-outcome {
+    color:var(--muted); font-size:12px; margin:4px 0;
+  }
+  .chat-storage { padding:0 12px; color:var(--crimson) }
+  .chat-exchange + .chat-exchange { margin-top:14px }
+  .chat-message {
+    margin:4px 0; padding:8px 10px; white-space:pre-wrap; overflow-wrap:anywhere;
+    background:var(--bg-mineral); border-radius:8px; font-size:13px;
+  }
+  .chat-message.is-user { background:var(--blue-tint) }
+  .chat-mention { color:var(--blue); font-weight:600 }
+  .mention-options {
+    max-height:130px; overflow:auto; margin:3px 0 0;
+    background:var(--bg-white); border:1px solid var(--hairline); border-radius:8px;
+  }
+  .mention-option { padding:6px 9px; font-size:13px; overflow-wrap:anywhere; cursor:pointer }
+  .mention-option:hover, .mention-option[aria-selected="true"] { background:var(--blue-tint) }
+  .chat-actions {
+    flex:none; border-top:1px solid var(--hairline); padding:12px;
+    max-height:72%; overflow:auto; overscroll-behavior:contain;
+  }
+  .chat-actions #prompt-input { min-height:64px; max-height:160px }
+  .chat-actions .panel-divider { margin:10px 0 }
+  .chat-actions .panel-footer { justify-content:flex-end }
+  .chat-actions:empty { display:none }
+  .chat-actions #panel-generating .gen-summary-box { display:none }
+  @media (max-width:760px) {
+    .topbar:not(.is-empty) .chat-toggle { display:inline-flex }
+    .project-chat, [data-chat-side="left"] .project-chat { display:none; width:100%; border:0 }
+    .live-workspace.show-chat .project-chat { display:flex }
+    .live-workspace.show-chat .stage-wrap { display:none }
+    [data-chat-side="right"] .chat-grip { justify-content:flex-end }
+  }
   .panel-top {
     display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px;
   }
@@ -619,16 +603,6 @@
 
   .panel-divider { height:1px; background:var(--hairline); margin:14px 0 12px }
   .panel-footer { display:flex; align-items:center; justify-content:space-between; gap:10px }
-  .sketch-status {
-    display:inline-flex; align-items:center; gap:6px;
-    color:var(--amber); font-size:12px; font-weight:600; min-width:0;
-  }
-  .link-clear {
-    background:transparent; border:0; padding:0 2px; color:var(--muted);
-    font-size:12px; font-weight:500;
-  }
-  .link-clear:hover { color:var(--ink); text-decoration:underline }
-
   .btn-primary {
     padding:9px 16px; border-radius:20px; border:0;
     background:var(--blue); color:var(--bg-white);
@@ -787,7 +761,6 @@
   }
   .stage-wrap.pass-through .tool-dock,
   .stage-wrap.pass-through .review-bar,
-  .stage-wrap.pass-through .feedback-panel,
   .stage-wrap.is-sketching .tool-dock {
     opacity:0.18; pointer-events:none;
   }
@@ -837,6 +810,10 @@
     .dock-zoom-btn { display:none }
   }
 
+  @media (min-width:861px) and (max-width:1340px) {
+    .minimap { bottom:90px }
+  }
+
   @media (max-width:700px) {
     .bar-count { display:none }
     .views-toggle svg { display:none }
@@ -864,10 +841,6 @@
       box-shadow:var(--shadow-panel);
     }
     .feedback-panel.is-question { width:auto; max-width:none }
-    .sheet-handle {
-      display:block; width:40px; height:4px; margin:0 auto 12px;
-      border-radius:999px; background:var(--hairline-strong);
-    }
     .effects-label { display:none }
     .effects-grid { margin-top:10px }
     .panel-divider { display:none }
@@ -908,6 +881,7 @@
     <span id="view-count" class="bar-count"></span>
   </div>
   <div class="topbar-right">
+    <button id="chat-toggle" class="views-toggle chat-toggle" type="button" aria-expanded="false" aria-controls="project-chat" hidden>Chat</button>
     <button id="btn-views-toggle" class="views-toggle" type="button" aria-expanded="false" aria-controls="views-panel">
       <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M3 6h18"/><path d="M3 12h12"/><path d="M3 18h16"/>
@@ -952,6 +926,7 @@
   </div>
 </main>
 
+<div id="live-workspace" class="live-workspace" data-chat-side="right">
 <section id="canvas-view" class="stage-wrap" aria-label="Live infinite canvas">
   <div id="canvas-stage" class="stage mode-select" tabindex="0" role="region" aria-label="Interactive live canvas" aria-describedby="hint keyboard-help">
     <div id="canvas-world"></div>
@@ -1013,17 +988,9 @@
   </div>
 
   <aside id="feedback-panel" class="feedback-panel" hidden aria-label="Element feedback">
-    <div class="sheet-handle" aria-hidden="true"></div>
-
     <div id="panel-compose">
-      <div class="panel-top">
-        <span id="compose-node-chip" class="node-chip"></span>
-        <button id="panel-close" class="icon-close" type="button" aria-label="Close panel">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-        </button>
-      </div>
-      <h2 class="panel-title">Request a change</h2>
-      <textarea id="prompt-input" class="prompt-input" placeholder="Describe the change you want..."></textarea>
+      <textarea id="prompt-input" class="prompt-input" aria-label="Message" aria-autocomplete="list" aria-controls="mention-options" maxlength="10000" placeholder="Describe the change… Type @ to reference an element."></textarea>
+      <div id="mention-options" class="mention-options" role="listbox" aria-label="Screen elements" hidden></div>
       <div class="effects-label">Quick effects</div>
       <div class="effects-grid" id="effects-grid">
         <button type="button" class="effect-btn" data-effect="Layout">Layout</button>
@@ -1033,7 +1000,6 @@
       </div>
       <div class="panel-divider"></div>
       <div class="panel-footer">
-        <div id="sketch-status" class="sketch-status"></div>
         <button id="send-btn" class="btn-primary" type="button">Send to agent</button>
       </div>
       <p id="compose-caption" class="compose-caption">Updates the live preview automatically.</p>
@@ -1131,25 +1097,28 @@
       <span id="compare-label-after" class="compare-label compare-label-after">V1</span>
     </div>
     <div id="overlay-layer" class="overlay-layer">
-      <div id="selection-box" class="selection-box" hidden>
-        <span class="handle handle-tl"></span>
-        <span class="handle handle-tr"></span>
-        <span class="handle handle-bl"></span>
-        <span class="handle handle-br"></span>
-        <span id="selection-badge" class="node-badge"></span>
-      </div>
-      <div id="generating-box" class="generating-box" hidden>
-        <div class="generating-clip"><div class="scan-beam"></div></div>
-        <div class="generating-pill"><span id="generating-label"></span></div>
-      </div>
-      <div id="updated-box" class="updated-box" hidden>
-        <div id="updated-pill" class="updated-pill">Updated</div>
-      </div>
       <svg id="sketch-layer" class="sketch-layer" aria-hidden="true"></svg>
-      <div id="sketch-badges" class="sketch-badges"></div>
     </div>
   </div>
 </section>
+<aside id="project-chat" class="project-chat" aria-label="Project chat">
+  <header class="chat-header">
+    <button id="chat-grip" class="chat-grip" type="button" aria-label="Move project chat" title="Drag to dock left or right, or press Enter to swap sides">
+      <svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true" fill="currentColor">
+        <circle cx="4" cy="3" r="1.25"/><circle cx="8" cy="3" r="1.25"/>
+        <circle cx="4" cy="8" r="1.25"/><circle cx="8" cy="8" r="1.25"/>
+        <circle cx="4" cy="13" r="1.25"/><circle cx="8" cy="13" r="1.25"/>
+      </svg>
+      <span>Project chat</span>
+    </button>
+  </header>
+  <div id="chat-history" class="chat-history" role="log" aria-label="Project chat history" tabindex="0"></div>
+  <p id="chat-storage" class="chat-storage" role="status" hidden></p>
+  <div id="chat-actions" class="chat-actions" hidden></div>
+</aside>
+<div class="chat-drop" data-side="left" aria-hidden="true"></div>
+<div class="chat-drop" data-side="right" aria-hidden="true"></div>
+</div>
 
 <p id="hint" class="hint">Click any element to select, switch to Sketch to annotate, or hold Space to pan. Scroll to zoom.</p>
 <p id="keyboard-help" class="sr-only">Press V for Select, S for Sketch, H or hold Space to Pan, plus and minus to zoom, zero to fit all views, one for 100 percent, and arrow keys to pan.</p>
@@ -1176,6 +1145,14 @@ const startPrompt = document.querySelector("#start-prompt");
 const startSend = document.querySelector("#start-send");
 const startError = document.querySelector("#start-error");
 
+const workspace = document.querySelector("#live-workspace");
+const chatGrip = document.querySelector("#chat-grip");
+const chatToggle = document.querySelector("#chat-toggle");
+const chatHistory = document.querySelector("#chat-history");
+const chatStorage = document.querySelector("#chat-storage");
+const chatActions = document.querySelector("#chat-actions");
+const chatDropZones = workspace.querySelectorAll(".chat-drop");
+
 const stageWrap = document.querySelector("#canvas-view");
 const stage = document.querySelector("#canvas-stage");
 const canvasWorld = document.querySelector("#canvas-world");
@@ -1193,14 +1170,13 @@ const compareHandle = document.querySelector("#compare-handle");
 const compareLabelBefore = document.querySelector("#compare-label-before");
 const compareLabelAfter = document.querySelector("#compare-label-after");
 const overlayLayer = document.querySelector("#overlay-layer");
-const selectionBoxEl = document.querySelector("#selection-box");
-const selectionBadgeEl = document.querySelector("#selection-badge");
-const generatingBoxEl = document.querySelector("#generating-box");
-const generatingLabelEl = document.querySelector("#generating-label");
-const updatedBoxEl = document.querySelector("#updated-box");
-const updatedPillEl = document.querySelector("#updated-pill");
+const undoBtn = document.createElement("button");
+undoBtn.type = "button";
+undoBtn.className = "btn-secondary undo-bar";
+undoBtn.textContent = "Undo accepted change";
+undoBtn.hidden = true;
+stageWrap.append(undoBtn);
 const sketchLayer = document.querySelector("#sketch-layer");
-const sketchBadges = document.querySelector("#sketch-badges");
 
 const dockWrap = document.querySelector("#dock-wrap");
 const dockPassHint = document.querySelector("#dock-pass-hint");
@@ -1220,7 +1196,6 @@ const panelCompose = document.querySelector("#panel-compose");
 const panelGenerating = document.querySelector("#panel-generating");
 const panelQuestion = document.querySelector("#panel-question");
 const panelTimeout = document.querySelector("#panel-timeout");
-const composeNodeChip = document.querySelector("#compose-node-chip");
 const genNodeChip = document.querySelector("#gen-node-chip");
 const genStatus = document.querySelector("#gen-status");
 const genVariants = document.querySelector("#gen-variants");
@@ -1236,8 +1211,8 @@ const timeoutStatusPill = document.querySelector("#timeout-status-pill");
 const timeoutTitle = document.querySelector("#timeout-title");
 const timeoutDesc = document.querySelector("#timeout-desc");
 const promptInput = document.querySelector("#prompt-input");
+const mentionOptions = document.querySelector("#mention-options");
 const effectsGrid = document.querySelector("#effects-grid");
-const sketchStatus = document.querySelector("#sketch-status");
 const sendBtn = document.querySelector("#send-btn");
 const composeCaption = document.querySelector("#compose-caption");
 const cancelGenBtn = document.querySelector("#cancel-gen-btn");
@@ -1246,7 +1221,6 @@ const copyFallbackBtn = document.querySelector("#copy-fallback-btn");
 const fallbackTextEl = document.querySelector("#fallback-text");
 const genPromptText = document.querySelector("#gen-prompt-text");
 const genMetaText = document.querySelector("#gen-meta-text");
-const panelCloseBtn = document.querySelector("#panel-close");
 
 const reviewWrap = document.querySelector("#review-wrap");
 const reviewPassHint = document.querySelector("#review-pass-hint");
@@ -1275,13 +1249,14 @@ let zoom = 1;
 let worldBounds = { width: 0, height: 0 };
 let mmTransform = { scale: 1, offsetX: 0, offsetY: 0 };
 
-let selectedNode = null;
-let selectedRegion = null;
-let capturedNodeIds = [];
+const draftMentions = new Map();
+const mentionPattern = /(?<![\p{L}\p{N}_@-])@[a-z0-9][a-z0-9-]*(?![\p{L}\p{N}_@-])/gu;
+const maxFeedbackTargets = 8;
+let mentionChoices = [];
+let mentionIndex = 0;
 let selectedVariants = 1;
 let hoveredTarget = null; // { viewId, box }
 let selectedEffects = new Set();
-let sketches = [];
 let drawingSketch = null;
 let busyAction = false;
 let lastSubmissionCopiedId = null;
@@ -1306,6 +1281,10 @@ minimapMat.appendChild(mmViewport);
 
 const pointers = new Map();
 let dragState = null;
+let chatDrag = null;
+let pendingChatSide = null;
+let renderedChatHistory = null;
+const narrowChat = matchMedia("(max-width:760px)");
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -1338,7 +1317,8 @@ function formatRegionLabel(region) {
 
 function formatTargetLabel(req) {
   if (!req) return "";
-  if (req.kind === "create") return req.screenName;
+  if (req.kind === "create" || req.wholeScreen) return req.screenName;
+  if (req.targets?.length > 1) return `${req.targets.length} targets`;
   if (req.targetRegion) return formatRegionLabel(req.targetRegion);
   return formatNodeId(req.nodeId);
 }
@@ -1407,18 +1387,6 @@ function updatePassThrough() {
   dockPassHint.classList.toggle("is-active", active);
   reviewPassHint.textContent = active ? "Shift active: pass-through" : "Hold Shift to pass through bar";
   reviewPassHint.classList.toggle("is-active", active);
-}
-
-function findBox(view, nodeId) {
-  if (!view || !nodeId || !Array.isArray(view.boxes)) return null;
-  return view.boxes.find((b) => b.id === nodeId) || view.boxes[0] || null;
-}
-
-function resolveTargetBox(view, req) {
-  if (!view || !req) return null;
-  if (req.targetRegion) return req.targetRegion;
-  if (req.nodeId) return findBox(view, req.nodeId);
-  return null;
 }
 
 function captureNodesInRegion(view, region) {
@@ -1512,7 +1480,18 @@ function formatStructuredRequest(req) {
   const lines = req.kind === "create"
     ? [`Create the first screen with duka (screen ID: ${req.screenId}).`]
     : [`Screen: ${req.screenName} (${req.screenId})`];
-  if (req.targetRegion) {
+  if (req.targets?.length) {
+    for (const [index, target] of req.targets.entries()) {
+      const region = target.targetRegion;
+      const label = region
+        ? `Region x=${region.x}, y=${region.y}, width=${region.width}, height=${region.height}`
+        : `Element ${target.nodeId}`;
+      lines.push(`Target ${target.mention || index + 1}: ${label}${target.note ? " — " + target.note : ""}`);
+      if (target.nodeIds.length) lines.push(`Captured elements: ${target.nodeIds.join(", ")}`);
+    }
+  } else if (req.wholeScreen) {
+    lines.push("Scope: whole screen");
+  } else if (req.targetRegion) {
     const r = req.targetRegion;
     lines.push(
       `Target region: x=${Math.round(r.x)}, y=${Math.round(r.y)}, width=${Math.round(r.width)}, height=${Math.round(r.height)}`,
@@ -1596,9 +1575,7 @@ function renderFeedbackActions() {
         ? `No agent listening yet. Copies text for chat with ${selectedVariants} variants; finish via live-complete.`
         : "No agent listening yet. Copies text for chat and watches for your edit.";
   } else if (selectedVariants > 1) {
-    composeCaption.textContent = selectedRegion
-      ? `Generates ${selectedVariants} variants from this region.`
-      : `Generates ${selectedVariants} variants.`;
+    composeCaption.textContent = `Generates ${selectedVariants} variants.`;
   } else {
     composeCaption.textContent = "Updates the live preview automatically.";
   }
@@ -1741,10 +1718,7 @@ function syncCanvasItems() {
         if (reviewAllActive) exitReviewAll(false);
         if (!state.activeRequest) {
           if (activeViewId !== view.id) {
-            selectedNode = null;
-            selectedRegion = null;
-            capturedNodeIds = [];
-            sketches = [];
+            if (getDraftTargets().length) return;
             hoveredTarget = null;
           }
           activeViewId = view.id;
@@ -1963,110 +1937,6 @@ function updateCompareFromClientX(clientX) {
   applyComparePosition();
 }
 
-function positionFeedbackPanel() {
-  if (feedbackPanel.hidden || feedbackPanel.parentElement === startPromptSlot) return;
-  if (isMobileSheet()) {
-    feedbackPanel.style.maxHeight = "";
-    feedbackPanel.style.left = "";
-    feedbackPanel.style.top = "";
-    feedbackPanel.style.transformOrigin = "";
-    delete feedbackPanel.dataset.placement;
-    return;
-  }
-  const { width: vw, height: vh } = stageSize();
-  const pad = 12;
-  const gap = 12;
-  const bottomReserve = 92;
-  const maxPh = Math.max(180, vh - pad - bottomReserve);
-  feedbackPanel.style.maxHeight = maxPh + "px";
-
-  const pw = feedbackPanel.offsetWidth || (feedbackPanel.classList.contains("is-question") ? 360 : 320);
-  const ph = Math.min(feedbackPanel.offsetHeight || 340, maxPh);
-
-  const req = state.activeRequest;
-  const targetViewId = req ? req.screenId : activeViewId;
-  const item = viewItems.get(targetViewId);
-  const shown = item ? displayViewFor(item.view) || item.view : null;
-  const box = req ? resolveTargetBox(shown, req) : selectedRegion || selectedNode;
-
-  let left = vw - pw - pad;
-  let top = pad;
-  let placement = "right";
-  let anchorX = left, anchorY = top;
-
-  if (item && shown && box && shown.width > 0 && shown.height > 0 && !item.el.hidden) {
-    const sw = item.width * zoom;
-    const sh = item.height * zoom;
-    const rawTx = item.x * zoom + panX + (box.x / shown.width) * sw;
-    const rawTy = item.y * zoom + panY + (box.y / shown.height) * sh;
-    const rawTw = (box.width / shown.width) * sw;
-    const rawTh = (box.height / shown.height) * sh;
-
-    const tx = clamp(rawTx, pad, vw - pad);
-    const ty = clamp(rawTy, pad, vh - bottomReserve);
-    const tx2 = clamp(rawTx + rawTw, pad, vw - pad);
-    const ty2 = clamp(rawTy + rawTh, pad, vh - bottomReserve);
-    const tw = Math.max(0, tx2 - tx);
-    const th = Math.max(0, ty2 - ty);
-
-    anchorX = tx + tw / 2;
-    anchorY = ty + th / 2;
-    const spaceRight = vw - pad - (tx + tw + gap);
-    const spaceLeft = tx - gap - pad;
-    const spaceTop = ty - gap - pad;
-    const spaceBottom = vh - bottomReserve - (ty + th + gap);
-
-    if (spaceRight >= pw) {
-      placement = "right";
-      left = tx + tw + gap;
-      top = clamp(ty, pad, vh - bottomReserve - ph);
-    } else if (spaceLeft >= pw) {
-      placement = "left";
-      left = tx - gap - pw;
-      top = clamp(ty, pad, vh - bottomReserve - ph);
-    } else if (spaceTop >= ph) {
-      placement = "top";
-      left = clamp(tx + tw / 2 - pw / 2, pad, vw - pad - pw);
-      top = ty - gap - ph;
-    } else if (spaceBottom >= ph) {
-      placement = "bottom";
-      left = clamp(tx + tw / 2 - pw / 2, pad, vw - pad - pw);
-      top = ty + th + gap;
-    } else {
-      const best = [
-        { side: "right", space: spaceRight },
-        { side: "left", space: spaceLeft },
-        { side: "top", space: spaceTop },
-        { side: "bottom", space: spaceBottom },
-      ].sort((a, b) => b.space - a.space)[0].side;
-      placement = best;
-      if (best === "right") {
-        left = clamp(tx + tw + gap, pad, vw - pad - pw);
-        top = clamp(ty, pad, vh - bottomReserve - ph);
-      } else if (best === "left") {
-        left = clamp(tx - gap - pw, pad, vw - pad - pw);
-        top = clamp(ty, pad, vh - bottomReserve - ph);
-      } else if (best === "top") {
-        left = clamp(tx + tw / 2 - pw / 2, pad, vw - pad - pw);
-        top = clamp(ty - gap - ph, pad, vh - bottomReserve - ph);
-      } else {
-        left = clamp(tx + tw / 2 - pw / 2, pad, vw - pad - pw);
-        top = clamp(ty + th + gap, pad, vh - bottomReserve - ph);
-      }
-    }
-  }
-
-  left = Math.round(clamp(left, pad, Math.max(pad, vw - pad - pw)));
-  top = Math.round(clamp(top, pad, Math.max(pad, vh - bottomReserve - ph)));
-  feedbackPanel.style.left = left + "px";
-  feedbackPanel.style.top = top + "px";
-  feedbackPanel.dataset.placement = placement;
-  // Grow from the edge closest to the selection, even near a viewport corner.
-  const ox = placement === "right" ? 0 : placement === "left" ? pw : clamp(anchorX - left, 0, pw);
-  const oy = placement === "bottom" ? 0 : placement === "top" ? ph : clamp(anchorY - top, 0, ph);
-  feedbackPanel.style.transformOrigin = ox + "px " + oy + "px";
-}
-
 function renderCanvas() {
   const { width: vw, height: vh } = stageSize();
   for (const item of visibleItems) {
@@ -2103,7 +1973,6 @@ function renderCanvas() {
   }
 
   btnZoomPct.textContent = Math.round(zoom * 100) + "%";
-  positionFeedbackPanel();
 
   if (!visibleItems.length || isCompact()) return;
   minimap.hidden = false;
@@ -2241,79 +2110,249 @@ function exitReviewAll(restoreCamera = true) {
 }
 
 function renderSketches(targetView) {
-  sketchLayer.textContent = "";
-  sketchBadges.textContent = "";
-  const req = state.activeRequest;
-  const hideSketches =
-    req &&
-    targetView &&
-    req.screenId === targetView.id &&
-    (req.status === "queued" || req.status === "generating" || req.status === "awaiting_input" || req.status === "review");
-  if (hideSketches) return;
-  const timeoutForView = req && targetView && req.screenId === targetView.id && req.status === "timeout";
-  const list = timeoutForView ? req.sketches || [] : sketches;
-  const all = drawingSketch ? [drawingSketch] : list;
-  if (!targetView || !all.length) return;
-
+  sketchLayer.replaceChildren();
+  if (!targetView || !drawingSketch || drawingSketch.points.length < 2) return;
   sketchLayer.setAttribute("viewBox", `0 0 ${targetView.width} ${targetView.height}`);
-  const strokeWidth = Math.max(2.5, Math.min(5, targetView.width / 320));
-
-  for (const s of all) {
-    if (!s.points || s.points.length < 2) continue;
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    const d = s.points.map(([x, y], idx) => `${idx === 0 ? "M" : "L"}${x} ${y}`).join(" ");
-    path.setAttribute("d", d);
-    path.setAttribute("fill", "none");
-    path.setAttribute("stroke", "#F59E0B");
-    path.setAttribute("stroke-width", String(strokeWidth));
-    path.setAttribute("stroke-linecap", "round");
-    path.setAttribute("stroke-linejoin", "round");
-    sketchLayer.append(path);
-
-    if (s.bounds && !timeoutForView) {
-      const badge = document.createElement("div");
-      badge.className = "sketch-badge";
-      badge.textContent = selectedRegion ? "Sketch region" : `Sketch #${s.id}`;
-      badge.style.left = (s.bounds.x / targetView.width) * 100 + "%";
-      badge.style.top = ((s.bounds.y + s.bounds.height) / targetView.height) * 100 + "%";
-      sketchBadges.append(badge);
-    }
-  }
-}
-
-function updateSketchStatus() {
-  sketchStatus.textContent = "";
-  if (selectedRegion || sketches.length > 0) {
-    const label = document.createElement("span");
-    label.textContent = selectedRegion
-      ? "1 region sketched"
-      : sketches.length === 1
-        ? "1 sketch attached"
-        : `${sketches.length} sketches attached`;
-    const clear = document.createElement("button");
-    clear.type = "button";
-    clear.className = "link-clear";
-    clear.textContent = "Clear";
-    clear.addEventListener("click", () => {
-      sketches = [];
-      selectedRegion = null;
-      capturedNodeIds = [];
-      refreshUI();
-    });
-    sketchStatus.append(label, clear);
-  }
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", drawingSketch.points.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join(" "));
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "#F59E0B");
+  path.setAttribute("stroke-width", String(clamp(targetView.width / 320, 2.5, 5)));
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  sketchLayer.append(path);
 }
 
 function resetDraft() {
   selectedEffects.clear();
-  sketches = [];
-  selectedRegion = null;
-  capturedNodeIds = [];
   promptInput.value = "";
+  draftMentions.clear();
+  closeMentionOptions();
+  updateChatToggle();
   lastSubmissionCopiedId = null;
   for (const btn of effectsGrid.querySelectorAll(".effect-btn")) {
     btn.classList.remove("active");
   }
+}
+
+function getDraftTargets() {
+  const mentions = new Set(promptInput.value.match(mentionPattern));
+  return [...mentions].map((mention) => draftMentions.get(mention)).filter(Boolean);
+}
+
+function targetLabel(target) {
+  return target.targetRegion ? formatRegionLabel(target.targetRegion) : target.nodeName || formatNodeId(target.nodeId);
+}
+
+function mentionFor(viewId, target) {
+  if (target.nodeId) {
+    for (const [mention, entry] of draftMentions) {
+      if (entry.viewId === viewId && entry.nodeId === target.nodeId) return mention;
+    }
+  }
+  const base = (target.targetRegion ? "region" : targetLabel(target))
+    .normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").slice(0, 52).replace(/^-+|-+$/g, "") || "element";
+  let mention = `@${base}`;
+  for (let suffix = 2; draftMentions.has(mention); suffix++) mention = `@${base}-${suffix}`;
+  return mention;
+}
+
+function attachTarget(viewId, target, range = null) {
+  if (busyAction || state.activeRequest) return;
+  const targets = getDraftTargets();
+  if (targets.some((entry) => entry.viewId !== viewId)) {
+    showCanvasError("Remove the current context before marking a different screen.");
+    return;
+  }
+  const mention = mentionFor(viewId, target);
+  if (targets.length >= maxFeedbackTargets && !targets.some((entry) => entry.mention === mention)) {
+    showCanvasError(`You can attach up to ${maxFeedbackTargets} markings per message.`);
+    return;
+  }
+  const { value, selectionStart, selectionEnd } = promptInput;
+  const { start, end } = range || { start: selectionStart, end: selectionEnd };
+  const before = value.slice(0, start);
+  const after = value.slice(end);
+  const prefix = /[\p{L}\p{N}_@-]$/u.test(before) ? " " : "";
+  const suffix = !after || /^[\p{L}\p{N}_@-]/u.test(after) ? " " : "";
+  const insertion = prefix + mention + suffix;
+  if (before.length + insertion.length + after.length > promptInput.maxLength) {
+    showCanvasError("The message is too long to add another reference.");
+    return;
+  }
+  activeViewId = viewId;
+  draftMentions.set(mention, { ...target, mention, viewId });
+  promptInput.setRangeText(insertion, start, end, "end");
+  closeMentionOptions();
+  updateChatToggle();
+  refreshUI();
+  if (!narrowChat.matches || workspace.classList.contains("show-chat")) {
+    promptInput.focus({ preventScroll: true });
+  }
+}
+
+function showCanvasError(message) {
+  hintEl.textContent = message;
+  hintEl.classList.add("is-error");
+}
+
+function mentionAtCaret() {
+  const { value, selectionStart, selectionEnd } = promptInput;
+  if (selectionStart !== selectionEnd) return null;
+  const match = /(?<![\p{L}\p{N}_@-])@([\p{L}\p{N}_-]*)$/u.exec(value.slice(0, selectionStart));
+  if (!match) return null;
+  const tail = value.slice(selectionStart).match(/^[\p{L}\p{N}_-]*/u)[0];
+  return { start: match.index, end: selectionStart + tail.length, query: match[1].toLowerCase() };
+}
+
+function closeMentionOptions() {
+  mentionChoices = [];
+  mentionOptions.hidden = true;
+  mentionOptions.replaceChildren();
+  promptInput.removeAttribute("aria-activedescendant");
+}
+
+function selectMentionOption(index) {
+  mentionIndex = index;
+  for (const [i, option] of Array.from(mentionOptions.children).entries()) {
+    option.setAttribute("aria-selected", String(i === index));
+  }
+  const option = mentionOptions.children[index];
+  promptInput.setAttribute("aria-activedescendant", option.id);
+  option.scrollIntoView({ block: "nearest" });
+}
+
+function refreshMentionOptions() {
+  closeMentionOptions();
+  const range = mentionAtCaret();
+  const view = activeView();
+  if (!range || !view || state.activeRequest) return;
+  mentionChoices = view.boxes.filter((box) => {
+    const alias = mentionFor(view.id, { nodeId: box.id, nodeName: box.name });
+    return [box.name, box.id, alias.slice(1)].some((value) => value?.toLowerCase().includes(range.query));
+  }).slice(0, maxFeedbackTargets);
+  if (!mentionChoices.length) return;
+  for (const [index, box] of mentionChoices.entries()) {
+    const option = document.createElement("div");
+    option.className = "mention-option";
+    option.id = `mention-option-${index}`;
+    option.setAttribute("role", "option");
+    option.textContent = box.name || formatNodeId(box.id);
+    option.addEventListener("mousedown", (event) => event.preventDefault());
+    option.addEventListener("click", () => chooseMention(index));
+    mentionOptions.append(option);
+  }
+  mentionOptions.hidden = false;
+  selectMentionOption(0);
+}
+
+function chooseMention(index) {
+  const box = mentionChoices[index];
+  const range = mentionAtCaret();
+  if (box && range) attachTarget(activeViewId, { nodeId: box.id, nodeName: box.name }, range);
+}
+
+function updateChatToggle() {
+  const isOpen = workspace.classList.contains("show-chat");
+  chatToggle.setAttribute("aria-expanded", String(isOpen));
+  const count = getDraftTargets().length;
+  chatToggle.textContent = isOpen ? "Canvas" : count ? `Chat (${count})` : "Chat";
+}
+
+function showMobileChat(open) {
+  workspace.classList.toggle("show-chat", open);
+  updateChatToggle();
+  if (!open) renderCanvas();
+}
+
+function applyChatSide(side) {
+  const next = pendingChatSide || side;
+  workspace.dataset.chatSide = next;
+  chatGrip.setAttribute("aria-label", `Move project chat, docked ${next}`);
+}
+
+async function moveChat(side) {
+  if (pendingChatSide || side === workspace.dataset.chatSide) return;
+  pendingChatSide = side;
+  applyChatSide(side);
+  try {
+    const saved = await apiPost("/api/chat/side", { side });
+    state.chat = { ...state.chat, side: saved.side, storageError: saved.storageError };
+    renderChatHistory();
+  } catch (error) {
+    showCanvasError(error.message);
+  } finally {
+    pendingChatSide = null;
+    applyChatSide(state.chat?.side || "right");
+  }
+}
+
+function chatEntryText(parent, tag, className, value) {
+  const element = document.createElement(tag);
+  element.className = className;
+  element.textContent = value;
+  parent.append(element);
+  return element;
+}
+
+function renderChatMessage(parent, entry) {
+  const prompt = entry.prompt || entry.quickEffects.join(", ");
+  const targets = new Map(entry.targets.filter((target) => target.mention)
+    .map((target) => [target.mention, target]));
+  const message = chatEntryText(parent, "div", "chat-message is-user", "");
+  let end = 0;
+  for (const match of prompt.matchAll(mentionPattern)) {
+    const target = targets.get(match[0]);
+    if (!target) continue;
+    message.append(prompt.slice(end, match.index));
+    const mention = chatEntryText(message, "span", "chat-mention", match[0]);
+    mention.title = targetLabel(target);
+    end = match.index + match[0].length;
+  }
+  message.append(prompt.slice(end));
+  const legacyContext = entry.targets.filter((target) => !target.mention)
+    .map((target) => [targetLabel(target), target.note].filter(Boolean).join(" · ")).join(", ");
+  if (legacyContext) message.append(prompt ? ` (${legacyContext})` : legacyContext);
+}
+
+function renderChatHistory() {
+  const entries = state.chat?.history || [];
+  const storageError = state.chat?.storageError;
+  chatStorage.textContent = storageError || "";
+  chatStorage.hidden = !storageError;
+  const activeId = state.activeRequest?.id;
+  const signature = JSON.stringify([entries, activeId]);
+  if (renderedChatHistory === signature) return;
+  const wasAtBottom = renderedChatHistory === null ||
+    chatHistory.scrollHeight - chatHistory.scrollTop - chatHistory.clientHeight < 28;
+  renderedChatHistory = signature;
+  chatHistory.replaceChildren();
+  if (!entries.length) {
+    chatEntryText(chatHistory, "p", "chat-empty", "Type @, select an element, or sketch a region to reference it in your message.");
+  }
+  for (const entry of entries) {
+    const exchange = document.createElement("article");
+    exchange.className = "chat-exchange";
+    chatEntryText(exchange, "p", "chat-meta", [
+      entry.screenName, entry.variants > 1 ? `${entry.variants} variants` : null,
+    ].filter(Boolean).join(" · "));
+    renderChatMessage(exchange, entry);
+    for (const turn of entry.qaHistory) {
+      const question = [turn.message, ...turn.questions.map((item) => item.prompt)].filter(Boolean).join("\n");
+      if (question) chatEntryText(exchange, "p", "chat-message", question);
+      if (turn.answer) chatEntryText(exchange, "p", "chat-message is-user", turn.answer);
+    }
+    if (entry.summary) chatEntryText(exchange, "p", "chat-message", entry.summary);
+    const outcome = {
+      review: entry.id === activeId ? "Ready to review on the canvas" : "Review session ended",
+      accepted: "Accepted", discarded: "Discarded",
+      cancelled: "Cancelled", created: "Screen created",
+    }[entry.status] || (entry.id !== activeId ? "Session ended" : "");
+    if (outcome) chatEntryText(exchange, "p", "chat-outcome", outcome);
+    chatHistory.append(exchange);
+  }
+  if (wasAtBottom) chatHistory.scrollTop = chatHistory.scrollHeight;
 }
 
 function renderHoverOverlay() {
@@ -2322,8 +2361,7 @@ function renderHoverOverlay() {
     mode !== "select" ||
     isPanMode() ||
     state.activeRequest ||
-    reviewAllActive ||
-    (selectedNode && hoveredTarget.viewId === activeViewId && hoveredTarget.box.id === selectedNode.id)
+    reviewAllActive
   ) {
     hoverBoxEl.hidden = true;
     return;
@@ -2370,11 +2408,6 @@ function renderOverlays() {
     activeViewId = state.views[0].id;
   }
 
-  selectionBoxEl.hidden = true;
-  generatingBoxEl.hidden = true;
-  generatingBoxEl.classList.remove("is-question");
-  updatedBoxEl.hidden = true;
-  updatedBoxEl.classList.remove("is-original");
   compareLayer.hidden = true;
   let showPanel = false;
   feedbackPanel.classList.remove("is-generating", "is-question");
@@ -2384,7 +2417,7 @@ function renderOverlays() {
   panelTimeout.hidden = true;
   reviewWrap.hidden = req?.status !== "review" || !viewItems.has(activeViewId);
   hintEl.classList.remove("is-error");
-  stageWrap.classList.remove("panel-open", "review-open");
+  stageWrap.classList.remove("review-open");
   setDockState(true, false);
 
   const activeQuestionId =
@@ -2398,6 +2431,7 @@ function renderOverlays() {
   const targetItem = activeViewId ? viewItems.get(activeViewId) : null;
   const baseView = targetItem ? targetItem.view : null;
   const view = baseView ? displayViewFor(baseView) || baseView : null;
+  undoBtn.hidden = Boolean(req) || !state.undoScreens?.includes(activeViewId);
 
   if (targetItem && !targetItem.el.hidden) {
     if (overlayLayer.parentElement !== targetItem.el) targetItem.el.appendChild(overlayLayer);
@@ -2406,16 +2440,13 @@ function renderOverlays() {
   }
 
   if (req && (req.status === "queued" || req.status === "generating") && (creating || (view && targetItem))) {
-    const box = resolveTargetBox(view, req);
     const targetLabel = formatTargetLabel(req);
     const reqVariants = Number.isInteger(req.variants) ? req.variants : 1;
-    setBoxRect(generatingBoxEl, box, view);
     const running = req.status === "generating";
     const action = running ? "Generating" : "Queued";
     const title = reqVariants > 1
       ? `${action} ${reqVariants} variants`
       : running ? (creating ? "Designing your first screen" : "Updating selection") : "Waiting for agent";
-    generatingLabelEl.textContent = title;
 
     genNodeChip.textContent = targetLabel;
     genStatus.textContent = running ? "In progress" : "Queued";
@@ -2445,18 +2476,13 @@ function renderOverlays() {
     showPanel = true;
     feedbackPanel.classList.add("is-generating");
     panelGenerating.hidden = false;
-    stageWrap.classList.add("panel-open");
     setDockState(true, true);
     hintEl.textContent = running
       ? `${title}. Live preview refreshes automatically.`
       : `Waiting for local agent confirmation on ${targetLabel}.`;
   } else if (req && req.status === "awaiting_input" && req.question && (creating || (view && targetItem))) {
     const q = req.question;
-    const box = resolveTargetBox(view, req);
     const targetLabel = formatTargetLabel(req);
-    setBoxRect(generatingBoxEl, box, view);
-    generatingBoxEl.classList.add("is-question");
-    generatingLabelEl.textContent = "Waiting for your reply";
     questionNodeChip.textContent = targetLabel;
 
     if (renderedQuestionId !== q.id) {
@@ -2561,16 +2587,12 @@ function renderOverlays() {
     showPanel = true;
     feedbackPanel.classList.add("is-question");
     panelQuestion.hidden = false;
-    stageWrap.classList.add("panel-open");
     setDockState(true, true);
     hintEl.textContent = state.agentConnected
       ? "The agent asked a clarifying question. Reply in the panel to continue."
       : "The agent asked a clarifying question. Reply in the panel to copy it for chat.";
   } else if (req && req.status === "timeout" && (creating || (view && targetItem))) {
-    const box = resolveTargetBox(view, req);
     const targetLabel = formatTargetLabel(req);
-    setBoxRect(selectionBoxEl, box, view);
-    selectionBadgeEl.textContent = targetLabel;
 
     timeoutNodeChip.textContent = targetLabel;
     fallbackTextEl.textContent = formatStructuredRequest(req);
@@ -2591,7 +2613,6 @@ function renderOverlays() {
     }
     showPanel = true;
     panelTimeout.hidden = false;
-    stageWrap.classList.add("panel-open");
     setDockState(true, true);
   } else if (req && req.status === "review" && view && baseView) {
     const canCompare = hasBeforeView(req);
@@ -2604,27 +2625,14 @@ function renderOverlays() {
     const activeIdx = clamp(req.activeVariantIndex || 0, 0, Math.max(0, variantsList.length - 1));
     const varLabel = activeVariantLabel(req);
 
-    if (!reviewAllActive && targetItem && !targetItem.el.hidden) {
-      if (compareActive && canCompare) {
-        updatedBoxEl.hidden = true;
-        if (compareLayer.parentElement !== targetItem.el) targetItem.el.appendChild(compareLayer);
-        if (compareBeforeImage.src !== req.beforeView.svgDataUrl) {
-          compareBeforeImage.src = req.beforeView.svgDataUrl;
-        }
-        compareLabelAfter.textContent = varLabel;
-        compareLayer.hidden = false;
-        applyComparePosition();
-      } else if (reviewViewingOriginal) {
-        const box = resolveTargetBox(view, req);
-        setBoxRect(updatedBoxEl, box, view);
-        updatedBoxEl.classList.add("is-original");
-        updatedPillEl.textContent = "Original (before edit)";
-      } else {
-        const box = resolveTargetBox(view, req);
-        setBoxRect(updatedBoxEl, box, view);
-        updatedBoxEl.classList.remove("is-original");
-        updatedPillEl.textContent = req.targetRegion ? "Updated region" : "Updated";
+    if (!reviewAllActive && !targetItem.el.hidden && compareActive && canCompare) {
+      if (compareLayer.parentElement !== targetItem.el) targetItem.el.appendChild(compareLayer);
+      if (compareBeforeImage.src !== req.beforeView.svgDataUrl) {
+        compareBeforeImage.src = req.beforeView.svgDataUrl;
       }
+      compareLabelAfter.textContent = varLabel;
+      compareLayer.hidden = false;
+      applyComparePosition();
     }
 
     reviewVariantsEl.textContent = "";
@@ -2720,54 +2728,31 @@ function renderOverlays() {
     hintEl.textContent = "Review the updated preview, then accept or discard.";
     stageWrap.classList.add("review-open");
     setDockState(false, true);
-  } else if (view && targetItem) {
-    if (selectedRegion) {
-      const label = formatRegionLabel(selectedRegion);
-      setBoxRect(selectionBoxEl, selectedRegion, view);
-      selectionBadgeEl.textContent = label;
-      composeNodeChip.textContent = label;
-      updateSketchStatus();
-      renderFeedbackActions();
-      showPanel = true;
-      panelCompose.hidden = false;
-      stageWrap.classList.add("panel-open");
-    } else if (selectedNode) {
-      const box = findBox(view, selectedNode.id);
-      if (box) {
-        selectedNode = box;
-        setBoxRect(selectionBoxEl, box, view);
-        selectionBadgeEl.textContent = formatNodeId(box.id);
-        composeNodeChip.textContent = formatNodeId(box.id);
-        updateSketchStatus();
-        renderFeedbackActions();
-        showPanel = true;
-        panelCompose.hidden = false;
-        stageWrap.classList.add("panel-open");
-      }
-    }
+  } else if (view && targetItem && !req) {
+    renderFeedbackActions();
+    showPanel = true;
+    panelCompose.hidden = false;
   }
 
   feedbackPanel.hidden = !showPanel;
+  chatActions.hidden = !showPanel || creating;
   renderSketches(baseView);
   renderHoverOverlay();
   updatePassThrough();
-  if (!feedbackPanel.hidden) {
-    positionFeedbackPanel();
-    requestAnimationFrame(positionFeedbackPanel);
-  }
 }
 
 function renderStartWorkspace() {
   const creating = state.activeRequest?.kind === "create";
   const showStart = state.views.length === 0 || creating;
-  const panelParent = creating ? startPromptSlot : stageWrap;
+  const panelParent = creating ? startPromptSlot : chatActions;
   if (feedbackPanel.parentElement !== panelParent) {
     panelParent.append(feedbackPanel);
-    feedbackPanel.removeAttribute("style");
+    feedbackPanel.classList.toggle("feedback-panel", creating);
   }
-  feedbackPanel.setAttribute("aria-label", creating ? "First screen request" : "Element feedback");
+  feedbackPanel.setAttribute("aria-label", creating ? "First screen request" : "Chat actions");
   firstScreen.hidden = !showStart;
-  stageWrap.hidden = showStart;
+  workspace.hidden = showStart;
+  chatToggle.hidden = showStart;
   topbar.classList.toggle("is-empty", showStart);
   btnViewsToggle.hidden = showStart;
   keyboardHelp.hidden = showStart;
@@ -2786,6 +2771,8 @@ function refreshUI() {
 
 function applyServerState(next) {
   state = next;
+  applyChatSide(next.chat?.side || "right");
+  renderChatHistory();
   if (!state.activeRequest || state.activeRequest.id !== lastSubmissionCopiedId) {
     lastSubmissionCopiedId = null;
   }
@@ -2812,6 +2799,49 @@ async function apiPost(path, payload = {}) {
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
 }
+
+chatToggle.addEventListener("click", () => {
+  const open = !workspace.classList.contains("show-chat");
+  showMobileChat(open);
+  if (open) chatHistory.scrollTop = chatHistory.scrollHeight;
+});
+
+chatGrip.addEventListener("click", (event) => {
+  if (event.detail === 0) moveChat(workspace.dataset.chatSide === "left" ? "right" : "left");
+});
+chatGrip.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || !event.isPrimary) return;
+  chatGrip.setPointerCapture(event.pointerId);
+  chatDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+});
+
+function chatDropSide(event) {
+  const rect = workspace.getBoundingClientRect();
+  if (event.clientY < rect.top || event.clientY > rect.bottom) return null;
+  if (event.clientX >= rect.left && event.clientX <= rect.left + 60) return "left";
+  if (event.clientX <= rect.right && event.clientX >= rect.right - 60) return "right";
+  return null;
+}
+
+chatGrip.addEventListener("pointermove", (event) => {
+  if (chatDrag?.id !== event.pointerId) return;
+  if (!chatDrag.moved && Math.hypot(event.clientX - chatDrag.x, event.clientY - chatDrag.y) < 6) return;
+  chatDrag.moved = true;
+  workspace.classList.add("is-chat-dragging");
+  const side = chatDropSide(event);
+  for (const zone of chatDropZones) zone.classList.toggle("is-drop-target", zone.dataset.side === side);
+});
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+  chatGrip.addEventListener(type, (event) => {
+    if (chatDrag?.id !== event.pointerId) return;
+    const side = type === "pointerup" && chatDrag.moved ? chatDropSide(event) : null;
+    chatDrag = null;
+    workspace.classList.remove("is-chat-dragging");
+    for (const zone of chatDropZones) zone.classList.remove("is-drop-target");
+    if (side) moveChat(side);
+  });
+}
+narrowChat.addEventListener("change", () => showMobileChat(false));
 
 startPrompt.addEventListener("input", () => {
   startPrompt.setCustomValidity("");
@@ -2851,7 +2881,10 @@ startForm.addEventListener("submit", async (event) => {
   }
 });
 
-btnViewsToggle.addEventListener("click", () => setViewsOpen(!viewsOpen));
+btnViewsToggle.addEventListener("click", () => {
+  showMobileChat(false);
+  setViewsOpen(!viewsOpen);
+});
 btnViewsClose.addEventListener("click", () => {
   setViewsOpen(false);
   btnViewsToggle.focus({ preventScroll: true });
@@ -2868,14 +2901,6 @@ btnZoomIn.addEventListener("click", () => zoomCenter(zoom * 1.25));
 btnZoomPct.addEventListener("click", () => zoomCenter(1));
 btnZoomFit.addEventListener("click", () => fitAll());
 
-panelCloseBtn.addEventListener("click", () => {
-  selectedNode = null;
-  selectedRegion = null;
-  capturedNodeIds = [];
-  sketches = [];
-  refreshUI();
-});
-
 effectsGrid.addEventListener("click", (event) => {
   const btn = event.target.closest(".effect-btn");
   if (!btn) return;
@@ -2891,10 +2916,22 @@ effectsGrid.addEventListener("click", (event) => {
 
 async function submitFeedback() {
   const view = activeView();
-  if (!view || (!selectedNode && !selectedRegion) || busyAction) return;
+  if (!view || state.activeRequest || busyAction) return;
+  const draftTargets = getDraftTargets();
+  if (draftTargets.some((target) => target.viewId !== view.id)) {
+    showCanvasError("Reference elements from one screen per message.");
+    return;
+  }
+  if (draftTargets.length > maxFeedbackTargets) {
+    showCanvasError(`You can attach up to ${maxFeedbackTargets} markings per message.`);
+    return;
+  }
+  const targets = draftTargets.map(({ viewId, ...target }) => target);
   const prompt = promptInput.value.trim();
   const quickEffects = [...selectedEffects];
-  if (!prompt && !quickEffects.length && !sketches.length) {
+  const knownMentions = new Set(targets.map((target) => target.mention));
+  const description = prompt.replace(mentionPattern, (mention) => knownMentions.has(mention) ? "" : mention).trim();
+  if (!description && !quickEffects.length && !targets.some((item) => item.sketches?.length)) {
     promptInput.focus();
     return;
   }
@@ -2905,19 +2942,15 @@ async function submitFeedback() {
   try {
     const data = await apiPost("/api/feedback", {
       screenId: view.id,
-      nodeId: selectedRegion ? null : selectedNode.id,
-      nodeName: selectedRegion ? null : selectedNode.name,
-      targetRegion: selectedRegion || null,
-      nodeIds: selectedRegion ? capturedNodeIds : [],
+      ...(targets.length ? { targets } : { wholeScreen: true }),
       variants: selectedVariants,
       prompt,
       quickEffects,
-      sketches,
       manual,
     });
     // A fast agent can already have acknowledged via SSE before POST returns.
     if (!state.activeRequest) state.activeRequest = data.request;
-    sketches = [];
+    resetDraft();
     if (manual) {
       try {
         await copyText(formatStructuredRequest(data.request));
@@ -2943,10 +2976,51 @@ async function submitFeedback() {
 }
 
 sendBtn.addEventListener("click", submitFeedback);
+promptInput.addEventListener("input", (event) => {
+  updateChatToggle();
+  if (!event.isComposing) refreshMentionOptions();
+});
+promptInput.addEventListener("click", refreshMentionOptions);
+promptInput.addEventListener("blur", closeMentionOptions);
+promptInput.addEventListener("keyup", (event) => {
+  if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) refreshMentionOptions();
+});
 promptInput.addEventListener("keydown", (event) => {
+  if (event.isComposing) return;
   if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
     event.preventDefault();
     submitFeedback();
+  } else if (mentionChoices.length) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeMentionOptions();
+    } else if (event.key === "Enter" || event.key === "Tab" && !event.shiftKey) {
+      event.preventDefault();
+      chooseMention(mentionIndex);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      selectMentionOption((mentionIndex + direction + mentionChoices.length) % mentionChoices.length);
+    }
+  }
+});
+
+undoBtn.addEventListener("click", async () => {
+  const view = activeView();
+  if (!view || busyAction) return;
+  busyAction = true;
+  undoBtn.disabled = true;
+  try {
+    await apiPost("/api/feedback/undo", { screenId: view.id });
+    const fresh = await fetch("/api/state").then((response) => response.json());
+    applyServerState(fresh);
+    hintEl.textContent = "Previous design restored as a new version.";
+  } catch (error) {
+    hintEl.textContent = error.message;
+    hintEl.classList.add("is-error");
+  } finally {
+    busyAction = false;
+    undoBtn.disabled = false;
   }
 });
 
@@ -3164,7 +3238,6 @@ acceptBtn.addEventListener("click", async () => {
         : {};
     await apiPost(`/api/feedback/${encodeURIComponent(req.id)}/accept`, payload);
     const fresh = await fetch("/api/state").then((r) => r.json());
-    selectedNode = null;
     resetDraft();
     applyServerState(fresh);
   } catch (error) {
@@ -3186,7 +3259,6 @@ discardBtn.addEventListener("click", async () => {
   try {
     await apiPost(`/api/feedback/${encodeURIComponent(req.id)}/discard`);
     const fresh = await fetch("/api/state").then((r) => r.json());
-    selectedNode = null;
     resetDraft();
     applyServerState(fresh);
   } catch (error) {
@@ -3235,11 +3307,13 @@ stage.addEventListener("pointerdown", (event) => {
   // Sketch mode on an artboard (only when no active request & not side-by-side)
   if (!isPanMode() && mode === "sketch" && !state.activeRequest && !reviewAllActive && event.button === 0 && hit && hit.item.kind === "view") {
     const viewId = hit.item.id;
+    if (getDraftTargets().some((target) => target.viewId !== viewId)) {
+      showCanvasError("Remove the current context before marking a different screen.");
+      return;
+    }
     const pt = clientToViewDesign(event.clientX, event.clientY, viewId, false);
     if (pt) {
       event.preventDefault();
-      activeViewId = viewId;
-      syncViewsPanelHighlight();
       try {
         stage.setPointerCapture(event.pointerId);
       } catch {}
@@ -3368,7 +3442,7 @@ function finishPointer(event) {
     drawingSketch = null;
     updatePassThrough();
     const item = viewItems.get(finished.viewId);
-    if (item && finished.points.length >= 2) {
+    if (item && event.type === "pointerup" && finished.points.length >= 2) {
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
       for (const [x, y] of finished.points) {
         if (x < minX) minX = x;
@@ -3382,11 +3456,12 @@ function finishPointer(event) {
         width: Math.max(1, maxX - minX),
         height: Math.max(1, maxY - minY),
       };
-      activeViewId = finished.viewId;
-      selectedNode = null;
-      selectedRegion = finished.bounds;
-      capturedNodeIds = captureNodesInRegion(item.view, finished.bounds);
-      sketches = [{ id: 1, points: finished.points, bounds: finished.bounds }];
+      attachTarget(finished.viewId, {
+        targetRegion: finished.bounds,
+        nodeIds: captureNodesInRegion(item.view, finished.bounds),
+        sketches: [{ id: 1, points: finished.points, bounds: finished.bounds }],
+      });
+      return;
     }
     refreshUI();
     return;
@@ -3410,23 +3485,13 @@ function finishPointer(event) {
           const shown = displayViewFor(hit.item.view);
           const box = pt && shown ? hitTest(shown, pt.x, pt.y) : null;
           if (box) {
-            activeViewId = hit.item.id;
-            selectedRegion = null;
-            capturedNodeIds = [];
-            sketches = [];
-            selectedNode = box;
             hoveredTarget = null;
+            attachTarget(hit.item.id, { nodeId: box.id, nodeName: box.name });
+            if (activeViewId !== hit.item.id) return;
             if (location.hash !== `#screen=${hit.item.id}`) {
               history.replaceState(null, "", `#screen=${hit.item.id}`);
             }
-            refreshUI();
           }
-        } else if (selectedNode || selectedRegion) {
-          selectedNode = null;
-          selectedRegion = null;
-          capturedNodeIds = [];
-          sketches = [];
-          refreshUI();
         }
       }
     }
@@ -3493,12 +3558,6 @@ document.addEventListener("keydown", (event) => {
       btnViewsToggle.focus({ preventScroll: true });
     } else if (reviewAllActive) {
       exitReviewAll(true);
-    } else if ((selectedNode || selectedRegion) && !state.activeRequest) {
-      selectedNode = null;
-      selectedRegion = null;
-      capturedNodeIds = [];
-      sketches = [];
-      refreshUI();
     }
     return;
   }

@@ -28,6 +28,7 @@ const FIRST_SCREEN_ID = "first-screen";
 const ALLOWED_QUICK_EFFECTS = new Set(["Layout", "Spacing", "Contrast", "Copy"]);
 const MIN_VARIANTS = 1;
 const MAX_VARIANTS = 4;
+const MAX_TARGETS = 8;
 const MAX_VARIANT_FILE_BYTES = Math.max(
   8 * 1024 * 1024,
   Math.ceil((MAX_DOC_IMAGE_BYTES * 4) / 3) + 2 * 1024 * 1024,
@@ -244,6 +245,38 @@ function sanitizeNodeIds(raw) {
   return out;
 }
 
+function sanitizeTargets(raw, view) {
+  if (raw == null) return [];
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_TARGETS) {
+    throw Object.assign(Error(`Expected 1–${MAX_TARGETS} feedback targets`), { status: 400 });
+  }
+  const mentions = new Set();
+  return raw.map((target) => {
+    const nodeId = typeof target?.nodeId === "string" ? target.nodeId.trim() : null;
+    const targetRegion = sanitizeRegion(target?.targetRegion, view);
+    const box = view.boxes.find((item) => item.id === nodeId);
+    if (Number(Boolean(box)) + Number(Boolean(targetRegion)) !== 1 || (nodeId && !box)) {
+      throw Object.assign(Error("Each target needs one valid element or region"), { status: 400 });
+    }
+    const mention = target.mention;
+    if (mention !== undefined) {
+      if (typeof mention !== "string" || !/^@[a-z0-9][a-z0-9-]{0,62}$/.test(mention) || mentions.has(mention)) {
+        throw Object.assign(Error("Each context reference needs a unique @name"), { status: 400 });
+      }
+      mentions.add(mention);
+    }
+    return {
+      ...(mention ? { mention } : {}),
+      nodeId: box?.id ?? null,
+      nodeName: box?.name ?? null,
+      targetRegion,
+      nodeIds: targetRegion ? sanitizeNodeIds(target.nodeIds) : [],
+      sketches: targetRegion ? sanitizeSketches(target.sketches) : [],
+      note: typeof target.note === "string" ? target.note.trim().slice(0, 1000) : "",
+    };
+  });
+}
+
 function sanitizeVariantCount(raw) {
   if (raw === undefined || raw === null) return MIN_VARIANTS;
   if (
@@ -409,7 +442,18 @@ function formatStructuredRequest(req) {
   const lines = req.kind === "create"
     ? [`Create the first screen with duka (screen ID: ${req.screenId}).`]
     : [`Screen: ${req.screenName} (${req.screenId})`];
-  if (req.targetRegion) {
+  if (req.targets?.length) {
+    for (const [index, target] of req.targets.entries()) {
+      const region = target.targetRegion;
+      const label = region
+        ? `Region x=${region.x}, y=${region.y}, width=${region.width}, height=${region.height}`
+        : `Element ${target.nodeId}`;
+      lines.push(`Target ${target.mention || index + 1}: ${label}${target.note ? " — " + target.note : ""}`);
+      if (target.nodeIds.length) lines.push(`Captured elements: ${target.nodeIds.join(", ")}`);
+    }
+  } else if (req.wholeScreen) {
+    lines.push("Scope: whole screen");
+  } else if (req.targetRegion) {
     const r = req.targetRegion;
     lines.push(
       `Target region: x=${Math.round(r.x)}, y=${Math.round(r.y)}, width=${Math.round(r.width)}, height=${Math.round(r.height)}`,
@@ -494,6 +538,8 @@ function publicRequest(req, { includeVariantMedia = false } = {}) {
     nodeName: req.nodeName ?? null,
     targetRegion: req.targetRegion ?? null,
     nodeIds: req.nodeIds ?? [],
+    ...(req.targets?.length ? { targets: req.targets } : {}),
+    ...(req.wholeScreen ? { wholeScreen: true } : {}),
     variants: Number.isInteger(req.variants) ? req.variants : 1,
     activeVariantIndex: Number.isInteger(req.activeVariantIndex)
       ? req.activeVariantIndex
@@ -558,13 +604,78 @@ export async function startLiveServer(options = {}) {
   const variantsRootDir = join(liveDir, "variants");
   const sessionFile = join(liveDir, "session.json");
   const pendingFile = join(liveDir, "pending.json");
+  const chatFile = join(liveDir, "chat.json");
+
+  let chat = { side: "right", history: [] };
+  let savedChat = JSON.stringify(chat);
+  let chatStorageError = null;
+  try {
+    const saved = JSON.parse(readFileSync(chatFile, "utf8"));
+    if (!Array.isArray(saved.history) || !["left", "right"].includes(saved.side)) {
+      throw Error("Invalid chat history");
+    }
+    chat = { side: saved.side, history: saved.history };
+    savedChat = JSON.stringify(chat);
+  } catch (error) {
+    if (error.code !== "ENOENT") chatStorageError = "Could not read the saved project chat.";
+  }
+  const unreadableChat = Boolean(chatStorageError);
+
+  function saveChat() {
+    const data = JSON.stringify(chat);
+    if (unreadableChat || savedChat === data) return;
+    const temp = `${chatFile}.${randomUUID()}.tmp`;
+    try {
+      mkdirSync(liveDir, { recursive: true });
+      try {
+        writeFileSync(join(liveDir, ".gitignore"), "/chat.json\n/chat.json.*.tmp\n", { flag: "wx" });
+      } catch (error) {
+        if (error.code !== "EEXIST") throw error;
+      }
+      writeFileSync(temp, data, { mode: 0o600 });
+      renameSync(temp, chatFile);
+      savedChat = data;
+      chatStorageError = null;
+    } catch {
+      chatStorageError = "Could not save the project chat.";
+      try { rmSync(temp, { force: true }); } catch {}
+    }
+  }
+
+  function recordChat(request, outcome) {
+    if (!request) return;
+    const targets = request.targets?.length ? request.targets : (
+      !request.wholeScreen && (request.nodeId || request.targetRegion) ? [request] : []
+    );
+    const entry = {
+      id: request.id,
+      screenName: request.screenName,
+      prompt: request.prompt,
+      quickEffects: request.quickEffects,
+      variants: request.variants,
+      targets: targets.map(({ mention, nodeId, nodeName, targetRegion, note }) => ({
+        ...(mention ? { mention } : {}),
+        nodeId, nodeName, targetRegion, note,
+      })),
+      qaHistory: request.qaHistory.map(({ message, questions, answer }) => ({
+        message, questions: questions.map(({ label, prompt }) => ({ label, prompt })), answer,
+      })),
+      summary: request.summary,
+      status: outcome || request.status,
+    };
+    const index = chat.history.findIndex(({ id }) => id === entry.id);
+    if (index >= 0) chat.history[index] = entry;
+    else chat.history.push(entry);
+  }
 
   const viewCache = new Map();
   const browserClients = new Set();
   const agentClients = new Set();
+  const undoByScreen = new Map();
 
   let projectState = null;
   let activeRequest = null;
+  let undoInProgress = false;
   let ackTimer = null;
   let lastAgentActivity = 0;
   let lastBroadcastAgentConnected = false;
@@ -904,7 +1015,12 @@ export async function startLiveServer(options = {}) {
         ? projectState.views.map((view) => view.id === pinned.id ? pinned : view)
         : projectState.views,
       activeRequest: publicRequest(activeRequest, { includeVariantMedia: true }),
+      undoScreens: projectState.views.filter((view) => {
+        const undo = undoByScreen.get(view.id);
+        return undo?.version === view.version && undo.sha256 === view.sha256;
+      }).map((view) => view.id),
       agentConnected: isAgentConnected(),
+      chat: { ...chat, storageError: chatStorageError },
       ackTimeoutMs,
     };
   }
@@ -920,7 +1036,9 @@ export async function startLiveServer(options = {}) {
     }
   }
 
-  function broadcastState() {
+  function broadcastState(finishedRequest, outcome) {
+    recordChat(finishedRequest || activeRequest, outcome);
+    saveChat();
     const payload = clientPayload();
     lastBroadcastAgentConnected = payload.agentConnected;
     sendSse(browserClients, "state", payload);
@@ -950,6 +1068,7 @@ export async function startLiveServer(options = {}) {
       if (activeRequest?.kind === "create") {
         if (next.views.some((view) => view.id === activeRequest.screenId)) {
           clearAckTimer();
+          recordChat(activeRequest, "created");
           activeRequest = null;
           writePendingFile(null);
           if (!agentClients.size) lastAgentActivity = 0;
@@ -993,7 +1112,7 @@ export async function startLiveServer(options = {}) {
     }, 60);
   }
 
-  async function publishScreenBytes(screenId, screenBytes, sourceState = null) {
+  async function publishScreenBytes(screenId, screenBytes, sourceState = null, expected = null) {
     const screenKey = slug(screenId);
     const doc = validate(JSON.parse(screenBytes.toString("utf8")));
 
@@ -1003,6 +1122,11 @@ export async function startLiveServer(options = {}) {
         const project = read("project.json");
         const row = project.screens[screenKey];
         if (!row) throw Error("Unknown screen");
+        const screenPath = "screens/" + screenKey + ".duka";
+        if (expected && (row.latest !== expected.version || !exists(screenPath) ||
+          hash(bytes(screenPath)) !== expected.sha256)) {
+          throw Object.assign(Error("This screen changed after acceptance"), { status: 409 });
+        }
         const { png, svg, audit } = render(doc);
         const v = ++row.latest;
         const dir = folder(screenKey, v);
@@ -1030,7 +1154,7 @@ export async function startLiveServer(options = {}) {
         files.set(dir + "/design.svg", svg);
         files.set(dir + "/source.json", json(state));
         files.set(dir + "/audit.json", json(audit));
-        files.set("screens/" + screenKey + ".duka", screenBytes);
+        files.set(screenPath, screenBytes);
         files.set("previews/screens/" + screenKey + ".png", png);
 
         const entries = Object.entries(project.screens);
@@ -1107,6 +1231,43 @@ export async function startLiveServer(options = {}) {
         return sendJson(res, 200, clientPayload());
       }
 
+      if (method === "POST" && pathname === "/api/chat/side") {
+        const { side } = await readJsonBody(req);
+        if (side !== "left" && side !== "right") {
+          return sendJson(res, 400, { error: "Choose left or right" });
+        }
+        chat.side = side;
+        broadcastState();
+        return sendJson(res, 200, { side, storageError: chatStorageError });
+      }
+
+      if (method === "POST" && pathname === "/api/feedback/undo") {
+        const body = await readJsonBody(req);
+        const screenId = slug(body.screenId);
+        if (activeRequest || undoInProgress) {
+          return sendJson(res, 409, { error: "Finish the open request before undoing" });
+        }
+        const undo = undoByScreen.get(screenId);
+        if (!undo) return sendJson(res, 404, { error: "Nothing to undo for this screen" });
+        const beforeDir = folder(screenId, undo.beforeVersion);
+        const before = bytes(beforeDir + "/design.duka");
+        if (hash(before) !== undo.beforeSha256) {
+          return sendJson(res, 409, { error: "The earlier revision has changed" });
+        }
+        const source = exists(beforeDir + "/source.json") ? read(beforeDir + "/source.json") : null;
+        undoInProgress = true;
+        try {
+          await publishScreenBytes(screenId, before, source, undo);
+          undoByScreen.delete(screenId);
+          projectState = loadProjectState();
+          lastDiskSignature = diskSignature();
+          broadcastState();
+        } finally {
+          undoInProgress = false;
+        }
+        return sendJson(res, 200, { ok: true, status: "undone" });
+      }
+
       if (method === "GET" && pathname === "/api/events") {
         res.writeHead(200, {
           "Content-Type": "text/event-stream; charset=utf-8",
@@ -1156,6 +1317,7 @@ export async function startLiveServer(options = {}) {
 
       if (method === "POST" && pathname === "/api/feedback") {
         const body = await readJsonBody(req);
+        if (undoInProgress) return sendJson(res, 409, { error: "Undo is in progress" });
         if (activeRequest) {
           return sendJson(res, 409, {
             error: "Finish or cancel the active request first",
@@ -1184,18 +1346,22 @@ export async function startLiveServer(options = {}) {
         const screenId = slug(body.screenId);
         const view = projectState.views.find((v) => v.id === screenId);
         if (!view) return sendJson(res, 404, { error: "Unknown screen" });
+        const targets = sanitizeTargets(body.targets, view);
+        const primary = targets[0];
+        const wholeScreen = body.wholeScreen === true && !primary && !body.nodeId && !body.targetRegion;
 
         const nodeId =
-          typeof body.nodeId === "string" && body.nodeId.trim()
+          wholeScreen ? view.boxes[0]?.id :
+          primary ? primary.nodeId : typeof body.nodeId === "string" && body.nodeId.trim()
             ? body.nodeId.trim().slice(0, 160)
             : null;
-        const targetRegion = sanitizeRegion(body.targetRegion, view);
+        const targetRegion = primary ? primary.targetRegion : sanitizeRegion(body.targetRegion, view);
         if (!nodeId && !targetRegion) {
           return sendJson(res, 400, {
             error: "Missing nodeId or targetRegion",
           });
         }
-        const nodeIds = sanitizeNodeIds(body.nodeIds);
+        const nodeIds = primary ? primary.nodeIds : sanitizeNodeIds(body.nodeIds);
         const variants = sanitizeVariantCount(body.variants);
 
         const quickEffects = Array.isArray(body.quickEffects)
@@ -1207,8 +1373,9 @@ export async function startLiveServer(options = {}) {
               ),
             ]
           : [];
-        const sketches = sanitizeSketches(body.sketches);
-        if (!prompt && !quickEffects.length && !sketches.length) {
+        const sketches = primary ? primary.sketches : sanitizeSketches(body.sketches);
+        if (!prompt && !quickEffects.length && !sketches.length &&
+          !targets.some((target) => target.note || target.sketches.length)) {
           return sendJson(res, 400, {
             error: "Provide a change description, quick effect, or sketch",
           });
@@ -1258,11 +1425,13 @@ export async function startLiveServer(options = {}) {
           screenName: view.name,
           nodeId,
           nodeName:
-            typeof body.nodeName === "string" && body.nodeName.trim()
+            primary ? primary.nodeName : typeof body.nodeName === "string" && body.nodeName.trim()
               ? body.nodeName.trim().slice(0, 160)
               : nodeId,
           targetRegion,
           nodeIds,
+          targets,
+          wholeScreen,
           variants,
           prompt,
           quickEffects,
@@ -1507,7 +1676,7 @@ export async function startLiveServer(options = {}) {
           activeRequest = null;
           writePendingFile(null);
           sendSse(agentClients, "feedback-cancelled", { id: requestId });
-          broadcastState();
+          broadcastState(current, "cancelled");
           return sendJson(res, 200, { ok: true, status: "cancelled" });
         }
         if (action === "accept") {
@@ -1560,13 +1729,23 @@ export async function startLiveServer(options = {}) {
             projectState = loadProjectState();
             lastDiskSignature = diskSignature();
           }
+          const acceptedView = projectState.views.find((view) => view.id === current.screenId);
+          if (current.beforeVersion != null && acceptedView && acceptedView.sha256 === acceptedSha256 &&
+            acceptedSha256 !== current.beforeSha256) {
+            undoByScreen.set(current.screenId, {
+              version: acceptedView.version,
+              sha256: acceptedSha256,
+              beforeVersion: current.beforeVersion,
+              beforeSha256: current.beforeSha256,
+            });
+          }
           sendSse(agentClients, "feedback-accepted", {
             id: requestId,
             screenId: current.screenId,
             activeVariantIndex: list.length > 0 ? chosenIdx : null,
             sha256: acceptedSha256,
           });
-          broadcastState();
+          broadcastState(current, "accepted");
           return sendJson(res, 200, {
             ok: true,
             status: "accepted",
@@ -1598,7 +1777,7 @@ export async function startLiveServer(options = {}) {
             screenId: current.screenId,
             sha256: current.beforeSha256,
           });
-          broadcastState();
+          broadcastState(current, "discarded");
           return sendJson(res, 200, {
             ok: true,
             status: "discarded",

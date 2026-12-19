@@ -230,7 +230,6 @@ h1 > span { display: block }
 .demo { padding-block: min(6.5vw, 84px) min(6vw, 78px) }
 .demo-heading { gap: 30px; margin-bottom: min(5vw, 64px) }
 .demo-heading p { max-width: 39%; color: var(--secondary) }
-video { aspect-ratio: 1280 / 714; background: var(--canvas); border: 1px solid #ccd2ea; width: 100%; height: auto; display: block; border-radius: 16px }
 #install { background: var(--ink); color: white }
 .setup { padding-block: 68px; gap: 30px }
 .setup h2 { font-size: min(3.5vw, 44px) }
@@ -301,7 +300,6 @@ code { font: 500 15px/1.5 var(--mono); overflow-wrap: anywhere }
   .demo { padding-block: 48px 40px }
   .demo-heading, .setup { flex-direction: column; align-items: stretch; gap: 22px }
   .demo-heading p { max-width: none }
-  video { aspect-ratio: 390 / 580; object-fit: cover; object-position: bottom; max-width: 390px; margin-inline: auto }
   .setup { padding-block: 32px 40px }
   .setup h2 { font-size: 27px }
   .setup p { font-size: 16px; margin-top: 12px }
