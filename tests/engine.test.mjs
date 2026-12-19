@@ -551,71 +551,79 @@ test("empty live projects send a first-screen prompt and open the saved draft", 
   const { run, dir } = workspace(t);
   const cwd = resolve(dir, "..");
   const live = await startLive(cwd, ["--ack-timeout", "5000"]);
-  t.after(() => live.stop());
+  let waiter;
+  let finished;
 
-  const post = (path, body) => fetch(live.url + path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const state = () => fetch(live.url + "/api/state").then((res) => res.json());
-  const html = await fetch(live.url).then((res) => res.text());
-  assert.match(html, /id="start-prompt"/);
-  const asset = await fetch(live.url + "/assets/tools.webp");
-  assert.equal(asset.headers.get("content-type"), "image/webp");
-  assert.deepEqual(Buffer.from(await asset.arrayBuffer()), readFileSync("website/public/tools.webp"));
-  assert.deepEqual((await state()).views, []);
-  assert.equal((await post("/api/feedback", { kind: "create", prompt: " " })).status, 400);
+  try {
+    const post = (path, body) => fetch(live.url + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const state = () => fetch(live.url + "/api/state").then((res) => res.json());
+    const html = await fetch(live.url).then((res) => res.text());
+    assert.match(html, /id="start-prompt"/);
+    const asset = await fetch(live.url + "/assets/tools.webp");
+    assert.equal(asset.headers.get("content-type"), "image/webp");
+    assert.deepEqual(Buffer.from(await asset.arrayBuffer()), readFileSync("website/public/tools.webp"));
+    assert.deepEqual((await state()).views, []);
+    assert.equal((await post("/api/feedback", { kind: "create", prompt: " " })).status, 400);
 
-  const manual = await post("/api/feedback", { kind: "create", prompt: "A calendar", manual: true });
-  assert.equal(manual.status, 201);
-  const { request: copied } = await manual.json();
-  assert.equal(copied.status, "timeout");
-  assert.equal(copied.prompt, "A calendar");
-  assert.equal((await post(`/api/feedback/${copied.id}/cancel`, {})).status, 200);
+    const manual = await post("/api/feedback", { kind: "create", prompt: "A calendar", manual: true });
+    assert.equal(manual.status, 201);
+    const { request: copied } = await manual.json();
+    assert.equal(copied.status, "timeout");
+    assert.equal(copied.prompt, "A calendar");
+    assert.equal((await post(`/api/feedback/${copied.id}/cancel`, {})).status, 200);
 
-  const waiter = spawn(process.execPath, [resolve("dist/duka.mjs"), "live-wait", "--timeout", "5"], { cwd });
-  t.after(() => waiter.kill());
-  let stdout = "";
-  let stderr = "";
-  waiter.stdout.on("data", (chunk) => { stdout += chunk; });
-  waiter.stderr.on("data", (chunk) => { stderr += chunk; });
-  const finished = new Promise((done, reject) => {
-    waiter.once("error", reject);
-    waiter.once("close", done);
-  });
+    waiter = spawn(process.execPath, [resolve("dist/duka.mjs"), "live-wait", "--timeout", "5"], { cwd });
+    let stdout = "";
+    let stderr = "";
+    waiter.stdout.on("data", (chunk) => { stdout += chunk; });
+    waiter.stderr.on("data", (chunk) => { stderr += chunk; });
+    finished = new Promise((done, reject) => {
+      waiter.once("error", reject);
+      waiter.once("close", done);
+    });
 
-  const replies = await Promise.all([
-    post("/api/feedback", { kind: "create", prompt: "A meal planner" }),
-    post("/api/feedback", { kind: "create", prompt: "A recipe box" }),
-  ]);
-  assert.deepEqual(replies.map((res) => res.status).sort(), [201, 409]);
-  const accepted = await replies.find((res) => res.status === 201).json();
-  assert.equal(await finished, 0, stderr);
-  const event = JSON.parse(stdout);
-  assert.equal(event.event, "feedback");
-  assert.equal(event.request.id, accepted.request.id);
-  assert.equal(event.request.kind, "create");
-  assert.equal(event.request.status, "generating");
-  assert.equal(event.request.nodeId, null);
-  assert.match(event.structuredRequest, /Create the first screen with duka/);
+    const replies = await Promise.all([
+      post("/api/feedback", { kind: "create", prompt: "A meal planner" }),
+      post("/api/feedback", { kind: "create", prompt: "A recipe box" }),
+    ]);
+    assert.deepEqual(replies.map((res) => res.status).sort(), [201, 409]);
+    const accepted = await replies.find((res) => res.status === 201).json();
+    assert.equal(await finished, 0, stderr);
+    const event = JSON.parse(stdout);
+    assert.equal(event.event, "feedback");
+    assert.equal(event.request.id, accepted.request.id);
+    assert.equal(event.request.kind, "create");
+    assert.equal(event.request.status, "generating");
+    assert.equal(event.request.nodeId, null);
+    assert.match(event.structuredRequest, /Create the first screen with duka/);
 
-  assert.equal((await post("/api/agent/complete", { requestId: event.request.id })).status, 409);
-  const asked = await post("/api/agent/question", { requestId: event.request.id, question: "Which week?" });
-  assert.equal(asked.status, 200);
-  assert.equal((await state()).activeRequest.status, "awaiting_input");
-  const answered = await post(`/api/feedback/${event.request.id}/answer`, { answer: "Next week", manual: true });
-  assert.equal(answered.status, 200);
-  assert.equal((await state()).activeRequest.latestAnswer.answer, "Next week");
+    assert.equal((await post("/api/agent/complete", { requestId: event.request.id })).status, 409);
+    const asked = await post("/api/agent/question", { requestId: event.request.id, question: "Which week?" });
+    assert.equal(asked.status, 200);
+    assert.equal((await state()).activeRequest.status, "awaiting_input");
+    const answered = await post(`/api/feedback/${event.request.id}/answer`, { answer: "Next week", manual: true });
+    assert.equal(answered.status, 200);
+    assert.equal((await state()).activeRequest.latestAnswer.answer, "Next week");
 
-  run("edit", { ...sample, id: "another-screen" });
-  assert.equal((await state()).activeRequest.id, event.request.id);
-  run("edit", { ...sample, base: 1, id: event.request.screenId });
-  const created = await state();
-  assert.equal(created.activeRequest, null);
-  assert.ok(created.views.some((view) => view.id === event.request.screenId));
-  assert.equal(run("list").screens[event.request.screenId].approved, null);
-  assert.equal((await post("/api/feedback", { kind: "create", prompt: "Another prompt" })).status, 409);
+    run("edit", { ...sample, id: "another-screen" });
+    assert.equal((await state()).activeRequest.id, event.request.id);
+    run("edit", { ...sample, base: 1, id: event.request.screenId });
+    const created = await state();
+    assert.equal(created.activeRequest, null);
+    assert.ok(created.views.some((view) => view.id === event.request.screenId));
+    assert.equal(run("list").screens[event.request.screenId].approved, null);
+    assert.equal((await post("/api/feedback", { kind: "create", prompt: "Another prompt" })).status, 409);
+  } finally {
+    if (waiter && waiter.exitCode === null && waiter.signalCode === null) {
+      waiter.kill();
+      await finished.catch(() => {});
+    }
+    await live.stop();
+  }
 });
 
 test("live server exposes hitboxes, handles ack/update/discard exact restore and accept persistence", async (t) => {
