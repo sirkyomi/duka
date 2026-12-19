@@ -14,6 +14,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
+import toolArtworkBase64 from "../website/public/tools.webp";
 import { validate, verifyDocumentImages } from "./document.mjs";
 import { MAX_DOC_IMAGE_BYTES, clearEmbeddedImageCache } from "./images.mjs";
 import { overview, liveOverview } from "./overview.mjs";
@@ -21,7 +22,9 @@ import { render, overviewView } from "./render.mjs";
 import { bytes, read, exists, json, publish, locked } from "./store.mjs";
 
 const LIVE_CSP =
-  "default-src 'none'; connect-src 'self'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'";
+  "default-src 'none'; connect-src 'self'; img-src 'self' data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'";
+const toolArtwork = Buffer.from(toolArtworkBase64, "base64");
+const FIRST_SCREEN_ID = "first-screen";
 const ALLOWED_QUICK_EFFECTS = new Set(["Layout", "Spacing", "Contrast", "Copy"]);
 const MIN_VARIANTS = 1;
 const MAX_VARIANTS = 4;
@@ -403,7 +406,9 @@ function sanitizeAnswerPayload(body, pendingQuestion) {
 }
 
 function formatStructuredRequest(req) {
-  const lines = [`Screen: ${req.screenName} (${req.screenId})`];
+  const lines = req.kind === "create"
+    ? [`Create the first screen with duka (screen ID: ${req.screenId}).`]
+    : [`Screen: ${req.screenName} (${req.screenId})`];
   if (req.targetRegion) {
     const r = req.targetRegion;
     lines.push(
@@ -482,6 +487,7 @@ function publicRequest(req, { includeVariantMedia = false } = {}) {
     : [];
   const out = {
     id: req.id,
+    ...(req.kind === "create" ? { kind: req.kind } : {}),
     screenId: req.screenId,
     screenName: req.screenName,
     nodeId: req.nodeId ?? null,
@@ -584,6 +590,52 @@ export async function startLiveServer(options = {}) {
       clearTimeout(ackTimer);
       ackTimer = null;
     }
+  }
+
+  function enqueueRequest(details, manual) {
+    clearAckTimer();
+    const createdAt = new Date().toISOString();
+    const request = {
+      id: randomUUID(),
+      variants: 1,
+      activeVariantIndex: 0,
+      reviewVariants: [],
+      quickEffects: [],
+      sketches: [],
+      manual,
+      status: manual ? "timeout" : "queued",
+      turn: 0,
+      question: null,
+      qaHistory: [],
+      latestAnswer: null,
+      summary: null,
+      createdAt,
+      startedAt: null,
+      completedAt: null,
+      timedOutAt: manual ? createdAt : null,
+      ackTimeoutMs,
+      beforeVersion: null,
+      beforeSha256: null,
+      afterVersion: null,
+      afterSha256: null,
+      ...details,
+    };
+    activeRequest = request;
+    writePendingFile(request);
+
+    if (!manual) {
+      ackTimer = setTimeout(() => {
+        if (activeRequest === request && request.status === "queued") {
+          request.status = "timeout";
+          request.timedOutAt = new Date().toISOString();
+          ackTimer = null;
+          broadcastState();
+        }
+      }, ackTimeoutMs);
+      sendSse(agentClients, "feedback-created", publicRequest(request));
+    }
+    broadcastState();
+    return request;
   }
 
   function isAgentConnected() {
@@ -895,7 +947,15 @@ export async function startLiveServer(options = {}) {
         }
       }
 
-      if (
+      if (activeRequest?.kind === "create") {
+        if (next.views.some((view) => view.id === activeRequest.screenId)) {
+          clearAckTimer();
+          activeRequest = null;
+          writePendingFile(null);
+          if (!agentClients.size) lastAgentActivity = 0;
+          changed = true;
+        }
+      } else if (
         activeRequest &&
         (activeRequest.variants ?? 1) === 1 &&
         (activeRequest.status === "queued" ||
@@ -1032,6 +1092,16 @@ export async function startLiveServer(options = {}) {
         return res.end(html);
       }
 
+      if (method === "GET" && pathname === "/assets/tools.webp") {
+        res.writeHead(200, {
+          "Content-Type": "image/webp",
+          "Content-Length": toolArtwork.byteLength,
+          "Cache-Control": "public, max-age=3600",
+          "X-Content-Type-Options": "nosniff",
+        });
+        return res.end(toolArtwork);
+      }
+
       if (method === "GET" && pathname === "/api/state") {
         refreshFromDisk();
         return sendJson(res, 200, clientPayload());
@@ -1085,13 +1155,32 @@ export async function startLiveServer(options = {}) {
       }
 
       if (method === "POST" && pathname === "/api/feedback") {
+        const body = await readJsonBody(req);
         if (activeRequest) {
           return sendJson(res, 409, {
             error: "Finish or cancel the active request first",
             activeRequest: publicRequest(activeRequest),
           });
         }
-        const body = await readJsonBody(req);
+        const prompt =
+          typeof body.prompt === "string" ? body.prompt.trim().slice(0, 10000) : "";
+        const manual = Boolean(body.manual);
+        if (body.kind === "create") {
+          if (!prompt) {
+            return sendJson(res, 400, { error: "Describe the screen you want to design" });
+          }
+          if (Object.keys(read("project.json").screens).length > 0) {
+            return sendJson(res, 409, { error: "This project already has a screen" });
+          }
+          const request = enqueueRequest({
+            kind: "create",
+            screenId: FIRST_SCREEN_ID,
+            screenName: "First screen",
+            prompt,
+          }, manual);
+          return sendJson(res, 201, { request: publicRequest(request) });
+        }
+
         const screenId = slug(body.screenId);
         const view = projectState.views.find((v) => v.id === screenId);
         if (!view) return sendJson(res, 404, { error: "Unknown screen" });
@@ -1109,8 +1198,6 @@ export async function startLiveServer(options = {}) {
         const nodeIds = sanitizeNodeIds(body.nodeIds);
         const variants = sanitizeVariantCount(body.variants);
 
-        const prompt =
-          typeof body.prompt === "string" ? body.prompt.trim().slice(0, 10000) : "";
         const quickEffects = Array.isArray(body.quickEffects)
           ? [
               ...new Set(
@@ -1166,10 +1253,7 @@ export async function startLiveServer(options = {}) {
           ? read(historyDir + "/source.json")
           : null;
 
-        const manual = Boolean(body.manual);
-        clearAckTimer();
-        const request = {
-          id: randomUUID(),
+        const request = enqueueRequest({
           screenId,
           screenName: view.name,
           nodeId,
@@ -1180,55 +1264,16 @@ export async function startLiveServer(options = {}) {
           targetRegion,
           nodeIds,
           variants,
-          activeVariantIndex: 0,
-          reviewVariants: [],
           prompt,
           quickEffects,
           sketches,
-          manual,
-          status: manual ? "timeout" : "queued",
-          turn: 0,
-          question: null,
-          qaHistory: [],
-          latestAnswer: null,
-          summary: null,
-          createdAt: new Date().toISOString(),
-          startedAt: null,
-          completedAt: null,
-          timedOutAt: manual ? new Date().toISOString() : null,
-          ackTimeoutMs,
           beforeVersion: row.latest,
           beforeSha256,
           beforeScreenBytes,
           submittedView: variants > 1 ? view : null,
           beforeView,
           beforeSource,
-          afterVersion: null,
-          afterSha256: null,
-        };
-
-        activeRequest = request;
-        writePendingFile(request);
-
-        if (!manual) {
-          ackTimer = setTimeout(() => {
-            if (
-              activeRequest &&
-              activeRequest.id === request.id &&
-              activeRequest.status === "queued"
-            ) {
-              activeRequest.status = "timeout";
-              activeRequest.timedOutAt = new Date().toISOString();
-              ackTimer = null;
-              broadcastState();
-            }
-          }, ackTimeoutMs);
-        }
-
-        if (!manual) {
-          sendSse(agentClients, "feedback-created", publicRequest(request));
-        }
-        broadcastState();
+        }, manual);
         return sendJson(res, 201, { request: publicRequest(request) });
       }
 
@@ -1302,6 +1347,11 @@ export async function startLiveServer(options = {}) {
         if (activeRequest.accepting || activeRequest.discarding) {
           return sendJson(res, 409, { error: "Action already in progress" });
         }
+        if (activeRequest.kind === "create") {
+          refreshFromDisk();
+          if (!activeRequest) return sendJson(res, 200, { ok: true, request: null });
+          return sendJson(res, 409, { error: "Create the requested screen with edit first" });
+        }
         if (body.variants !== undefined && body.variants !== null) {
           const staged = await stageReviewVariants(activeRequest, body.variants);
           activeRequest.reviewVariants = staged;
@@ -1344,6 +1394,9 @@ export async function startLiveServer(options = {}) {
           return sendJson(res, 404, { error: "No matching active request" });
         }
         const current = activeRequest;
+        if (current.kind === "create" && action !== "cancel" && action !== "answer") {
+          return sendJson(res, 409, { error: "The first screen is saved as a draft when created" });
+        }
         if (action === "variant") {
           if (current.accepting || current.discarding) {
             return sendJson(res, 409, { error: "Action already in progress" });

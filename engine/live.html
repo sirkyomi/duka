@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; img-src 'self' data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
 <title>{{project}} - Live canvas</title>
 <style>
 @font-face{font-family:"IBM Plex Sans";src:url(data:font/woff2;base64,{{sans400}}) format("woff2");font-weight:400;font-style:normal}
@@ -75,6 +75,142 @@
   .views-toggle:hover:not(.active) { background:var(--bg-mineral); border-color:var(--hairline-strong) }
   .views-toggle.active {
     background:var(--blue-tint); border-color:var(--blue-border); color:var(--blue);
+  }
+
+  /* Empty-project workspace with the website's animated tool illustration. */
+  .topbar.is-empty .topbar-left { width:100% }
+  .topbar.is-empty .topbar-right { display:none }
+  .topbar.is-empty .bar-count { display:block; margin-left:auto; font:600 13px/1.2 var(--font-sans) }
+  .start-workspace { flex:1; min-height:0; overflow:auto }
+  .start-content {
+    width:min(560px, calc(100% - 40px)); margin:17px auto 0; padding-bottom:24px;
+  }
+  .start-hero { overflow:clip; display:grid; justify-items:center; padding:39px 12px 8px }
+  .start-dock button, .start-playback {
+    display:inline-flex; align-items:center; justify-content:center;
+    gap:8px; min-height:44px; padding:0; border:0; border-radius:40px;
+    background:none; font-weight:600;
+  }
+  .start-prompt { margin-top:18px }
+  .start-prompt label { display:block; margin-bottom:12px; color:var(--muted); font:600 16px/1.45 var(--font-sans) }
+  .start-composer {
+    display:flex; flex-direction:column; gap:8px; min-height:148px; padding:15px;
+    background:var(--bg-white); border:1px solid #7B85A6; border-radius:16px;
+  }
+  .start-composer:focus-within { border-color:var(--blue); box-shadow:0 0 0 1px var(--blue) }
+  .start-composer textarea {
+    width:100%; min-height:64px; padding:0; border:0; outline:0; resize:vertical;
+    background:transparent; color:var(--ink); font-size:16px;
+  }
+  .start-composer textarea::placeholder { opacity:1; color:var(--muted) }
+  .start-composer .btn-primary { align-self:flex-end; min-width:140px; min-height:44px; border-radius:8px; font-size:15px }
+  .start-error { color:var(--crimson); margin:10px 0 0 }
+  .start-error:empty { display:none }
+  #start-prompt-slot .feedback-panel {
+    position:static; width:100%; max-width:none; max-height:none;
+    animation:none;
+  }
+  .start-prompt-slot .sheet-handle { display:none }
+  @media (max-width: 820px) {
+    .start-content { margin-top:18px }
+    .start-hero { padding:0 0 8px }
+  }
+  @media (max-width: 370px) {
+    .start-hero .start-dock button { gap:4px; font-size:13px }
+  }
+
+  .start-showcase { width:min(360px, 100%); display: grid; justify-items: center; gap: min(1.8vw, 24px) }
+  .start-art { position: relative; width: 84%; aspect-ratio: 1 }
+  .start-art img, .start-art::before, .start-art::after {
+    position: absolute;
+    opacity: 0;
+    transform: translateY(3%) scale(.82) rotate(-8deg);
+    transition: opacity .16s, transform .2s ease-in;
+  }
+  .start-art img {
+    width: 250%;
+    height: 100%;
+    left: -67.2%;
+    clip-path: inset(0 33.12% 0 26.88%);
+    pointer-events: none;
+  }
+  .start-art::before, .start-art::after {
+    content: '';
+    inset: 0;
+    background: url("/assets/tools.webp") no-repeat;
+    background-size: 410% auto;
+  }
+  .start-art::before { background-position: 0 82%; clip-path: inset(0 10% 0 0) }
+  .start-art::after { background-position: 98% 85% }
+  [data-tool="select"] .start-art img, [data-tool="sketch"] .start-art::before, [data-tool="review"] .start-art::after {
+    opacity: 1;
+    transform: none;
+    transition: opacity .19s .12s, transform .47s .1s cubic-bezier(.18,.84,.27,1.28);
+  }
+  .start-art svg { position: absolute; fill: none; stroke: var(--blue); stroke-linecap: round; z-index: 1 }
+  .start-rays { width: 24%; left: -16%; top: -10%; stroke-width: 6 }
+  [data-tool="sketch"] .start-rays { left: 18%; top: -5% }
+  [data-tool="review"] .start-rays { left: -9%; top: 0 }
+  .start-swirl { width: 41%; left: -26%; bottom: -6%; stroke-width: 4 }
+  .start-controls { position: relative; width: min(100% - 62px, 324px) }
+  .start-dock {
+    background: var(--ink);
+    padding: 8px;
+    border-radius: 40px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    position: relative;
+    isolation: isolate;
+  }
+  .start-dock::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 8px;
+    top: 8px;
+    bottom: 8px;
+    width: calc((100% - 16px) / 3);
+    border-radius: 32px;
+    background: var(--marker);
+    transition: transform .42s cubic-bezier(.23,.94,.33,1.13);
+  }
+  [data-tool="sketch"] .start-dock::before { transform: translateX(100%) }
+  [data-tool="review"] .start-dock::before { transform: translateX(200%) }
+  .start-dock button { font-size: 15px; color: white; min-height: 40px; transition: color .18s .1s }
+  .start-dock button[aria-pressed="true"] { color: var(--ink) }
+  .start-dock button:focus-visible { outline-color: white }
+  .start-playback { position: absolute; left: calc(100% + 4px); top: 6px; width: 44px; color: var(--muted) }
+  .start-playback::before { content: ""; position: absolute; inset: 5px; background: #ffffffb3; border-radius: 50% }
+  .start-playback svg { position: relative; fill: currentColor }
+  .start-playback:hover::before { background: #dce3ff }
+  .start-playback:not(.paused) svg:last-child, .start-playback.paused svg:first-child { display: none }
+  @keyframes start-tool-tap { 45% { transform: translateY(-3px) rotate(-12deg) scale(1.18) } }
+  @keyframes start-tool-flash { from { opacity: 0; transform: scale(.4) } }
+  @media (prefers-reduced-motion: no-preference) {
+    .start-rays { transition: left .35s ease, top .35s ease }
+    [data-tool="review"] .start-rays, [data-tool="select"] .start-rays { animation: start-tool-flash .25s .26s both; transform-origin: right bottom }
+    .start-dock button[aria-pressed="true"] svg { animation: start-tool-tap .45s .14s }
+  }
+  @media (max-width: 1000px) {
+    .start-swirl { width: 31%; left: -17% }
+    .start-controls { width: calc(100% - 32px) }
+    .start-playback { left: 100% }
+    .start-dock button { gap: 4px; font-size: 14px }
+  }
+  @media (max-width: 820px) {
+    [data-tool="review"] .start-swirl { opacity: 0 }
+    [data-tool="review"] .start-rays { left: 7%; top: -10% }
+    [data-tool="review"] .start-art::after { background-position-x: 97% }
+    .start-showcase { width: 100%; margin-top: 43px; gap: 18px }
+    .start-art { width: 53%; margin-left: 43% }
+    .start-rays { left: -23%; top: -14%; width: 30% }
+    .start-swirl { left: -78%; width: 59%; bottom: 22% }
+    .start-controls { width: min(100%, 324px) }
+    .start-dock button { font-size: 15px; gap: 6px }
+    .start-playback { left: 0; top: -65px }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .start-showcase *, .start-showcase *::before, .start-showcase *::after { transition: none !important }
   }
 
   /* Infinite canvas workspace */
@@ -781,6 +917,41 @@
   </div>
 </header>
 
+<main id="first-screen" class="start-workspace" hidden>
+  <div class="start-content">
+    <section id="start-hero" class="start-hero" data-tool="select" aria-label="Animated duka tools">
+      <div class="start-showcase">
+        <div class="start-art" aria-hidden="true">
+            <img src="/assets/tools.webp" width="1983" height="793" alt="" loading="lazy" />
+            <svg class="start-rays" viewBox="0 0 100 88"><path d="M2 32 Q19 42 39 61 M42 4 Q49 23 58 47 M91 7 L82 40" /></svg>
+            <svg class="start-swirl" viewBox="0 0 168 132"><path d="M7 25 C24 113 128 105 102 63 C80 26 34 119 161 115 M146 100 L163 115 L145 128" /></svg>
+          </div>
+        <div class="start-controls">
+          <div class="start-dock" role="group" aria-label="Preview a tool">
+            <button type="button" data-mode="select" aria-pressed="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.037 4.688 9.5 20.25a.505.505 0 0 0 .475.336.49.49 0 0 0 .411-.223l2.76-4.49a.99.99 0 0 1 .38-.38l4.49-2.76a.49.49 0 0 0 .224-.41.505.505 0 0 0-.337-.476L4.688 4.037a.485.485 0 0 0-.65.65Z"/></svg>Select</button>
+          <button type="button" data-mode="sketch" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.172a2 2 0 0 0-.5.86l-1.026 3.74a.5.5 0 0 0 .612.613l3.74-1.027a2 2 0 0 0 .86-.5z"/><path d="m15 5 4 4"/></svg>Sketch</button>
+          <button type="button" data-mode="review" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0l-8.58 3.9a1 1 0 0 0 0 1.84l8.59 3.91a2 2 0 0 0 1.66 0l8.59-3.9a1 1 0 0 0 0-1.84Z"/><path d="M2 12a1 1 0 0 0 .59.91l8.59 3.92a2 2 0 0 0 1.66 0l8.58-3.91A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .59.91l8.59 3.92a2 2 0 0 0 1.66 0l8.58-3.91A1 1 0 0 0 22 17"/></svg>Review</button>
+          </div>
+          <button type="button" class="start-playback" aria-label="Pause tool animation">
+            <svg width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+    <div id="start-prompt-slot" class="start-prompt start-prompt-slot">
+      <form id="start-form">
+        <label for="start-prompt">Describe the screen you want to design.</label>
+        <div class="start-composer">
+          <textarea id="start-prompt" required maxlength="10000" placeholder="E.g. A weekly meal planner with a shopping list"></textarea>
+          <button id="start-send" class="btn-primary" type="submit">Send to agent</button>
+        </div>
+      </form>
+      <p id="start-error" class="start-error" role="alert"></p>
+    </div>
+  </div>
+</main>
+
 <section id="canvas-view" class="stage-wrap" aria-label="Live infinite canvas">
   <div id="canvas-stage" class="stage mode-select" tabindex="0" role="region" aria-label="Interactive live canvas" aria-describedby="hint keyboard-help">
     <div id="canvas-world"></div>
@@ -991,10 +1162,19 @@ const MAX_ZOOM = 8;
 
 const projectTitle = document.querySelector("#project-title");
 const viewCount = document.querySelector("#view-count");
+const topbar = document.querySelector(".topbar");
+const keyboardHelp = document.querySelector("#keyboard-help");
 const btnViewsToggle = document.querySelector("#btn-views-toggle");
 const viewsPanel = document.querySelector("#views-panel");
 const btnViewsClose = document.querySelector("#btn-views-close");
 const viewsList = document.querySelector("#views-list");
+
+const firstScreen = document.querySelector("#first-screen");
+const startPromptSlot = document.querySelector("#start-prompt-slot");
+const startForm = document.querySelector("#start-form");
+const startPrompt = document.querySelector("#start-prompt");
+const startSend = document.querySelector("#start-send");
+const startError = document.querySelector("#start-error");
 
 const stageWrap = document.querySelector("#canvas-view");
 const stage = document.querySelector("#canvas-stage");
@@ -1158,6 +1338,7 @@ function formatRegionLabel(region) {
 
 function formatTargetLabel(req) {
   if (!req) return "";
+  if (req.kind === "create") return req.screenName;
   if (req.targetRegion) return formatRegionLabel(req.targetRegion);
   return formatNodeId(req.nodeId);
 }
@@ -1328,7 +1509,9 @@ function clientToViewDesign(clientX, clientY, viewId, clampToBounds = false) {
 }
 
 function formatStructuredRequest(req) {
-  const lines = [`Screen: ${req.screenName} (${req.screenId})`];
+  const lines = req.kind === "create"
+    ? [`Create the first screen with duka (screen ID: ${req.screenId}).`]
+    : [`Screen: ${req.screenName} (${req.screenId})`];
   if (req.targetRegion) {
     const r = req.targetRegion;
     lines.push(
@@ -1503,7 +1686,7 @@ function syncCanvasItems() {
   projectTitle.textContent = state.projectName;
   document.title = `${state.projectName} - Live canvas`;
   const count = state.views.length;
-  viewCount.textContent = count === 1 ? "1 view" : `${count} views`;
+  viewCount.textContent = count === 0 ? "0 screens" : count === 1 ? "1 view" : `${count} views`;
 
   // Sync normal view artboards (reuse existing DOM elements).
   const currentIds = new Set(state.views.map((v) => v.id));
@@ -1781,7 +1964,7 @@ function updateCompareFromClientX(clientX) {
 }
 
 function positionFeedbackPanel() {
-  if (feedbackPanel.hidden) return;
+  if (feedbackPanel.hidden || feedbackPanel.parentElement === startPromptSlot) return;
   if (isMobileSheet()) {
     feedbackPanel.style.maxHeight = "";
     feedbackPanel.style.left = "";
@@ -2157,6 +2340,7 @@ function renderHoverOverlay() {
 
 function renderOverlays() {
   const req = state.activeRequest;
+  const creating = req?.kind === "create";
   if (!req || req.status !== "review") {
     if (reviewAllActive) {
       reviewAllActive = false;
@@ -2221,7 +2405,7 @@ function renderOverlays() {
     parkOverlays();
   }
 
-  if (req && (req.status === "queued" || req.status === "generating") && view && targetItem) {
+  if (req && (req.status === "queued" || req.status === "generating") && (creating || (view && targetItem))) {
     const box = resolveTargetBox(view, req);
     const targetLabel = formatTargetLabel(req);
     const reqVariants = Number.isInteger(req.variants) ? req.variants : 1;
@@ -2230,7 +2414,7 @@ function renderOverlays() {
     const action = running ? "Generating" : "Queued";
     const title = reqVariants > 1
       ? `${action} ${reqVariants} variants`
-      : running ? "Updating selection" : "Waiting for agent";
+      : running ? (creating ? "Designing your first screen" : "Updating selection") : "Waiting for agent";
     generatingLabelEl.textContent = title;
 
     genNodeChip.textContent = targetLabel;
@@ -2266,7 +2450,7 @@ function renderOverlays() {
     hintEl.textContent = running
       ? `${title}. Live preview refreshes automatically.`
       : `Waiting for local agent confirmation on ${targetLabel}.`;
-  } else if (req && req.status === "awaiting_input" && req.question && view && targetItem) {
+  } else if (req && req.status === "awaiting_input" && req.question && (creating || (view && targetItem))) {
     const q = req.question;
     const box = resolveTargetBox(view, req);
     const targetLabel = formatTargetLabel(req);
@@ -2382,7 +2566,7 @@ function renderOverlays() {
     hintEl.textContent = state.agentConnected
       ? "The agent asked a clarifying question. Reply in the panel to continue."
       : "The agent asked a clarifying question. Reply in the panel to copy it for chat.";
-  } else if (req && req.status === "timeout" && view && targetItem) {
+  } else if (req && req.status === "timeout" && (creating || (view && targetItem))) {
     const box = resolveTargetBox(view, req);
     const targetLabel = formatTargetLabel(req);
     setBoxRect(selectionBoxEl, box, view);
@@ -2573,7 +2757,27 @@ function renderOverlays() {
   }
 }
 
+function renderStartWorkspace() {
+  const creating = state.activeRequest?.kind === "create";
+  const showStart = state.views.length === 0 || creating;
+  const panelParent = creating ? startPromptSlot : stageWrap;
+  if (feedbackPanel.parentElement !== panelParent) {
+    panelParent.append(feedbackPanel);
+    feedbackPanel.removeAttribute("style");
+  }
+  feedbackPanel.setAttribute("aria-label", creating ? "First screen request" : "Element feedback");
+  firstScreen.hidden = !showStart;
+  stageWrap.hidden = showStart;
+  topbar.classList.toggle("is-empty", showStart);
+  btnViewsToggle.hidden = showStart;
+  keyboardHelp.hidden = showStart;
+  hintEl.hidden = showStart;
+  startForm.hidden = creating;
+  startSend.textContent = state.agentConnected ? "Send to agent" : "Copy for chat";
+}
+
 function refreshUI() {
+  renderStartWorkspace();
   syncCanvasItems();
   renderOverlays();
   syncCanvasItems();
@@ -2585,6 +2789,7 @@ function applyServerState(next) {
   if (!state.activeRequest || state.activeRequest.id !== lastSubmissionCopiedId) {
     lastSubmissionCopiedId = null;
   }
+  renderStartWorkspace();
   renderFeedbackActions();
   syncCanvasItems();
   renderOverlays();
@@ -2607,6 +2812,44 @@ async function apiPost(path, payload = {}) {
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
 }
+
+startPrompt.addEventListener("input", () => {
+  startPrompt.setCustomValidity("");
+  startError.textContent = "";
+});
+startForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (busyAction || state.activeRequest) return;
+  const prompt = startPrompt.value.trim();
+  if (!prompt) {
+    startPrompt.setCustomValidity("Describe the screen you want to design.");
+    startPrompt.reportValidity();
+    return;
+  }
+
+  const manual = !state.agentConnected;
+  startError.textContent = "";
+  busyAction = true;
+  startSend.disabled = true;
+  try {
+    const { request } = await apiPost("/api/feedback", { kind: "create", prompt, manual });
+    if (!state.activeRequest && state.views.length === 0) state.activeRequest = request;
+    if (manual) {
+      try {
+        await copyText(formatStructuredRequest(request));
+        lastSubmissionCopiedId = request.id;
+      } catch {
+        // The text remains selectable in the request panel.
+      }
+    }
+    refreshUI();
+  } catch (error) {
+    startError.textContent = error.message;
+  } finally {
+    busyAction = false;
+    startSend.disabled = false;
+  }
+});
 
 btnViewsToggle.addEventListener("click", () => setViewsOpen(!viewsOpen));
 btnViewsClose.addEventListener("click", () => {
@@ -2713,14 +2956,23 @@ async function cancelActiveRequest() {
   busyAction = true;
   try {
     await apiPost(`/api/feedback/${encodeURIComponent(req.id)}/cancel`);
-    state.activeRequest = null;
+    if (state.activeRequest?.id === req.id) state.activeRequest = null;
     lastSubmissionCopiedId = null;
     refreshUI();
+    if (req.kind === "create" && !firstScreen.hidden) startPrompt.focus();
   } catch (error) {
-    hintEl.textContent = error.message;
-    hintEl.classList.add("is-error");
+    showRequestError(req, error);
   } finally {
     busyAction = false;
+  }
+}
+
+function showRequestError(req, error) {
+  if (req.kind === "create") {
+    startError.textContent = error.message;
+  } else {
+    hintEl.textContent = error.message;
+    hintEl.classList.add("is-error");
   }
 }
 
@@ -2773,8 +3025,7 @@ async function submitQuestionAnswer() {
     refreshUI();
   } catch (error) {
     lastSubmissionCopiedId = null;
-    hintEl.textContent = error.message;
-    hintEl.classList.add("is-error");
+    showRequestError(req, error);
   } finally {
     busyAction = false;
     sendAnswerBtn.disabled = false;
@@ -3228,7 +3479,7 @@ for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
 
 /* Global keyboard shortcuts */
 document.addEventListener("keydown", (event) => {
-  if (isTextInputFocused(event.target)) return;
+  if (!firstScreen.hidden || isTextInputFocused(event.target)) return;
   if (event.key === "Shift") {
     if (!shiftHeld) {
       shiftHeld = true;
@@ -3335,6 +3586,53 @@ window.addEventListener("resize", () => {
 
 setVariantCount(1);
 updateToolUI();
+
+function initStartAnimation() {
+  const hero = document.querySelector("#start-hero");
+  const tools = Array.from(hero.querySelectorAll("[data-mode]"));
+  const playback = hero.querySelector(".start-playback");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let index = 0;
+  let paused = reduced.matches;
+  let visible = false;
+  let timer;
+
+  function selectTool(next) {
+    index = next;
+    hero.dataset.tool = tools[next].dataset.mode;
+    tools.forEach((button, i) => button.setAttribute("aria-pressed", String(i === next)));
+  }
+
+  function updatePlayback() {
+    clearInterval(timer);
+    playback.setAttribute("aria-label", paused ? "Play tool animation" : "Pause tool animation");
+    playback.classList.toggle("paused", paused);
+    if (visible && !document.hidden && !paused) {
+      timer = setInterval(() => selectTool((index + 1) % tools.length), 3200);
+    }
+  }
+
+  tools.forEach((button, i) => button.addEventListener("click", () => {
+    paused = true;
+    selectTool(i);
+    updatePlayback();
+  }));
+  playback.addEventListener("click", () => {
+    paused = !paused;
+    updatePlayback();
+  });
+  reduced.addEventListener("change", () => {
+    paused = reduced.matches;
+    updatePlayback();
+  });
+  document.addEventListener("visibilitychange", updatePlayback);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    updatePlayback();
+  }).observe(hero);
+  updatePlayback();
+}
+initStartAnimation();
 
 async function boot() {
   const initial = await fetch("/api/state").then((r) => r.json());
