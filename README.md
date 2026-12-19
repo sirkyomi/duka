@@ -39,13 +39,15 @@ Open the preview link. To reopen an existing design, send `/duka` on its own.
 
 ### 3. Request a change
 
-Click an element or use **Sketch**. Describe the change, set **Variants** if you want options, then click **Send to agent**.
+Write your request in the project chat. Type `@` to choose an element, or click an element or use **Sketch** on the canvas to insert a reference at the cursor. For example, `Make @title shorter and move @button below the price.` Set **Variants** in the canvas toolbar if you want options, then click **Send to agent**.
+
+Drag the chat by its handle to dock it on either side. The project keeps the chat history and dock position when you reopen it.
 
 ![The revenue figure selected and a change request ready to send](website/public/demo/duka-live-poster.png)
 
 ### 4. Pick a version
 
-Pick a version and click **Accept**. Ready to build? Ask your agent in chat to approve and implement it.
+Pick a version and click **Accept**. **Undo accepted change** restores the previous design as a new draft in the same live session. Ready to build? Ask your agent in chat to approve and implement the chosen version.
 
 ![Three variants side by side, with the green version selected and Accept below](docs/images/live-compare.webp)
 

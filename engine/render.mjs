@@ -11,17 +11,13 @@ import {
   auditDesignDocument,
   exportNodeToSvg,
 } from "@duka/schema";
-import { wrapTextLines, renderNodeToContext } from "./renderer.ts";
+import {
+  bundledFontName, bundledFonts, canvasTextFont, wrapTextLines, renderNodeToContext,
+} from "./renderer.ts";
 import { decodeEmbeddedImage } from "./images.mjs";
 
 globalThis.Path2D = Path2D;
-const BUNDLED_FONTS = [
-  { pkg: "ibm-plex-sans", family: "IBM Plex Sans", weights: [400, 500, 600, 700] },
-  { pkg: "ibm-plex-mono", family: "IBM Plex Mono", weights: [400, 500, 600, 700] },
-  { pkg: "instrument-serif", family: "Instrument Serif", weights: [400] },
-  { pkg: "plus-jakarta-sans", family: "Plus Jakarta Sans", weights: [400, 500, 600, 700] },
-];
-for (const { pkg, family, weights } of BUNDLED_FONTS) {
+for (const { pkg, family, weights } of bundledFonts) {
   for (const weight of weights) {
     const file = import.meta.resolve(
       "@fontsource/" +
@@ -32,7 +28,7 @@ for (const { pkg, family, weights } of BUNDLED_FONTS) {
         weight +
         "-normal.woff",
     );
-    if (!GlobalFonts.registerFromPath(fileURLToPath(file), family))
+    if (!GlobalFonts.registerFromPath(fileURLToPath(file), bundledFontName(family, weight)))
       throw Error("Cannot register " + file);
   }
 }
@@ -407,13 +403,7 @@ function geometry(doc, layout, ctx) {
     const box = layout.get(node.id);
     if (!node.visible || !box) continue;
     if (node.type === "text") {
-      ctx.font =
-        node.fontWeight +
-        " " +
-        node.fontSize +
-        "px " +
-        node.fontFamily +
-        ", Inter, sans-serif";
+      ctx.font = canvasTextFont(node.fontSize, node.fontFamily, node.fontWeight);
       const lines = wrapTextLines(ctx, node.content, box.width, true);
       if (
         lines.length * node.lineHeight * node.fontSize > box.height + 1 ||

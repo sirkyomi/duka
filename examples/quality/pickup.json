@@ -1,0 +1,483 @@
+{
+  "base": 0,
+  "id": "pickup",
+  "operations": [
+    {
+      "op": "insert",
+      "parentId": "root_main",
+      "node": {
+        "type": "frame",
+        "id": "screen",
+        "name": "Pine Shuttle pickup",
+        "width": 390,
+        "height": 844,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#f7f8f2"
+          }
+        ]
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "brand",
+        "name": "Brand",
+        "type": "text",
+        "x": 24,
+        "y": 27,
+        "width": 194,
+        "height": 28,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#18271f"
+          }
+        ],
+        "content": "Pine Shuttle",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 19,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "route",
+        "name": "Route",
+        "type": "text",
+        "x": 305,
+        "y": 29,
+        "width": 66,
+        "height": 22,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4f6156"
+          }
+        ],
+        "content": "Line 6",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 15,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "top-rule",
+        "name": "Top rule",
+        "type": "rect",
+        "x": 24,
+        "y": 66,
+        "width": 342,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d4ddd0"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "arrival-label",
+        "name": "Arrival label",
+        "type": "text",
+        "x": 24,
+        "y": 104,
+        "width": 280,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4f6156"
+          }
+        ],
+        "content": "Estimated arrival",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 16,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "arrival",
+        "name": "Arrival",
+        "type": "text",
+        "x": 22,
+        "y": 126,
+        "width": 330,
+        "height": 102,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#28583c"
+          }
+        ],
+        "content": "6 min",
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": 68,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "arrival-time",
+        "name": "Arrival time",
+        "type": "text",
+        "x": 25,
+        "y": 218,
+        "width": 340,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4f6156"
+          }
+        ],
+        "content": "09:24 · Updated just now",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "pickup-rule",
+        "name": "Pickup rule",
+        "type": "rect",
+        "x": 24,
+        "y": 270,
+        "width": 342,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d4ddd0"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "pickup-label",
+        "name": "Pickup label",
+        "type": "text",
+        "x": 24,
+        "y": 291,
+        "width": 230,
+        "height": 22,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4f6156"
+          }
+        ],
+        "content": "Pickup",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 15,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "pickup-location",
+        "name": "Pickup location",
+        "type": "text",
+        "x": 24,
+        "y": 317,
+        "width": 340,
+        "height": 45,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#18271f"
+          }
+        ],
+        "content": "East Cedar Library",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 30,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "pickup-address",
+        "name": "Pickup address",
+        "type": "text",
+        "x": 25,
+        "y": 366,
+        "width": 340,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4f6156"
+          }
+        ],
+        "content": "18 Cedar Walk, east entrance",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "pickup-help",
+        "name": "Pickup help",
+        "type": "text",
+        "x": 25,
+        "y": 400,
+        "width": 340,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4f6156"
+          }
+        ],
+        "content": "Wait by the blue shuttle sign.",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "route-button",
+        "name": "Route button",
+        "type": "rect",
+        "x": 24,
+        "y": 455,
+        "width": 342,
+        "height": 52,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#254d37"
+          }
+        ],
+        "cornerRadius": 8
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "route-button-label",
+        "name": "Route button label",
+        "type": "text",
+        "x": 131,
+        "y": 469,
+        "width": 180,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#ffffff"
+          }
+        ],
+        "content": "Open directions",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "upcoming",
+        "name": "Upcoming",
+        "type": "text",
+        "x": 24,
+        "y": 559,
+        "width": 337,
+        "height": 32,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#18271f"
+          }
+        ],
+        "content": "After your pickup",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 21,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "stop-rule-0",
+        "name": "Stop rule 0",
+        "type": "rect",
+        "x": 24,
+        "y": 607,
+        "width": 342,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d4ddd0"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "stop-name-0",
+        "name": "Stop name 0",
+        "type": "text",
+        "x": 25,
+        "y": 626,
+        "width": 245,
+        "height": 27,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#18271f"
+          }
+        ],
+        "content": "Juniper Park",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 18,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "stop-time-0",
+        "name": "Stop time 0",
+        "type": "text",
+        "x": 303,
+        "y": 627,
+        "width": 64,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4f6156"
+          }
+        ],
+        "content": "09:32",
+        "fontFamily": "IBM Plex Mono",
+        "fontSize": 16,
+        "fontWeight": 500,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "stop-rule-1",
+        "name": "Stop rule 1",
+        "type": "rect",
+        "x": 24,
+        "y": 671,
+        "width": 342,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d4ddd0"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "stop-name-1",
+        "name": "Stop name 1",
+        "type": "text",
+        "x": 25,
+        "y": 690,
+        "width": 245,
+        "height": 27,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#18271f"
+          }
+        ],
+        "content": "North Station",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 18,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "stop-time-1",
+        "name": "Stop time 1",
+        "type": "text",
+        "x": 303,
+        "y": 691,
+        "width": 64,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4f6156"
+          }
+        ],
+        "content": "09:39",
+        "fontFamily": "IBM Plex Mono",
+        "fontSize": 16,
+        "fontWeight": 500,
+        "lineHeight": 1.2
+      }
+    }
+  ]
+}

@@ -1,0 +1,1043 @@
+{
+  "base": 0,
+  "id": "dispatch",
+  "operations": [
+    {
+      "op": "insert",
+      "parentId": "root_main",
+      "node": {
+        "type": "frame",
+        "id": "screen",
+        "name": "Northline dispatch",
+        "width": 1280,
+        "height": 800,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#f7f8f2"
+          }
+        ]
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "brand",
+        "name": "Brand",
+        "type": "text",
+        "x": 56,
+        "y": 34,
+        "width": 400,
+        "height": 27,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "Northline / Dispatch",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 18,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "shift",
+        "name": "Shift",
+        "type": "text",
+        "x": 884,
+        "y": 35,
+        "width": 340,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4d6257"
+          }
+        ],
+        "content": "East depot   ·   Monday, 06:35",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 16,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "header-rule",
+        "name": "Header rule",
+        "type": "rect",
+        "x": 56,
+        "y": 72,
+        "width": 1168,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d0dad1"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "title",
+        "name": "Title",
+        "type": "text",
+        "x": 56,
+        "y": 96,
+        "width": 920,
+        "height": 90,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "Morning departures",
+        "fontFamily": "Plus Jakarta Sans",
+        "fontSize": 60,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "description",
+        "name": "Description",
+        "type": "text",
+        "x": 58,
+        "y": 181,
+        "width": 850,
+        "height": 28,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4d6257"
+          }
+        ],
+        "content": "Six routes are scheduled to leave before 08:15.",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 19,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "alert",
+        "name": "Alert",
+        "type": "rect",
+        "x": 56,
+        "y": 234,
+        "width": 1168,
+        "height": 106,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#e4ece1"
+          }
+        ],
+        "cornerRadius": 10
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "alert-detail",
+        "name": "Alert detail",
+        "type": "text",
+        "x": 80,
+        "y": 252,
+        "width": 280,
+        "height": 21,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#2a6046"
+          }
+        ],
+        "content": "06:40  /  R-14",
+        "fontFamily": "IBM Plex Mono",
+        "fontSize": 14,
+        "fontWeight": 500,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "alert-title",
+        "name": "Alert title",
+        "type": "text",
+        "x": 80,
+        "y": 280,
+        "width": 700,
+        "height": 40,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "A rider is still needed for Riverside.",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 27,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "action",
+        "name": "Action",
+        "type": "rect",
+        "x": 1008,
+        "y": 260,
+        "width": 184,
+        "height": 48,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#254d37"
+          }
+        ],
+        "cornerRadius": 8
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "action-label",
+        "name": "Action label",
+        "type": "text",
+        "x": 1046,
+        "y": 273,
+        "width": 144,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#ffffff"
+          }
+        ],
+        "content": "Assign a rider",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 16,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "column-time",
+        "name": "Column time",
+        "type": "text",
+        "x": 72,
+        "y": 377,
+        "width": 180,
+        "height": 22,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4d6257"
+          }
+        ],
+        "content": "Departure",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 15,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "column-route",
+        "name": "Column route",
+        "type": "text",
+        "x": 245,
+        "y": 377,
+        "width": 180,
+        "height": 22,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4d6257"
+          }
+        ],
+        "content": "Route",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 15,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "column-owner",
+        "name": "Column owner",
+        "type": "text",
+        "x": 735,
+        "y": 377,
+        "width": 180,
+        "height": 22,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4d6257"
+          }
+        ],
+        "content": "Rider",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 15,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "column-status",
+        "name": "Column status",
+        "type": "text",
+        "x": 1000,
+        "y": 377,
+        "width": 180,
+        "height": 22,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4d6257"
+          }
+        ],
+        "content": "Status",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 15,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-rule-0",
+        "name": "Row rule 0",
+        "type": "rect",
+        "x": 56,
+        "y": 410,
+        "width": 1168,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d0dad1"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-time-0",
+        "name": "Row time 0",
+        "type": "text",
+        "x": 72,
+        "y": 425,
+        "width": 105,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "06:40",
+        "fontFamily": "IBM Plex Mono",
+        "fontSize": 16,
+        "fontWeight": 500,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-route-0",
+        "name": "Row route 0",
+        "type": "text",
+        "x": 245,
+        "y": 424,
+        "width": 420,
+        "height": 27,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "R-14 · Riverside",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 18,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-owner-0",
+        "name": "Row owner 0",
+        "type": "text",
+        "x": 735,
+        "y": 425,
+        "width": 210,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4d6257"
+          }
+        ],
+        "content": "Unassigned",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-status-0",
+        "name": "Row status 0",
+        "type": "text",
+        "x": 1000,
+        "y": 425,
+        "width": 190,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "Needs a rider",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-rule-1",
+        "name": "Row rule 1",
+        "type": "rect",
+        "x": 56,
+        "y": 465,
+        "width": 1168,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d0dad1"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-time-1",
+        "name": "Row time 1",
+        "type": "text",
+        "x": 72,
+        "y": 480,
+        "width": 105,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "06:55",
+        "fontFamily": "IBM Plex Mono",
+        "fontSize": 16,
+        "fontWeight": 500,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-route-1",
+        "name": "Row route 1",
+        "type": "text",
+        "x": 245,
+        "y": 479,
+        "width": 420,
+        "height": 27,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "R-08 · Old Market",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 18,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-owner-1",
+        "name": "Row owner 1",
+        "type": "text",
+        "x": 735,
+        "y": 480,
+        "width": 210,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4d6257"
+          }
+        ],
+        "content": "Alex T.",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-status-1",
+        "name": "Row status 1",
+        "type": "text",
+        "x": 1000,
+        "y": 480,
+        "width": 190,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#2a6046"
+          }
+        ],
+        "content": "Ready",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-rule-2",
+        "name": "Row rule 2",
+        "type": "rect",
+        "x": 56,
+        "y": 520,
+        "width": 1168,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d0dad1"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-time-2",
+        "name": "Row time 2",
+        "type": "text",
+        "x": 72,
+        "y": 535,
+        "width": 105,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "07:10",
+        "fontFamily": "IBM Plex Mono",
+        "fontSize": 16,
+        "fontWeight": 500,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-route-2",
+        "name": "Row route 2",
+        "type": "text",
+        "x": 245,
+        "y": 534,
+        "width": 420,
+        "height": 27,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "R-21 · North Loop",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 18,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-owner-2",
+        "name": "Row owner 2",
+        "type": "text",
+        "x": 735,
+        "y": 535,
+        "width": 210,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4d6257"
+          }
+        ],
+        "content": "Jules R.",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-status-2",
+        "name": "Row status 2",
+        "type": "text",
+        "x": 1000,
+        "y": 535,
+        "width": 190,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#2a6046"
+          }
+        ],
+        "content": "Loading",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-rule-3",
+        "name": "Row rule 3",
+        "type": "rect",
+        "x": 56,
+        "y": 575,
+        "width": 1168,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d0dad1"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-time-3",
+        "name": "Row time 3",
+        "type": "text",
+        "x": 72,
+        "y": 590,
+        "width": 105,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "07:25",
+        "fontFamily": "IBM Plex Mono",
+        "fontSize": 16,
+        "fontWeight": 500,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-route-3",
+        "name": "Row route 3",
+        "type": "text",
+        "x": 245,
+        "y": 589,
+        "width": 420,
+        "height": 27,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "R-03 · Railway Yard",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 18,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-owner-3",
+        "name": "Row owner 3",
+        "type": "text",
+        "x": 735,
+        "y": 590,
+        "width": 210,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4d6257"
+          }
+        ],
+        "content": "Sam L.",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-status-3",
+        "name": "Row status 3",
+        "type": "text",
+        "x": 1000,
+        "y": 590,
+        "width": 190,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#2a6046"
+          }
+        ],
+        "content": "Ready",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-rule-4",
+        "name": "Row rule 4",
+        "type": "rect",
+        "x": 56,
+        "y": 630,
+        "width": 1168,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d0dad1"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-time-4",
+        "name": "Row time 4",
+        "type": "text",
+        "x": 72,
+        "y": 645,
+        "width": 105,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "07:45",
+        "fontFamily": "IBM Plex Mono",
+        "fontSize": 16,
+        "fontWeight": 500,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-route-4",
+        "name": "Row route 4",
+        "type": "text",
+        "x": 245,
+        "y": 644,
+        "width": 420,
+        "height": 27,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "R-19 · Hillcrest",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 18,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-owner-4",
+        "name": "Row owner 4",
+        "type": "text",
+        "x": 735,
+        "y": 645,
+        "width": 210,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4d6257"
+          }
+        ],
+        "content": "Morgan D.",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-status-4",
+        "name": "Row status 4",
+        "type": "text",
+        "x": 1000,
+        "y": 645,
+        "width": 190,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#2a6046"
+          }
+        ],
+        "content": "Ready",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-rule-5",
+        "name": "Row rule 5",
+        "type": "rect",
+        "x": 56,
+        "y": 685,
+        "width": 1168,
+        "height": 1,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#d0dad1"
+          }
+        ],
+        "cornerRadius": 0
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-time-5",
+        "name": "Row time 5",
+        "type": "text",
+        "x": 72,
+        "y": 700,
+        "width": 105,
+        "height": 24,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "08:15",
+        "fontFamily": "IBM Plex Mono",
+        "fontSize": 16,
+        "fontWeight": 500,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-route-5",
+        "name": "Row route 5",
+        "type": "text",
+        "x": 245,
+        "y": 699,
+        "width": 420,
+        "height": 27,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#172a20"
+          }
+        ],
+        "content": "R-11 · West Canal",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 18,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-owner-5",
+        "name": "Row owner 5",
+        "type": "text",
+        "x": 735,
+        "y": 700,
+        "width": 210,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#4d6257"
+          }
+        ],
+        "content": "Ari P.",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 400,
+        "lineHeight": 1.2
+      }
+    },
+    {
+      "op": "insert",
+      "parentId": "screen",
+      "node": {
+        "id": "row-status-5",
+        "name": "Row status 5",
+        "type": "text",
+        "x": 1000,
+        "y": 700,
+        "width": 190,
+        "height": 26,
+        "fills": [
+          {
+            "type": "solid",
+            "color": "#2a6046"
+          }
+        ],
+        "content": "Packing",
+        "fontFamily": "IBM Plex Sans",
+        "fontSize": 17,
+        "fontWeight": 600,
+        "lineHeight": 1.2
+      }
+    }
+  ]
+}
