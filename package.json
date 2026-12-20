@@ -7,9 +7,8 @@
     "engine/schema"
   ],
   "scripts": {
-    "build": "npm run build -w @duka/schema && tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 engine/renderer.ts && esbuild engine/main.mjs --bundle --tsconfig=tsconfig.base.json --platform=node --format=esm --external:@napi-rs/canvas --loader:.html=text --loader:.txt=text --loader:.woff2=base64 --loader:.webp=base64 --outfile=dist/duka.mjs",
-    "test": "npm run build && npm test -w @duka/schema && node --test tests/engine.test.mjs",
-    "pack:engine": "node engine/pack.mjs"
+    "build": "npm run build -w @duka/schema && tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 engine/renderer.ts && esbuild engine/main.mjs --bundle --tsconfig=tsconfig.base.json --platform=node --format=esm --external:@napi-rs/canvas --loader:.html=text --loader:.txt=text --loader:.woff2=base64 --outfile=dist/duka.mjs",
+    "test": "npm run build && npm test -w @duka/schema && node --test engine/tests/engine.test.mjs"
   },
   "dependencies": {
     "@duka/schema": "*",

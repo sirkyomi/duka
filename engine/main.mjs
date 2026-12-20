@@ -18,12 +18,6 @@ import {
   verifyDocumentImages,
 } from "./document.mjs";
 import { readLocalImageAsDataUrl } from "./images.mjs";
-import {
-  startLiveServer,
-  waitForLiveFeedback,
-  askLiveQuestion,
-  completeLiveFeedback,
-} from "./live.mjs";
 import { overview } from "./overview.mjs";
 import { render, sheet, overviewView } from "./render.mjs";
 import { bytes, read, exists, json, publish, locked } from "./store.mjs";
@@ -159,6 +153,10 @@ async function run(input) {
         format,
         code,
       };
+    }
+    if (input.geometry) {
+      const { width, height, boxes } = overviewView(result.document);
+      result.geometry = { width, height, boxes };
     }
     if (!approved) Object.assign(result, read(folder(id, v) + "/source.json"));
     return result;
@@ -353,134 +351,8 @@ async function run(input) {
   return list();
 }
 
-function parseLiveOptions(args) {
-  if (!args.length) return {};
-  if (!args[0].startsWith("--")) {
-    return JSON.parse(readFileSync(args[0] === "-" ? 0 : args[0], "utf8"));
-  }
-  const options = {};
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--port" && args[i + 1] !== undefined) {
-      options.port = Number(args[++i]);
-    } else if (arg === "--host" && args[i + 1] !== undefined) {
-      options.host = args[++i];
-    } else if (arg === "--ack-timeout" && args[i + 1] !== undefined) {
-      options.ackTimeoutMs = Number(args[++i]);
-    } else {
-      throw Error("Unknown live option: " + arg);
-    }
-  }
-  return options;
-}
-
-function parseLiveWaitOptions(args) {
-  const options = {};
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--timeout" && args[i + 1] !== undefined) {
-      options.timeoutSeconds = Number(args[++i]);
-    } else if (arg === "--url" && args[i + 1] !== undefined) {
-      options.url = args[++i];
-    } else if (arg === "--poll-ms" && args[i + 1] !== undefined) {
-      options.pollMs = Number(args[++i]);
-    } else if (arg === "--no-ack") {
-      options.ack = false;
-    } else if (arg === "--stream") {
-      options.stream = true;
-    } else {
-      throw Error("Unknown live-wait option: " + arg);
-    }
-  }
-  return options;
-}
-
-function parseLiveAskOptions(args) {
-  if (!args.length) return {};
-  if (!args[0].startsWith("--")) {
-    return JSON.parse(readFileSync(args[0] === "-" ? 0 : args[0], "utf8"));
-  }
-  const options = {};
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--id" && args[i + 1] !== undefined) {
-      options.requestId = args[++i];
-    } else if (arg === "--question" && args[i + 1] !== undefined) {
-      options.question = args[++i];
-    } else if (arg === "--message" && args[i + 1] !== undefined) {
-      options.message = args[++i];
-    } else if (arg === "--url" && args[i + 1] !== undefined) {
-      options.url = args[++i];
-    } else {
-      throw Error("Unknown live-ask option: " + arg);
-    }
-  }
-  return options;
-}
-
-function parseLiveCompleteOptions(args) {
-  if (!args.length) return {};
-  if (!args[0].startsWith("--")) {
-    return JSON.parse(readFileSync(args[0] === "-" ? 0 : args[0], "utf8"));
-  }
-  const options = {};
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--id" && args[i + 1] !== undefined) {
-      options.requestId = args[++i];
-    } else if (arg === "--summary" && args[i + 1] !== undefined) {
-      options.summary = args[++i];
-    } else if (arg === "--url" && args[i + 1] !== undefined) {
-      options.url = args[++i];
-    } else {
-      throw Error("Unknown live-complete option: " + arg);
-    }
-  }
-  return options;
-}
-
 try {
-  if (command === "live") {
-    const options = parseLiveOptions(process.argv.slice(3));
-    const live = await startLiveServer(options);
-    console.log(
-      JSON.stringify({
-        url: live.url,
-        host: live.host,
-        port: live.port,
-        liveDir: live.liveDir,
-      }),
-    );
-    const shutdown = () => {
-      live.close().finally(() => process.exit(0));
-    };
-    process.on("SIGINT", shutdown);
-    process.on("SIGTERM", shutdown);
-  } else if (command === "live-wait") {
-    const options = parseLiveWaitOptions(process.argv.slice(3));
-    const controller = new AbortController();
-    const stop = () => controller.abort();
-    process.on("SIGINT", stop);
-    process.on("SIGTERM", stop);
-    try {
-      await waitForLiveFeedback({
-        ...options,
-        signal: controller.signal,
-        onEvent: (evt) => console.log(JSON.stringify(evt)),
-      });
-    } finally {
-      process.off("SIGINT", stop);
-      process.off("SIGTERM", stop);
-    }
-  } else if (command === "live-ask") {
-    const options = parseLiveAskOptions(process.argv.slice(3));
-    const result = await askLiveQuestion(options);
-    console.log(JSON.stringify(result));
-  } else if (command === "live-complete") {
-    const options = parseLiveCompleteOptions(process.argv.slice(3));
-    const result = await completeLiveFeedback(options);
-    console.log(JSON.stringify(result));
-  } else if (command === "embed-image") {
+  if (command === "embed-image") {
     const input = file
       ? JSON.parse(readFileSync(file === "-" ? 0 : file, "utf8"))
       : {};

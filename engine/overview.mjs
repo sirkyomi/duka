@@ -1,14 +1,13 @@
 import template from "./overview.html";
-import liveTemplate from "./live.html";
 import sans400 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2";
 import sans500 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2";
 import sans600 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2";
 import sans700 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2";
 import mono400 from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2";
 import mono600 from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2";
-import sansLicense from "../website/public/licenses/ibm-plex-sans.txt";
-import monoLicense from "../website/public/licenses/ibm-plex-mono.txt";
-import lucideLicense from "../website/public/licenses/lucide.txt";
+import sansLicense from "./licenses/ibm-plex-sans.txt";
+import monoLicense from "./licenses/ibm-plex-mono.txt";
+import lucideLicense from "./licenses/lucide.txt";
 
 function escapeText(value) {
   return String(value)
@@ -60,10 +59,3 @@ export function overview(name, views) {
   return template.replace(/{{(\w+)}}/g, (_, field) => fields[field]);
 }
 
-export function liveOverview(name) {
-  const fields = {
-    ...fontFields,
-    project: escapeText(name),
-  };
-  return liveTemplate.replace(/{{(\w+)}}/g, (_, field) => fields[field]);
-}
