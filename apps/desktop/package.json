@@ -1,0 +1,34 @@
+{
+  "name": "duka-desktop",
+  "private": true,
+  "type": "module",
+  "version": "0.2.14",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "tauri": "tauri",
+    "test": "node --test tests/*.test.mjs",
+    "test:claude": "node tests/claude-flow.mjs",
+    "test:agents": "node tests/agent-flow.mjs",
+    "test:updates": "node tests/update-flow.mjs",
+    "test:acceptance": "node tests/online-flow.mjs",
+    "benchmark:open": "node tests/benchmark-open.mjs",
+    "stage": "node stage.mjs"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@tauri-apps/api": "^2.13.0",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6"
+  }
+}

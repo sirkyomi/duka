@@ -20,7 +20,7 @@ Keep context lean:
 
 ## Workflow
 
-1. Use the trusted package root two directories above this skill. Run `npm ci` and `npm run build` there once. From the project directory run `node "<package>/dist/duka.mjs" init` if needed. Keep all review offline.
+1. Use the host’s Duka integration when provided. For a desktop design turn return the requested operations and let the host handle project access, rendering and review. For standalone work use the trusted installed Duka CLI from the project directory (`duka init` if needed). In a source checkout, follow the repository setup instructions and use `node "<package>/dist/duka.mjs"` instead. Keep all review offline.
 2. Run list, system and read for the target before editing. With no prompt present the current offline overview if available.
 
 3. **Art direction & v4 anti-slop craft.** Follow the user's brand and inspect authorized references when available. Before the first `edit` of a **new screen or major redesign**, commit to a short 5-line **Art Direction brief** (internally or in working notes):

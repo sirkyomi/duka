@@ -1,7 +1,7 @@
 import {
   createCanvas,
   GlobalFonts,
-  Path2D,
+  Path2D, PathOp, FillType, StrokeCap, StrokeJoin,
   loadImage,
   SvgExportFlag,
 } from "@napi-rs/canvas";
@@ -12,6 +12,7 @@ import {
   exportNodeToSvg,
 } from "@duka/schema";
 import {
+  tracePolygon, traceRoundedRect, normalizeCornerRadius,
   bundledFontName, bundledFonts, canvasTextFont, wrapTextLines, renderNodeToContext,
 } from "./renderer.ts";
 import { decodeEmbeddedImage } from "./images.mjs";
@@ -267,7 +268,7 @@ function collectImages(doc) {
   return images;
 }
 
-function drawFrame(doc, flag) {
+function frameLayout(doc) {
   const root =
     doc.nodes[doc.pages.find((p) => p.id === doc.meta.activePageId).rootId];
   const [id] = root.children;
@@ -286,6 +287,21 @@ function drawFrame(doc, flag) {
     )
   )
     throw Error("Visible frame must be 1–4096 px per side");
+  return { id, layout, box };
+}
+
+// Use the same layout as rendering without building an unused vector image.
+export function previewGeometry(doc, opaqueImages = false) {
+  const { id, layout, box } = frameLayout(doc);
+  return {
+    width: Math.ceil(box.width),
+    height: Math.ceil(box.height),
+    boxes: layoutBoxes(doc, id, layout, opaqueImages),
+  };
+}
+
+function drawFrame(doc, flag) {
+  const { id, layout, box } = frameLayout(doc);
   const images = collectImages(doc);
   const canvas = createCanvas(
     Math.ceil(box.width),
@@ -296,43 +312,169 @@ function drawFrame(doc, flag) {
   const effects = flag ? svgEffects(ctx, canvas.width, canvas.height) : null;
   ctx.translate(-box.x, -box.y);
   renderNodeToContext(effects ? effects.ctx : ctx, doc, id, layout, 1, images);
-  return { canvas, ctx, id, layout, effects };
+  return { canvas, ctx, id, layout, effects, images };
 }
 
-function layoutBoxes(doc, rootId, layout) {
+// Intersect a convex selection polygon with the visible part of its parent.
+function crop(points, boundary) {
+  if (!boundary.length) return [];
+  for (let i=0; i<boundary.length && points.length; i++) {
+    const [x,y]=boundary[i], [u,v]=boundary[(i+1)%boundary.length];
+    const side=([a,b])=>(u-x)*(b-y)-(v-y)*(a-x);
+    const out=[];
+    let prev=points.at(-1), before=side(prev);
+    for(const point of points) {
+      const after=side(point);
+      if ((before<0)!==(after<0)) {
+        const ratio=before/(before-after);
+        out.push(prev.map((n,j)=>n+ratio*(point[j]-n)));
+      }
+      if(after>=0) out.push(point);
+      prev=point;
+      before=after;
+    }
+    points=out;
+  }
+  return points;
+}
+
+// Curved hit areas use the same local paths as the renderer. Rectangular
+// layers retain the compact polygon representation unless clipped by a curve.
+function localOutline(node, w, h) {
+  const shape = new Path2D();
+  switch (node.type) {
+    case "ellipse":
+      shape.ellipse(w/2, h/2, Math.max(.5,w/2), Math.max(.5,h/2), 0, 0, 2*Math.PI);
+      break;
+    case "polygon":
+      tracePolygon(shape, {x:0, y:0, width:w, height:h}, node.sides);
+      break;
+    case "line": {
+      const x=node.x2<0?w:0, y=node.y2<0?h:0;
+      const line=new Path2D();
+      line.moveTo(x,y);
+      line.lineTo(x+node.x2,y+node.y2);
+      const strokes=node.strokes.length ? node.strokes : [{width:2,cap:"round",join:"round"}];
+      for(const stroke of strokes) {
+        const key=value=>value[0].toUpperCase()+value.slice(1);
+        shape.op(new Path2D(line).stroke({
+          width:Math.max(1,stroke.width),cap:StrokeCap[key(stroke.cap)],join:StrokeJoin[key(stroke.join)]
+        }),PathOp.Union);
+      }
+      break;
+    }
+    case "path": {
+      if (!node.d.trim()) return null;
+      const path = new Path2D(node.d);
+      if (node.fillRule === "evenodd") path.setFillType(FillType.EvenOdd);
+      const result = node.fills.length ? new Path2D(path) : new Path2D();
+      for (const stroke of node.strokes) {
+        if (!stroke.width) continue;
+        const key = value => value[0].toUpperCase()+value.slice(1);
+        result.op(new Path2D(path).stroke({
+          width: stroke.width, cap: StrokeCap[key(stroke.cap)], join: StrokeJoin[key(stroke.join)]
+        }), PathOp.Union);
+      }
+      return result;
+    }
+    default: {
+      if (!node.cornerRadius) return null;
+      const radii = normalizeCornerRadius(node.cornerRadius);
+      if (!radii.some(r=>r>0)) return null;
+      traceRoundedRect(shape, 0, 0, w, h, radii);
+    }
+  }
+  return shape;
+}
+
+function boundary(points) {
+  const path = new Path2D();
+  path.moveTo(...points[0]);
+  for (const point of points.slice(1)) path.lineTo(...point);
+  path.closePath();
+  return path;
+}
+
+// A compact optional alpha plane supplements the vector outline. Reuse the
+// renderer for image fitting, inherited rotations and arbitrary dash patterns.
+function pixelCoverage(doc, layout, frame, opaqueImages) {
+  let remaining = 4096 * 4096;
+  return (node, parent, path, polygon) => {
+    const image = node.type === "image";
+    if (image && opaqueImages === true && node.objectFit !== "contain" && node.opacity > 0) return;
+    if (!image && !(["line","path","rect","ellipse","polygon"].includes(node.type)
+        && node.strokes.some(s => s.dashPattern?.some(n => n > 0)))) return;
+    const [left, top, right, bottom] = (path ?? boundary(polygon)).getBounds();
+    const x = Math.max(0, Math.floor(left)), y = Math.max(0, Math.floor(top));
+    const width = Math.ceil(Math.min(right, frame.width)) - x;
+    const height = Math.ceil(Math.min(bottom, frame.height)) - y;
+    const count = width * height;
+    if (!(width > 0 && height > 0 && count <= remaining)) return;
+    remaining -= count;
+    const ctx = createCanvas(width, height).getContext("2d");
+    const [e,f] = parent([0,0]), [a,b] = parent([1,0]), [c,d] = parent([0,1]);
+    ctx.transform(a-e, b-f, c-e, d-f, e-x, f-y);
+    ctx.translate(-frame.x, -frame.y);
+    const images = image ? new Map([[node.src, decodeEmbeddedImage(node.src).image]]) : undefined;
+    renderNodeToContext(ctx, doc, node.id, layout, 1, images);
+    const pixels = ctx.getImageData(0, 0, width, height).data;
+    const bits = Buffer.alloc(Math.ceil(count / 8));
+    let visible = 0;
+    for (let i=0; i<count; i++) {
+      if (!pixels[i*4+3]) continue;
+      bits[i>>3] |= 1 << (i & 7);
+      visible++;
+    }
+    if (visible !== count) return { x, y, width, height, bits: bits.toString("base64") };
+  };
+}
+
+function layoutBoxes(doc, rootId, layout, opaqueImages) {
   const frameBox = layout.get(rootId);
   if (!frameBox) return [];
   const boxes = [];
-  function visit(nodeId, depth) {
+  const coverage = pixelCoverage(doc, layout, frameBox, opaqueImages);
+  function visit(nodeId, depth, parent, clip, curvedClip) {
     const node = doc.nodes[nodeId];
-    if (!node || !node.visible) return;
     const box = layout.get(nodeId);
-    if (box && box.width > 0 && box.height > 0) {
-      const x = box.x - frameBox.x;
-      const y = box.y - frameBox.y;
-      if (
-        x + box.width > 0 &&
-        y + box.height > 0 &&
-        x < frameBox.width &&
-        y < frameBox.height
-      ) {
-        boxes.push({
-          id: node.id,
-          name: node.name || node.id,
-          type: node.type,
-          x: Math.round(x * 100) / 100,
-          y: Math.round(y * 100) / 100,
-          width: Math.round(box.width * 100) / 100,
-          height: Math.round(box.height * 100) / 100,
-          depth,
-        });
+    if (!node?.visible || !box || !clip.length) return;
+    const x = box.x - frameBox.x, y = box.y - frameBox.y;
+    const w=box.width,h=box.height;
+    const cx=x+w/2,cy=y+h/2;
+    const angle=node.rotation*Math.PI/180;
+    const c=Math.cos(angle), s=Math.sin(angle);
+    const transform=angle ? ([a,b])=>parent([cx+c*(a-cx)-s*(b-cy),cy+s*(a-cx)+c*(b-cy)]) : parent;
+    const polygon=crop([[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(transform),clip);
+    const area=polygon.reduce((sum,[a,b],i)=>{const [u,v]=polygon[(i+1)%polygon.length];return sum+a*v-b*u},0);
+    let childClip = curvedClip;
+    if (w>0 && h>0 && area>0.00001) {
+      const shape = localOutline(node,w,h);
+      let hit, path;
+      if (shape || curvedClip) {
+        if (shape) {
+          const [e,f]=transform([x,y]), [u,v]=transform([x+1,y]), [r,t]=transform([x,y+1]);
+          path=shape.transform({a:u-e,b:v-f,c:r-e,d:t-f,e,f});
+          path.op(curvedClip ?? boundary(clip),PathOp.Intersect);
+        } else {
+          path=boundary(polygon).op(curvedClip,PathOp.Intersect);
+        }
+        hit={d:path.toSVGString(),rule:path.getFillType()===FillType.EvenOdd?"evenodd":"nonzero"};
+        if(node.clipContent) childClip=path;
       }
+      if (!hit || hit.d) boxes.push({
+        hit,
+        coverage: coverage(node, parent, path, polygon),
+        id:node.id,name:node.name||node.id,type:node.type,
+        x:Math.round(x*100)/100,y:Math.round(y*100)/100,
+        width:Math.round(w*100)/100,height:Math.round(h*100)/100,depth,
+        polygon:polygon.map(point=>point.map(n=>Math.round(n*100)/100)),
+      });
     }
-    for (const childId of node.children ?? []) {
-      visit(childId, depth + 1);
-    }
+    for (const childId of node.children ?? [])
+      visit(childId,depth+1,transform,node.clipContent?polygon:clip,childClip);
   }
-  visit(rootId, 0);
+  const {width:w,height:h}=frameBox;
+  visit(rootId,0,p=>p,[[0,0],[w,0],[w,h],[0,h]]);
   return boxes;
 }
 
@@ -360,9 +502,27 @@ export function overviewView(doc) {
   };
 }
 
-export function render(doc) {
-  const { canvas, ctx, id, layout } = drawFrame(doc);
+// Inspect decoded sources only at save time. A single optional revision hint
+// keeps ordinary photo projects from decoding every image on each open.
+function opaqueSources(images) {
+  if (!images.size) return;
+  let budget = 4_194_304;
+  for (const image of images.values()) {
+    const { width, height } = image;
+    budget -= width * height;
+    if (budget < 0) return;
+    const ctx = createCanvas(width, height).getContext("2d");
+    ctx.drawImage(image, 0, 0);
+    const pixels = ctx.getImageData(0, 0, width, height).data;
+    for (let i=3; i<pixels.length; i+=4) if (pixels[i] !== 255) return;
+  }
+  return true;
+}
+
+export function render(doc, inspectImages = false) {
+  const { canvas, ctx, id, layout, images } = drawFrame(doc);
   return {
+    opaqueImages: inspectImages ? opaqueSources(images) : undefined,
     png: canvas.toBuffer("image/png"),
     svg: exportNodeToSvg(doc, id),
     audit: {
@@ -370,6 +530,16 @@ export function render(doc) {
       geometry: geometry(doc, layout, ctx),
     },
   };
+}
+
+export async function thumbnail(png) {
+  const img = await loadImage(png);
+  const scale = Math.min(1, 480 / img.width, 420 / img.height);
+  const width = Math.max(1, Math.round(img.width * scale));
+  const height = Math.max(1, Math.round(img.height * scale));
+  const canvas = createCanvas(width, height);
+  canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+  return canvas.toBuffer("image/png").toString("base64");
 }
 
 export async function sheet(items) {
