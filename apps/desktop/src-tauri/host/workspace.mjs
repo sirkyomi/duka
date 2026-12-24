@@ -13,7 +13,8 @@ import {
   readFileSync,
   readdirSync,
   mkdirSync,
-  cpSync,
+  copyFileSync,
+  chmodSync,
   renameSync,
   mkdtempSync,
   rmSync,
@@ -53,6 +54,19 @@ function completeCopy(seed, dest) {
     return false;
   }
 }
+function copyTree(src, dst) {
+  mkdirSync(dst, { recursive: true });
+  for (const name of readdirSync(src)) {
+    const from = join(src, name),
+      to = join(dst, name);
+    const item = lstatSync(from);
+    if (item.isDirectory()) copyTree(from, to);
+    else if (item.isFile()) {
+      copyFileSync(from, to);
+      if (process.platform !== "win32") chmodSync(to, item.mode & 0o777);
+    } else throw Error("Ungültiger Eintrag im Startpaket.");
+  }
+}
 function install(seed, shared) {
   const revision = read(join(seed, "revision")).trim();
   if (!/^[a-f0-9]{64}$/.test(revision)) throw Error("Ungültiges Startpaket.");
@@ -73,7 +87,7 @@ function install(seed, shared) {
     mkdirSync(join(shared, "releases"), { recursive: true });
     const pending = mkdtempSync(join(shared, "releases", ".install-"));
     try {
-      cpSync(seed, pending, { recursive: true });
+      copyTree(seed, pending);
       if (!completeCopy(seed, pending))
         throw Error("Startpaket unvollständig kopiert.");
       try {

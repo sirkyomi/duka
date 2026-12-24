@@ -187,7 +187,25 @@ async fn request(
         .map_err(|e| e.to_string())?
 }
 
+fn normalize_root(root: &std::path::Path) -> PathBuf {
+    #[cfg(windows)]
+    if let Some(raw) = root.to_str() {
+        if let Some(rest) = raw.strip_prefix(r"\\?\") {
+            let bytes = rest.as_bytes();
+            if bytes.len() >= 3
+                && bytes[0].is_ascii_alphabetic()
+                && bytes[1] == b':'
+                && (bytes[2] == b'\\' || bytes[2] == b'/')
+            {
+                return PathBuf::from(rest);
+            }
+        }
+    }
+    root.to_path_buf()
+}
+
 fn host_command(root: &std::path::Path, script: &str) -> Command {
+    let root = normalize_root(root);
     let runtime = if cfg!(windows) { "node.exe" } else { "node" };
     let mut command = Command::new(root.join("seed").join(runtime));
     #[cfg(windows)]
@@ -196,7 +214,7 @@ fn host_command(root: &std::path::Path, script: &str) -> Command {
         command.creation_flags(0x08000000);
     }
     command
-        .current_dir(root)
+        .current_dir(&root)
         .arg(root.join(script))
         .env_remove("NODE_OPTIONS")
         .env_remove("NODE_PATH");
@@ -220,4 +238,20 @@ fn main() {
         .invoke_handler(tauri::generate_handler![request, cancel, stamp])
         .run(context)
         .expect("Duka konnte nicht starten");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_root;
+    use std::path::Path;
+
+    #[test]
+    fn strips_windows_verbatim_drive_prefix() {
+        let input = Path::new(r"\\?\C:\Program Files\Duka Café");
+        let output = normalize_root(input);
+        #[cfg(windows)]
+        assert_eq!(output, Path::new(r"C:\Program Files\Duka Café"));
+        #[cfg(not(windows))]
+        assert_eq!(output, input);
+    }
 }

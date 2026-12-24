@@ -10,7 +10,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { inventory, signedRelease } from "../src-tauri/host/releases.mjs";
+import { inventory, launcher, signedRelease } from "../src-tauri/host/releases.mjs";
+import { execFileSync } from "node:child_process";
 import { generate, models } from "../src-tauri/host/opencode.mjs";
 function folder(t) {
   const dir = mkdtempSync(join(tmpdir(), "duka-components-"));
@@ -172,4 +173,40 @@ test("Claude refuses missing API credentials and unsupported CLI versions", asyn
   process.env.ANTHROPIC_API_KEY = "duka-local-test";
   process.env.DUKA_CLAUDE = process.execPath;
   assert.throws(() => models(), /isolierten Modus/);
+});
+
+test("managed CLI launcher runs under directories with spaces, umlauts and en-dashes", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "Duka Café – launcher "));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
+  const shared = join(root, "shared"),
+    engine = join(shared, "releases", "a".repeat(64));
+  mkdirSync(engine, { recursive: true });
+  const win = process.platform === "win32";
+  const runtime = join(engine, win ? "node.exe" : "node");
+  writeFileSync(runtime, readFileSync(process.execPath), { mode: 0o700 });
+  writeFileSync(
+    join(engine, "duka.mjs"),
+    "console.log(JSON.stringify({ ok: true, args: process.argv.slice(2) }));\n",
+  );
+  launcher(shared, engine);
+  const bin = join(shared, "bin");
+  const content = readFileSync(join(bin, win ? "duka.cmd" : "duka"), "utf8");
+  assert.ok(content.includes("a".repeat(64)));
+  const out = win
+    ? execFileSync(
+        join(process.env.SystemRoot, "System32", "cmd.exe"),
+        ["/d", "/c", "duka.cmd", "ping"],
+        {
+          cwd: root,
+          env: { SystemRoot: process.env.SystemRoot, PATH: bin },
+          encoding: "utf8",
+          windowsHide: true,
+        },
+      )
+    : execFileSync(join(bin, "duka"), ["ping"], {
+        cwd: root,
+        env: { PATH: "" },
+        encoding: "utf8",
+      });
+  assert.deepEqual(JSON.parse(out), { ok: true, args: ["ping"] });
 });

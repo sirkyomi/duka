@@ -9,7 +9,7 @@ import {
   mkdirSync,
   unlinkSync,
 } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 
 // Release directories must be immutable. Sign the manifest outside the app.
 export function inventory(root) {
@@ -115,10 +115,15 @@ export function launcher(shared, engine) {
     ? "@rem Duka managed CLI"
     : "#!/bin/sh\n# Duka managed CLI";
   const quoted = "'" + engine.replaceAll("'", "'\\''") + "'";
+  const rel = win ? relative(bin, engine) : "";
+  const winRoot =
+    win && rel && !isAbsolute(rel) && !/[^\x20-\x7e]/.test(rel)
+      ? "%~dp0" + rel.replaceAll("%", "%%")
+      : engine.replaceAll("%", "%%");
   const value = win
     ? marker +
       '\r\n@setlocal DisableDelayedExpansion\r\n@set "DUKA_ROOT=' +
-      engine.replaceAll("%", "%%") +
+      winRoot +
       '"\r\n@"%DUKA_ROOT%\\node.exe" "%DUKA_ROOT%\\duka.mjs" %*\r\n'
     : marker +
       "\nroot=" +

@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
-  cpSync,
+  copyFileSync,
+  chmodSync,
+  lstatSync,
+  readdirSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -62,6 +65,19 @@ function dpkg(...args) {
     },
   );
 }
+function copyTree(src, dst) {
+  mkdirSync(dst, { recursive: true });
+  for (const name of readdirSync(src)) {
+    const from = join(src, name),
+      to = join(dst, name);
+    const item = lstatSync(from);
+    if (item.isDirectory()) copyTree(from, to);
+    else if (item.isFile()) {
+      copyFileSync(from, to);
+      if (!win) chmodSync(to, item.mode & 0o777);
+    } else throw Error("Unexpected entry in package: " + name);
+  }
+}
 function install(path) {
   if (deb) {
     assert.equal(
@@ -75,7 +91,7 @@ function install(path) {
   }
   const { resource } = layout(resolve(path), process.platform, process.arch);
   for (const name of ["seed", "host"])
-    cpSync(join(resource, name), join(app, name), { recursive: true });
+    copyTree(join(resource, name), join(app, name));
   return readFileSync(join(app, "seed", "revision"), "utf8").trim();
 }
 function request(action) {
