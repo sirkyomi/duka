@@ -566,7 +566,7 @@ test("bundled Instrument Serif and Plus Jakarta Sans render in PNG, SVG, and ove
   assert.ok(embeddedMatch, "overview.html should embed the view SVG");
   const overviewSvg = Buffer.from(embeddedMatch[1], "base64").toString("utf8");
   assert.match(overviewSvg, /<path\b/, "overview.html SVG should contain outlined glyph paths");
-  assert.match(html, /--bg-chalk:#F7F7F5/, "overview.html should use the v6a light palette");
+  assert.match(html, /--bg-page:#f5f5f2/, "overview.html should use the unified Duka Studio palette");
   assert.match(html, /font-family:"IBM Plex Sans"/, "overview.html should embed IBM Plex Sans");
   assert.doesNotMatch(html, /font-family:Geist/, "overview.html should not embed Geist");
 });
@@ -649,9 +649,9 @@ test("static overview.html ships infinite canvas, dock, views panel, minimap and
   assert.match(html, /<\/main>\s*<output id="zoom-announcement"/);
   assert.match(html, /data-version="v2"/);
   assert.match(html, /data-version="v1"/);
-  assert.match(html, /--shadow-ambient:[^;]*#0F172A12/i);
-  assert.match(html, /--shadow-panel:[^;]*#0F172A1A/i);
-  assert.match(html, /--hairline-strong:#D1D5DB/i);
+  assert.match(html, /--shadow-ambient:[^;]*rgba\(20,\s*26,\s*22,\s*0\.08\)/i);
+  assert.match(html, /--shadow-panel:[^;]*rgba\(20,\s*26,\s*22,\s*0\.1\)/i);
+  assert.match(html, /--hairline-strong:#c4c8bf/i);
   assert.match(html, /default-src 'none'; img-src data:/);
   assert.doesNotMatch(html, /connect-src/);
   assert.doesNotMatch(html, /(?:src|href)="(?!data:)|url\(["']?(?:https?:|\/)/);

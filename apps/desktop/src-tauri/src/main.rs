@@ -68,14 +68,18 @@ fn run(
             .map(|paths| json!(paths))
             .map_err(|_| "Projektliste konnte nicht gespeichert werden.".into());
     }
+    let is_en = data["locale"].as_str() == Some("en");
     let mut folder = state.folder.lock().unwrap();
     let mut selected = folder.clone();
     let switching = matches!(action.as_str(), "open" | "create" | "reopen" | "recover");
     let mut recovery = state.recovery.lock().unwrap();
     if action == "recoveryList" {
-        *recovery = rfd::FileDialog::new()
-            .set_title("Ruhende Sicherung des Projektordners wählen")
-            .pick_folder();
+        let title = if is_en {
+            "Select a quiet backup of the project folder"
+        } else {
+            "Ruhende Sicherung des Projektordners wählen"
+        };
+        *recovery = rfd::FileDialog::new().set_title(title).pick_folder();
         if recovery.is_none() {
             return Ok(Value::Null);
         }
@@ -83,9 +87,19 @@ fn run(
         selected = Some(recent::resolve(&shared, recent_path()?)?);
     } else if switching {
         let title = if action == "open" {
-            "Duka-Projekt öffnen"
+            if is_en {
+                "Open Duka project"
+            } else {
+                "Duka-Projekt öffnen"
+            }
         } else if action == "recover" {
-            "Leeren Ordner außerhalb der Sicherung wählen"
+            if is_en {
+                "Choose an empty folder outside the backup"
+            } else {
+                "Leeren Ordner außerhalb der Sicherung wählen"
+            }
+        } else if is_en {
+            "Choose folder for new project"
         } else {
             "Ordner für neues Projekt wählen"
         };
@@ -97,10 +111,21 @@ fn run(
     let export_path = if action == "export" {
         let format = match data["format"].as_str() {
             Some(ext @ ("png" | "svg" | "html" | "jsx")) => ext,
-            _ => return Err("Unbekanntes Exportformat.".into()),
+            _ => {
+                return Err(if is_en {
+                    "Unknown export format.".into()
+                } else {
+                    "Unbekanntes Exportformat.".into()
+                })
+            }
+        };
+        let title = if is_en {
+            "Export screen"
+        } else {
+            "Screen exportieren"
         };
         let Some(mut path) = rfd::FileDialog::new()
-            .set_title("Screen exportieren")
+            .set_title(title)
             .add_filter(format.to_uppercase(), &[format])
             .set_file_name(format!(
                 "Duka-{}.{}",

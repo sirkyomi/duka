@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronRight, RefreshCw, Settings } from "lucide-react";
+import { useI18n } from "./i18n";
 import {
   ModelIcon,
   providerMeta,
@@ -41,6 +42,7 @@ export function ModelPicker({
   onRefresh,
   onOpenSettings,
 }: Props) {
+  const { t } = useI18n();
   const pickerRef = useRef<HTMLElement>(null);
   const rowRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const submenuRef = useRef<HTMLDivElement>(null);
@@ -134,17 +136,17 @@ export function ModelPicker({
     <section
       className="popup picker"
       ref={pickerRef}
-      aria-label="Modell auswählen"
+      aria-label={t("modelPicker.aria")}
       onMouseLeave={() => setHoveredModel(null)}
     >
       <div className="picker-head">
-        <span>Modell</span>
+        <span>{t("modelPicker.title")}</span>
         <div className="picker-head-actions">
           <button
             type="button"
             className="picker-icon-btn"
-            title="Modelle aktualisieren"
-            aria-label="Modelle aktualisieren"
+            title={t("modelPicker.refresh")}
+            aria-label={t("modelPicker.refresh")}
             disabled={busy || refreshing || !hasEnabled}
             onClick={onRefresh}
           >
@@ -156,12 +158,9 @@ export function ModelPicker({
       <div className="picker-list">
         {visibleGroups.length === 0 ? (
           <div className="picker-empty">
-            <p>
-              Kein Anbieter aktiv. Aktiviere und melde mindestens einen Anbieter
-              in den Einstellungen an.
-            </p>
+            <p>{t("modelPicker.empty")}</p>
             <button type="button" onClick={onOpenSettings}>
-              Einstellungen öffnen
+              {t("common.openSettings")}
             </button>
           </div>
         ) : (
@@ -244,10 +243,10 @@ export function ModelPicker({
           className={`effort-submenu${hoveredModel.flipLeft ? " flip-left" : ""}`}
           style={{ top: hoveredModel.top }}
           role="menu"
-          aria-label="Denkaufwand"
+          aria-label={t("effort.label")}
           onKeyDown={handleSubmenuKeyDown}
         >
-          <div className="picker-subheading">Denkaufwand</div>
+          <div className="picker-subheading">{t("effort.label")}</div>
           {hoveredModel.model.efforts.map((e) => {
             const isSelected =
               activeProvider === hoveredModel.provider &&
@@ -276,7 +275,7 @@ export function ModelPicker({
       <div className="picker-footer">
         <button type="button" onClick={onOpenSettings}>
           <Settings />
-          Anbieter verwalten
+          {t("modelPicker.manageProviders")}
         </button>
       </div>
     </section>

@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { useI18n } from "./i18n";
 import type {
   CanvasScreenInfo,
   ScreenCompareState,
@@ -45,6 +46,7 @@ export function VersionPopover({
   onRequestApprove: (screenId: string, version: number) => void;
   onRequestRestore: (screenId: string, version: number) => void;
 }) {
+  const { t } = useI18n();
   const versions = Array.from(
     { length: screen.version },
     (_, i) => screen.version - i,
@@ -52,7 +54,7 @@ export function VersionPopover({
   return (
     <section
       className="popup version-popover"
-      aria-label={`Versionen von ${screen.name}`}
+      aria-label={t("compare.versionsAria", { name: screen.name })}
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
     >
@@ -61,18 +63,20 @@ export function VersionPopover({
           <button
             type="button"
             className="version-popover-action"
+            data-action="slider"
             onClick={() => onStartSlider(screen.id)}
           >
             <SlidersHorizontal />
-            <span>Slider-Vergleich</span>
+            <span>{t("compare.sliderAction")}</span>
           </button>
           <button
             type="button"
             className="version-popover-action"
+            data-action="sbs"
             onClick={() => onStartSideBySide(screen.id)}
           >
             <Columns2 />
-            <span>Nebeneinander vergleichen</span>
+            <span>{t("compare.sideBySideAction")}</span>
           </button>
           <hr className="menu-divider" />
         </>
@@ -95,15 +99,15 @@ export function VersionPopover({
                 aria-pressed={isSelected}
                 onClick={() => onInspectVersion(screen.id, isLatest ? null : v)}
               >
-                <span>Version {v}</span>
+                <span>{t("common.version", { version: v })}</span>
                 {isApproved && (
                   <small className="version-badge approved">
                     <Check />
-                    Freigegeben
+                    {t("common.approved")}
                   </small>
                 )}
                 {!isApproved && isLatest && (
-                  <small className="version-badge">Aktuell</small>
+                  <small className="version-badge">{t("common.latest")}</small>
                 )}
               </button>
               <div className="version-popover-icons">
@@ -111,8 +115,8 @@ export function VersionPopover({
                   <button
                     type="button"
                     className="version-mini-btn"
-                    title={`Version ${v} freigeben`}
-                    aria-label={`Version ${v} freigeben`}
+                    title={t("compare.approveVersionAria", { version: v })}
+                    aria-label={t("compare.approveVersionAria", { version: v })}
                     onClick={(e) => {
                       e.stopPropagation();
                       onRequestApprove(screen.id, v);
@@ -125,8 +129,8 @@ export function VersionPopover({
                   <button
                     type="button"
                     className="version-mini-btn"
-                    title={`Version ${v} wiederherstellen`}
-                    aria-label={`Version ${v} wiederherstellen`}
+                    title={t("compare.restoreVersionAria", { version: v })}
+                    aria-label={t("compare.restoreVersionAria", { version: v })}
                     onClick={(e) => {
                       e.stopPropagation();
                       onRequestRestore(screen.id, v);
@@ -161,6 +165,7 @@ function CompareVersionDropdown({
   onClose: () => void;
   onSelect: (version: number) => void;
 }) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -196,7 +201,7 @@ function CompareVersionDropdown({
         aria-label={label}
         onClick={onToggle}
       >
-        <span>V{value}</span>
+        <span>{t("common.versionShort", { version: value })}</span>
         <ChevronDown className="compare-dropdown-chevron" />
       </button>
       {open && (
@@ -224,16 +229,16 @@ function CompareVersionDropdown({
                 }}
               >
                 <span className="compare-dropdown-option-label">
-                  Version {v}
+                  {t("common.version", { version: v })}
                 </span>
                 {isApproved && (
                   <small className="version-badge approved">
                     <Check />
-                    Freigegeben
+                    {t("common.approved")}
                   </small>
                 )}
                 {!isApproved && isLatest && (
-                  <small className="version-badge">Aktuell</small>
+                  <small className="version-badge">{t("common.latest")}</small>
                 )}
                 <span className="compare-dropdown-check-slot">
                   {isSelected && <Check className="compare-dropdown-check" />}
@@ -272,6 +277,7 @@ export function SliderCompareArt({
   onSwitchToSideBySide: () => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const surfaceRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -322,7 +328,7 @@ export function SliderCompareArt({
         </span>
         <div className="compare-selects">
           <CompareVersionDropdown
-            label="Linke Version"
+            label={t("compare.leftVersion")}
             value={compare.leftVersion}
             screen={screen}
             open={openSelect === "left"}
@@ -337,8 +343,8 @@ export function SliderCompareArt({
           <button
             type="button"
             className="compare-swap-btn"
-            title="Versionen tauschen"
-            aria-label="Versionen tauschen"
+            title={t("compare.swapVersions")}
+            aria-label={t("compare.swapVersions")}
             onClick={() => {
               setOpenSelect(null);
               onChangeVersions(compare.rightVersion, compare.leftVersion);
@@ -347,7 +353,7 @@ export function SliderCompareArt({
             <ArrowLeftRight />
           </button>
           <CompareVersionDropdown
-            label="Rechte Version"
+            label={t("compare.rightVersion")}
             value={compare.rightVersion}
             screen={screen}
             open={openSelect === "right"}
@@ -365,27 +371,27 @@ export function SliderCompareArt({
             type="button"
             role="tab"
             aria-selected={true}
-            title="Slider-Vergleich"
+            title={t("compare.sliderAction")}
           >
             <SlidersHorizontal />
-            <span>Slider</span>
+            <span>{t("compare.sliderShort")}</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={false}
-            title="Nebeneinander vergleichen"
+            title={t("compare.sideBySideAction")}
             onClick={onSwitchToSideBySide}
           >
             <Columns2 />
-            <span>Nebeneinander</span>
+            <span>{t("compare.sideBySideShort")}</span>
           </button>
         </div>
         <button
           type="button"
           className="compare-close-btn"
-          title="Vergleich beenden"
-          aria-label="Vergleich beenden"
+          title={t("compare.closeCompare")}
+          aria-label={t("compare.closeCompare")}
           onClick={onClose}
         >
           <X />
@@ -432,7 +438,7 @@ export function SliderCompareArt({
             transform: compare.sliderPos < 14 ? "translateY(-4px)" : "translateY(0)",
           }}
         >
-          Version {compare.leftVersion}
+          {t("common.version", { version: compare.leftVersion })}
         </span>
         <span
           className="compare-corner-badge right"
@@ -441,13 +447,13 @@ export function SliderCompareArt({
             transform: compare.sliderPos > 86 ? "translateY(-4px)" : "translateY(0)",
           }}
         >
-          Version {compare.rightVersion}
+          {t("common.version", { version: compare.rightVersion })}
         </span>
 
         {loading && (!leftMedia || !rightMedia) && (
           <div className="compare-loading-overlay">
             <Loader2 className="spin" />
-            <span>Version wird geladen …</span>
+            <span>{t("compare.loadingVersion")}</span>
           </div>
         )}
 
@@ -460,7 +466,7 @@ export function SliderCompareArt({
             className="compare-divider-handle"
             role="slider"
             tabIndex={0}
-            aria-label="Versionsvergleich verschieben"
+            aria-label={t("compare.sliderHandleAria")}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(compare.sliderPos)}
@@ -513,6 +519,7 @@ export function SideBySideCompareArt({
   onRequestApprove: (version: number) => void;
   onRequestRestore: (version: number) => void;
 }) {
+  const { t } = useI18n();
   const allVersions = Array.from({ length: screen.version }, (_, i) => i + 1);
   const activeVersions = [...compare.versions].sort((a, b) => a - b);
 
@@ -543,13 +550,13 @@ export function SideBySideCompareArt({
                 title={
                   active
                     ? cantRemove
-                      ? "Mindestens zwei Versionen erforderlich"
-                      : `Version ${v} ausblenden`
-                    : `Version ${v} hinzufügen`
+                      ? t("compare.minTwoVersions")
+                      : t("compare.hideVersion", { version: v })
+                    : t("compare.addVersion", { version: v })
                 }
                 onClick={() => onToggleVersion(v)}
               >
-                V{v}
+                {t("common.versionShort", { version: v })}
               </button>
             );
           })}
@@ -559,27 +566,27 @@ export function SideBySideCompareArt({
             type="button"
             role="tab"
             aria-selected={false}
-            title="Slider-Vergleich"
+            title={t("compare.sliderAction")}
             onClick={onSwitchToSlider}
           >
             <SlidersHorizontal />
-            <span>Slider</span>
+            <span>{t("compare.sliderShort")}</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={true}
-            title="Nebeneinander vergleichen"
+            title={t("compare.sideBySideAction")}
           >
             <Columns2 />
-            <span>Nebeneinander</span>
+            <span>{t("compare.sideBySideShort")}</span>
           </button>
         </div>
         <button
           type="button"
           className="compare-close-btn"
-          title="Vergleich beenden"
-          aria-label="Vergleich beenden"
+          title={t("compare.closeCompare")}
+          aria-label={t("compare.closeCompare")}
           onClick={onClose}
         >
           <X />
@@ -598,23 +605,23 @@ export function SideBySideCompareArt({
                 className="compare-sbs-card-head"
                 onPointerDown={(e) => e.stopPropagation()}
               >
-                <b>Version {v}</b>
+                <b>{t("common.version", { version: v })}</b>
                 {isApproved && (
                   <small className="version-badge approved">
                     <Check />
-                    Freigegeben
+                    {t("common.approved")}
                   </small>
                 )}
                 {!isApproved && isLatest && (
-                  <small className="version-badge">Aktuell</small>
+                  <small className="version-badge">{t("common.latest")}</small>
                 )}
                 <div className="spacer" />
                 {!isApproved && (
                   <button
                     type="button"
                     className="version-mini-btn"
-                    title={`Version ${v} freigeben`}
-                    aria-label={`Version ${v} freigeben`}
+                    title={t("compare.approveVersionAria", { version: v })}
+                    aria-label={t("compare.approveVersionAria", { version: v })}
                     onClick={() => onRequestApprove(v)}
                   >
                     <Check />
@@ -624,8 +631,8 @@ export function SideBySideCompareArt({
                   <button
                     type="button"
                     className="version-mini-btn"
-                    title={`Version ${v} wiederherstellen`}
-                    aria-label={`Version ${v} wiederherstellen`}
+                    title={t("compare.restoreVersionAria", { version: v })}
+                    aria-label={t("compare.restoreVersionAria", { version: v })}
                     onClick={() => onRequestRestore(v)}
                   >
                     <RotateCcw />
@@ -640,16 +647,16 @@ export function SideBySideCompareArt({
                   <img
                     draggable={false}
                     src={mediaSrc(media)}
-                    alt={`${screen.name} · Version ${v}`}
+                    alt={`${screen.name} · ${t("common.version", { version: v })}`}
                   />
                 ) : isLoading ? (
                   <div className="compare-loading-overlay">
                     <Loader2 className="spin" />
-                    <span>Lädt …</span>
+                    <span>{t("common.loading")}</span>
                   </div>
                 ) : (
                   <div className="compare-loading-overlay">
-                    <span>Keine Vorschau</span>
+                    <span>{t("compare.noPreview")}</span>
                   </div>
                 )}
               </div>

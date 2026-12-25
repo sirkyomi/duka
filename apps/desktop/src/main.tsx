@@ -52,6 +52,11 @@ import type { DukaDocument, DukaOperation, DukaTokens } from "@duka/schema";
 import mark from "../mark.svg";
 import "./style.css";
 
+import {
+  I18nProvider,
+  useI18n,
+  type TranslationKey,
+} from "./i18n";
 import { Inspector, type Box } from "./Inspector";
 import { LiveCanvas, StreamDraftPlaceholder } from "./LiveCanvas";
 import {
@@ -228,23 +233,22 @@ function createInitialProviderStates(): Record<Provider, ProviderState> {
 }
 
 type Menu = "models" | "project" | "context" | "export" | "screens" | null;
-const labels: Record<string, string> = {
-  auto: "Auto",
-  minimal: "Minimal",
-  low: "Niedrig",
-  medium: "Mittel",
-  high: "Hoch",
-  xhigh: "Sehr hoch",
-  none: "Aus",
+const effortLabelKeys: Record<string, TranslationKey> = {
+  auto: "effort.auto",
+  minimal: "effort.minimal",
+  low: "effort.low",
+  medium: "effort.medium",
+  high: "effort.high",
+  xhigh: "effort.xhigh",
+  none: "effort.none",
 };
-const effortLabel = (e: string) => labels[e] || e;
-function request<T>(
+function invokeRequest<T>(
   action: string,
   data: object = {},
   status = (s: string) => {},
+  desktopError = "Please launch Duka as a desktop app.",
 ) {
-  if (!isTauri())
-    return Promise.reject(new Error("Bitte Duka als Desktop-App starten."));
+  if (!isTauri()) return Promise.reject(new Error(desktopError));
   const progress = new Channel<string>();
   progress.onmessage = status;
   return invoke<T>("request", { action, data, progress });
@@ -283,6 +287,20 @@ function containsPoint(b: Box, x: number, y: number) {
   });
 }
 function App() {
+  const { t, meta, localizeStatus } = useI18n();
+  const effortLabel = (e: string) =>
+    effortLabelKeys[e] ? t(effortLabelKeys[e]) : e;
+  const request = <T,>(
+    action: string,
+    data: object = {},
+    status = (s: string) => {},
+  ) =>
+    invokeRequest<T>(
+      action,
+      { ...data, locale: meta.code, languageName: meta.llmLanguageName },
+      (raw) => status(raw.startsWith("\u001e") ? raw : localizeStatus(raw)),
+      t("error.desktopRequired"),
+    );
   const [project, setProject] = useState<Project>();
   const [adaptive, setAdaptive] = useState<boolean>(() =>
     loadBoolPref(ADAPTIVE_EXPORT_KEY, false),
@@ -350,6 +368,15 @@ function App() {
     setMenu(null);
     setSettingsTab(tab);
     settingsDialog.current?.showModal();
+    if (
+      tab === "system" &&
+      isTauri() &&
+      !systemLoading &&
+      !installingSystem &&
+      !active.current
+    ) {
+      void refreshSystemStatus();
+    }
   };
   const launchWizard = () => {
     setMenu(null);
@@ -372,7 +399,7 @@ function App() {
   async function pickBackup() {
     if (active.current) return;
     active.current = true;
-    setBusy("Sicherung wird gelesen …");
+    setBusy(t("busy.readingBackup"));
     setRescueError("");
     try {
       const result = await request<typeof backup | null>("recoveryList");
@@ -702,7 +729,7 @@ function App() {
       .then((paths) => {
         if (!recentChanged.current && Array.isArray(paths)) setRecent(paths);
       })
-      .catch(() => setError("Projektliste konnte nicht geladen werden."));
+      .catch(() => setError(t("error.recentLoadFailed")));
   }, []);
   async function forget(recentPath: string) {
     if (active.current) return;
@@ -1022,7 +1049,7 @@ function App() {
     const proj = projectRef.current;
     if (!proj || active.current) return;
     active.current = true;
-    setBusy("Version wird geladen …");
+    setBusy(t("busy.loadingVersion"));
     void request<VersionPreviewData>("versionPreview", {
       id: screenId,
       revision: proj.revision,
@@ -1046,7 +1073,7 @@ function App() {
   async function travel(action: "undo" | "redo") {
     if (active.current || !view || !project || !current?.[action]) return;
     active.current = true;
-    setBusy("Version wird geladen …");
+    setBusy(t("busy.loadingVersion"));
     setError("");
     setMenu(null);
     setVersionPopoverScreenId(null);
@@ -1122,7 +1149,7 @@ function App() {
   async function changeStyle(changes: Record<string, string | number>) {
     if (!project || !view || !selection || active.current) return;
     active.current = true;
-    setBusy("Änderungen werden gespeichert …");
+    setBusy(t("busy.savingChanges"));
     setError("");
     try {
       const updated = await request<Project>("changeStyle", {
@@ -1270,7 +1297,7 @@ function App() {
           ...prev[target],
           status: "error",
           models: [],
-          error: "Bitte Duka als Desktop-App starten.",
+          error: t("error.desktopRequired"),
         },
       }));
       return;
@@ -1289,7 +1316,7 @@ function App() {
         { provider: target, confirmed: false, install: false },
         opts?.silent ? () => {} : setBusy,
       );
-      if (!list.length) throw Error("Keine Modelle gefunden.");
+      if (!list.length) throw Error(t("error.noModelsFound"));
       setProviderStates((prev) => ({
         ...prev,
         [target]: {
@@ -1357,7 +1384,7 @@ function App() {
   async function loginProviderAction(target: Provider, install = false) {
     if (active.current) return;
     active.current = true;
-    setBusy(target + " wird angemeldet …");
+    setBusy(t("busy.signingIn", { provider: target }));
     setError("");
     setProviderStates((prev) => ({
       ...prev,
@@ -1374,7 +1401,7 @@ function App() {
         { provider: target, confirmed: true, install },
         setBusy,
       );
-      if (!list.length) throw Error("Keine Modelle gefunden.");
+      if (!list.length) throw Error(t("error.noModelsFound"));
       setProviderStates((prev) => {
         const next = {
           ...prev,
@@ -1531,8 +1558,8 @@ function App() {
         showToast(
           "success",
           installGlobalSkill
-            ? "Engine, CLI und globaler Skill sind bereit."
-            : "Engine und CLI wurden eingerichtet.",
+            ? t("toast.systemReadyGlobal")
+            : t("toast.systemReady"),
         );
       return true;
     } catch (e) {
@@ -1614,8 +1641,8 @@ function App() {
       setMenu(null);
       setBusy(
         action === "generate"
-          ? provider + " startet …"
-          : "Projekt wird geladen …",
+          ? t("busy.startingProvider", { provider })
+          : t("busy.loadingProject"),
       );
       setError("");
     }
@@ -1878,9 +1905,7 @@ function App() {
         next.revision !== project?.revision &&
         document.querySelector(".style-form")
       ) {
-        setError(
-          "Projekt extern geändert. Kopiere offene Eingaben und schließe die Bearbeitung zum Aktualisieren.",
-        );
+        setError(t("error.externalChange"));
         return;
       }
       const changed = ["open", "create", "reopen", "recover"].includes(action);
@@ -2150,7 +2175,7 @@ function App() {
     }
     const number = nextRegionNumber(contextItemsRef.current);
     const tokenId = `reg:${++regionSeqRef.current}`;
-    const label = `Bereich ${number}`;
+    const label = t("canvas.regionLabel", { number });
     const item: RegionContextItem = {
       kind: "region",
       tokenId,
@@ -2178,7 +2203,7 @@ function App() {
     const text = document.createElement("span");
     text.textContent = label;
     token.append(text);
-    token.title = `${label} (${Math.round(region.width)} × ${Math.round(region.height)} px) – Kontext entfernen`;
+    token.title = `${label} (${Math.round(region.width)} × ${Math.round(region.height)} px) – ${t("canvas.removeContextTitle")}`;
     token.onclick = () => removeContextItem(tokenId);
     insertTokenNode(token);
   }
@@ -2190,11 +2215,11 @@ function App() {
       files.length + editor.current.querySelectorAll(".reference").length >
       4
     ) {
-      setError("Maximal vier Referenzbilder pro Nachricht.");
+      setError(t("error.maxReferences"));
       return;
     }
     active.current = true;
-    setBusy("Bilder werden geprüft …");
+    setBusy(t("busy.checkingImages"));
     try {
       const sources = await Promise.all(
         files.map(async (file) => {
@@ -2202,21 +2227,18 @@ function App() {
             !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
             file.size > 1024 * 1024
           )
-            throw Error(
-              "PNG, JPEG oder WebP mit höchstens 1 MB pro Bild verwenden.",
-            );
+            throw Error(t("error.invalidImage"));
           const url = await new Promise<string>((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(String(reader.result));
-            reader.onerror = () =>
-              reject(Error("Bild konnte nicht geladen werden."));
+            reader.onerror = () => reject(Error(t("error.imageLoadFailed")));
             reader.readAsDataURL(file);
           });
           const image = new Image();
           image.src = url;
           await image.decode();
           if (Math.max(image.naturalWidth, image.naturalHeight) > 4096)
-            throw Error("Maximal 4096 Pixel pro Seite.");
+            throw Error(t("error.imageTooLarge"));
           return url;
         }),
       );
@@ -2260,7 +2282,7 @@ function App() {
           : [...prev, { kind: "element", tokenId, boxId: id, label: name }],
       );
     }
-    token.title = "Kontext entfernen";
+    token.title = t("canvas.removeContextTitle");
     insertTokenNode(token);
   }
   function dispatchGeneration(
@@ -2284,7 +2306,7 @@ function App() {
       modelName: model?.name,
       startedAt,
       phase: "preparing",
-      statusLabel: provider + " startet …",
+      statusLabel: t("busy.startingProvider", { provider }),
       thinking: "",
       opsCount: 0,
     });
@@ -2311,15 +2333,15 @@ function App() {
       const extractedImages: string[] = [];
       const refTotal = copy.querySelectorAll(".token.reference").length;
       let regionImageSlots = Math.max(0, 4 - refTotal);
-      for (const t of copy.querySelectorAll<HTMLElement>(".token")) {
-        if (t.classList.contains("region")) {
-          const tokenId = t.dataset.tokenId;
+      for (const tokenEl of copy.querySelectorAll<HTMLElement>(".token")) {
+        if (tokenEl.classList.contains("region")) {
+          const tokenId = tokenEl.dataset.tokenId;
           const reg = contextItemsRef.current.find(
             (item): item is RegionContextItem =>
               item.kind === "region" && item.tokenId === tokenId,
           );
           if (!reg) {
-            t.remove();
+            tokenEl.remove();
             continue;
           }
           let imageNumber: number | undefined;
@@ -2328,20 +2350,27 @@ function App() {
             imageNumber = extractedImages.length;
             regionImageSlots -= 1;
           }
-          t.replaceWith(formatRegionPromptToken(reg, imageNumber));
+          tokenEl.replaceWith(
+            formatRegionPromptToken(reg, imageNumber, {
+              elementsLabel: t("canvas.regionTokenElements"),
+              imageLabel: t("canvas.regionTokenImage"),
+            }),
+          );
           continue;
         }
-        const image = t.querySelector("img");
+        const image = tokenEl.querySelector("img");
         if (image) {
           extractedImages.push(image.src);
-          t.replaceWith("[Referenzbild " + extractedImages.length + "]");
+          tokenEl.replaceWith(
+            `[${t("canvas.referenceToken", { index: extractedImages.length })}]`,
+          );
           continue;
         }
-        if (!view?.boxes.some((b) => b.id === t.dataset.id)) {
-          setError("Die Auswahl ist veraltet. Bitte erneut auswählen.");
+        if (!view?.boxes.some((b) => b.id === tokenEl.dataset.id)) {
+          setError(t("error.staleSelection"));
           return;
         }
-        t.replaceWith("[" + t.textContent + " #" + t.dataset.id + "]");
+        tokenEl.replaceWith("[" + tokenEl.textContent + " #" + tokenEl.dataset.id + "]");
       }
       copy.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
       prompt = copy.textContent?.trim();
@@ -2367,7 +2396,7 @@ function App() {
       }}
     >
       <Plus />
-      Neuer Screen
+      {t("composer.newScreenBtn")}
     </button>
   );
   async function exportScreen(
@@ -2378,7 +2407,7 @@ function App() {
     if (!project || !view || active.current) return;
     active.current = true;
     setMenu(null);
-    setBusy("Export wird vorbereitet …");
+    setBusy(t("busy.preparingExport"));
     setError("");
     try {
       const name = await request<string | null>("export", {
@@ -2390,7 +2419,7 @@ function App() {
         version,
         approved,
       });
-      if (name) showToast("success", "Gespeichert als " + name);
+      if (name) showToast("success", t("toast.savedAs", { name }));
     } catch (e) {
       setError(String(e));
     } finally {
@@ -2402,11 +2431,11 @@ function App() {
     <>
       <button onClick={() => load("open")}>
         <FolderOpen />
-        Projekt öffnen
+        {t("welcome.openProject")}
       </button>
       <button onClick={() => load("create")}>
         <Plus />
-        Neues Projekt
+        {t("welcome.newProject")}
       </button>
     </>
   );
@@ -2416,8 +2445,8 @@ function App() {
       .slice(0, limit);
     if (!rows.length) return null;
   return (
-      <section className="recents" aria-label="Zuletzt geöffnet">
-        <h3>Zuletzt geöffnet</h3>
+      <section className="recents" aria-label={t("recents.title")}>
+        <h3>{t("recents.title")}</h3>
         {rows.map((path) => {
           const parts = path.split(/[\\/]/);
           const name = parts.pop() || path;
@@ -2437,8 +2466,8 @@ function App() {
                 </span>
               </button>
               <button
-                title="Aus Liste entfernen"
-                aria-label={name + " aus Liste entfernen"}
+                title={t("recents.removeTitle")}
+                aria-label={t("recents.removeAria", { name })}
                 disabled={!!busy}
                 onClick={() => forget(path)}
               >
@@ -2464,7 +2493,7 @@ function App() {
       {newScreen && (
         <button
           className="new-screen"
-          title="Abbrechen und aktuellen Screen bearbeiten"
+          title={t("composer.newScreenCancel")}
           disabled={!!busy}
           onClick={() => {
             setNewScreen(false);
@@ -2472,21 +2501,21 @@ function App() {
           }}
         >
           <Monitor />
-          <span>Neuer Screen · Vorlage „{current?.name}“</span>
+          <span>
+            {t("composer.newScreenBanner", { name: current?.name ?? "" })}
+          </span>
           <X />
         </button>
       )}
       <div
         role="textbox"
         spellCheck={false}
-        aria-label="Designwunsch"
+        aria-label={t("composer.promptAria")}
         ref={editor}
         contentEditable={!busy}
         className="editor"
         data-placeholder={
-          newScreen
-            ? "Beschreibe den neuen Screen …"
-            : "Beschreibe deinen Entwurf …"
+          newScreen ? t("composer.placeholderNew") : t("composer.placeholder")
         }
         onPaste={(e) => {
           e.preventDefault();
@@ -2512,15 +2541,15 @@ function App() {
       <footer>
         <button
           className="trigger"
-          title="Kontext hinzufügen"
-          aria-label="Kontext hinzufügen"
+          title={t("composer.addContext")}
+          aria-label={t("composer.addContext")}
           onClick={() => toggle("context")}
         >
           <Plus />
         </button>
         <button
-          title="Referenzbild hinzufügen"
-          aria-label="Referenzbild hinzufügen"
+          title={t("composer.addReference")}
+          aria-label={t("composer.addReference")}
           disabled={!!busy}
           onClick={() => picker.current?.click()}
         >
@@ -2558,7 +2587,7 @@ function App() {
           ) : (
             <>
               <Settings className="chevron" />
-              <span>Anbieter einrichten</span>
+              <span>{t("header.setupProviders")}</span>
             </>
           )}
         </button>
@@ -2566,7 +2595,7 @@ function App() {
         <button
           className="send"
           disabled={!!busy && !working}
-          aria-label={working ? "Abbrechen" : "Senden"}
+          aria-label={working ? t("composer.stop") : t("composer.send")}
           onClick={() => (working ? invoke("cancel") : submit())}
         >
           {working ? <Square /> : <ArrowUp />}
@@ -2577,12 +2606,12 @@ function App() {
           {newScreenAction}
           <button disabled={!!busy} onClick={() => picker.current?.click()}>
             <ImagePlus />
-            Referenzbild hinzufügen
+            {t("composer.addReference")}
           </button>
           <b>
-            <Focus /> Element einfügen
+            <Focus /> {t("composer.insertElement")}
           </b>
-          {layers || <p>Noch keine Elemente.</p>}
+          {layers || <p>{t("composer.noElements")}</p>}
         </section>
       )}
       {menu === "models" && (
@@ -2652,7 +2681,7 @@ function App() {
         <button
           type="button"
           className="brand-btn"
-          title={project ? "Zur Startseite" : "Duka"}
+          title={project ? t("header.goHome") : "Duka"}
           onClick={() => {
             if (project && !busy) goHome();
           }}
@@ -2669,16 +2698,16 @@ function App() {
             onClick={() => toggle("project")}
           >
             <FolderOpen className="header-pill-icon" />
-            <span>{project?.name || "Projekte"}</span>
+            <span>{project?.name || t("header.projects")}</span>
             <ChevronDown />
           </button>
           {menu === "project" && (
-            <section className="popup projects" aria-label="Projektmenü">
+            <section className="popup projects" aria-label={t("header.projectMenuAria")}>
               {projects}
               {project && (
                 <button type="button" onClick={() => load("refresh")}>
                   <RefreshCw />
-                  Neu laden
+                  {t("header.reload")}
                 </button>
               )}
               <hr className="menu-divider" />
@@ -2694,7 +2723,7 @@ function App() {
                 }}
               >
                 <ArchiveRestore />
-                Screen retten …
+                {t("header.rescue")}
               </button>
               {recentList(6)}
             </section>
@@ -2713,19 +2742,21 @@ function App() {
               >
                 <Monitor className="header-pill-icon" />
                 <span className="header-screen-name">
-                  {current?.name ?? "Screen"}
+                  {current?.name ?? t("header.screenFallback")}
                 </span>
                 {current && (
-                  <small className="header-ver-tag">V{current.version}</small>
+                  <small className="header-ver-tag">
+                    {t("common.versionShort", { version: current.version })}
+                  </small>
                 )}
                 <ChevronDown />
               </button>
               {menu === "screens" && (
                 <section
                   className="popup header-screens-menu"
-                  aria-label="Screens wechseln"
+                  aria-label={t("header.switchScreensAria")}
                 >
-                  <h3>Screens ({project.screens.length})</h3>
+                  <h3>{t("header.screensCount", { count: project.screens.length })}</h3>
                   {project.screens.map((s) => {
                     const isActive = s.id === project.id;
                     return (
@@ -2741,7 +2772,9 @@ function App() {
                       >
                         <Monitor />
                         <span className="menu-row-label">{s.name}</span>
-                        <small className="header-ver-tag">V{s.version}</small>
+                        <small className="header-ver-tag">
+                          {t("common.versionShort", { version: s.version })}
+                        </small>
                         {s.approved !== null && (
                           <CheckCircle2 className="menu-approved-icon" />
                         )}
@@ -2769,24 +2802,25 @@ function App() {
               }}
             >
               <Download />
-              <span>Exportieren</span>
+              <span>{t("header.export")}</span>
             </button>
             {menu === "export" && (
               <section
                 className="popup export-popover"
-                aria-label="Screen exportieren"
+                aria-label={t("header.exportAria")}
               >
                 <div className="export-popover-head">
-                  <b>Exportieren</b>
+                  <b>{t("header.export")}</b>
                   <span>
-                    {current?.name} · V{exportVersion}
+                    {current?.name} ·{" "}
+                    {t("common.versionShort", { version: exportVersion })}
                   </span>
                 </div>
                 {current?.approved && current.approved !== view.version && (
                   <div
                     className="export-target-tabs"
                     role="tablist"
-                    aria-label="Exportversion"
+                    aria-label={t("header.exportVersionAria")}
                   >
                     <button
                       type="button"
@@ -2795,7 +2829,7 @@ function App() {
                       className={exportTarget === "current" ? "is-active" : ""}
                       onClick={() => setExportTarget("current")}
                     >
-                      Aktuell (V{view.version})
+                      {t("header.exportCurrent", { version: view.version })}
                     </button>
                     <button
                       type="button"
@@ -2804,17 +2838,19 @@ function App() {
                       className={exportTarget === "approved" ? "is-active" : ""}
                       onClick={() => setExportTarget("approved")}
                     >
-                      Freigabe (V{current.approved})
+                      {t("header.exportApproved", {
+                        version: current.approved,
+                      })}
                     </button>
                   </div>
                 )}
                 <div className="export-format-grid">
                   {(
                     [
-                      ["png", "PNG", "Rasterbild"],
-                      ["svg", "SVG", "Vektorgrafik"],
-                      ["html", "HTML", "Web-Vorschau"],
-                      ["jsx", "JSX", "React-Komponente"],
+                      ["png", "PNG", t("header.format.png")],
+                      ["svg", "SVG", t("header.format.svg")],
+                      ["html", "HTML", t("header.format.html")],
+                      ["jsx", "JSX", t("header.format.jsx")],
                     ] as const
                   ).map(([format, label, desc]) => (
                     <button
@@ -2833,14 +2869,14 @@ function App() {
                 </div>
                 <label
                   className="export-width"
-                  title="Automatische Layouts passen sich an. Feste Entwürfe werden proportional verkleinert."
+                  title={t("header.adaptiveTitle")}
                 >
                   <input
                     type="checkbox"
                     checked={adaptive}
                     onChange={(e) => setAdaptive(e.target.checked)}
                   />
-                  <span>HTML &amp; JSX an Breite anpassen</span>
+                  <span>{t("header.adaptiveLabel")}</span>
                 </label>
               </section>
             )}
@@ -2856,7 +2892,7 @@ function App() {
                 ? " is-ok"
                 : ""
           }`}
-          title="System- und Anbieterstatus"
+          title={t("header.statusTitle")}
           onClick={() =>
             openSettings(
               systemStatus && !systemStatus.allCoreReady ? "system" : "providers",
@@ -2866,7 +2902,7 @@ function App() {
           {systemStatus && !systemStatus.allCoreReady ? (
             <>
               <AlertTriangle />
-              <span>Einrichtung offen</span>
+              <span>{t("header.setupOpen")}</span>
             </>
           ) : hasConnectedProvider ? (
             <>
@@ -2876,13 +2912,13 @@ function App() {
                 ))}
               </span>
               <span>
-                {connectedProviders.length} aktiv
+                {t("header.activeCount", { count: connectedProviders.length })}
               </span>
             </>
           ) : (
             <>
               <span className="status-dot-idle" aria-hidden="true" />
-              <span>Anbieter einrichten</span>
+              <span>{t("header.setupProviders")}</span>
             </>
           )}
         </button>
@@ -2890,8 +2926,8 @@ function App() {
         <button
           type="button"
           className="header-icon-btn"
-          title="Einstellungen (Strg+,)"
-          aria-label="Einstellungen"
+          title={t("header.settingsTitle")}
+          aria-label={t("header.settingsAria")}
           onClick={() => openSettings("providers")}
         >
           <Settings />
@@ -2923,11 +2959,8 @@ function App() {
         <div className="welcome">
           <div className="welcome-hero">
             <img src={mark} width="48" height="48" alt="" />
-            <h1>Dein Design-Studio</h1>
-            <p className="welcome-subtitle">
-              Entwerfe, bearbeite und exportiere UI-Screens lokal mit deinen
-              bevorzugten KI-Modellen.
-            </p>
+            <h1>{t("welcome.title")}</h1>
+            <p className="welcome-subtitle">{t("welcome.subtitle")}</p>
           </div>
 
           <div className="welcome-actions-grid">
@@ -2941,8 +2974,8 @@ function App() {
                 <Plus />
               </span>
               <span className="welcome-action-text">
-                <b>Neues Projekt</b>
-                <small>Leeren Ordner als Duka-Projekt anlegen</small>
+                <b>{t("welcome.newProject")}</b>
+                <small>{t("welcome.newProjectDesc")}</small>
               </span>
             </button>
             <button
@@ -2955,8 +2988,8 @@ function App() {
                 <FolderOpen />
               </span>
               <span className="welcome-action-text">
-                <b>Projekt öffnen</b>
-                <small>Bestehenden Ordner mit .duka öffnen</small>
+                <b>{t("welcome.openProject")}</b>
+                <small>{t("welcome.openProjectDesc")}</small>
               </span>
             </button>
           </div>
@@ -2975,10 +3008,10 @@ function App() {
               )}
               <span>
                 {systemStatus?.allCoreReady
-                  ? "Engine & CLI bereit"
+                  ? t("welcome.engineReady")
                   : isTauri()
-                    ? "Systemprüfung offen"
-                    : "Browser-Vorschau"}
+                    ? t("welcome.systemCheckOpen")
+                    : t("welcome.browserPreview")}
               </span>
             </button>
             <span className="strip-divider" aria-hidden="true" />
@@ -2995,12 +3028,16 @@ function App() {
                       <ModelIcon key={p} provider={p} />
                     ))}
                   </span>
-                  <span>{connectedProviders.length} Anbieter aktiv</span>
+                  <span>
+                    {t("welcome.activeProviders", {
+                      count: connectedProviders.length,
+                    })}
+                  </span>
                 </>
               ) : (
                 <>
                   <Settings className="strip-icon" />
-                  <span>Anbieter einrichten</span>
+                  <span>{t("header.setupProviders")}</span>
                 </>
               )}
             </button>
@@ -3012,7 +3049,7 @@ function App() {
               onClick={launchWizard}
             >
               <Wand2 className="strip-icon" />
-              <span>Setup-Assistent</span>
+              <span>{t("welcome.setupAssistant")}</span>
             </button>
           </div>
 
@@ -3030,7 +3067,7 @@ function App() {
             }}
           >
             <ArchiveRestore />
-            <span>Screen aus Sicherung retten …</span>
+            <span>{t("welcome.rescueLink")}</span>
           </button>
         </div>
       ) : (
@@ -3110,12 +3147,12 @@ function App() {
               <button
                 type="button"
                 className="sidebar-restore-btn"
-                title="Seitenleiste einblenden (Strg+B)"
-                aria-label="Seitenleiste einblenden"
+                title={t("panel.restoreTitle")}
+                aria-label={t("panel.restoreAria")}
                 onClick={toggleSidebarCollapsed}
               >
                 <PanelLeftOpen />
-                <span>Chat &amp; Ebenen</span>
+                <span>{t("panel.restoreBtn")}</span>
               </button>
             )}
             <div
@@ -3153,8 +3190,8 @@ function App() {
             >
               {canvasLayout.slots.length === 0 ? (
                 <div className="blank">
-                  <h2>Was möchtest du gestalten?</h2>Beschreibe deinen ersten
-                  Screen im Chat.
+                  <h2>{t("canvas.emptyTitle")}</h2>
+                  {t("canvas.emptyDesc")}
                 </div>
               ) : (
                 <div
@@ -3424,8 +3461,8 @@ function App() {
                           }}
                           title={
                             isActive
-                              ? `${screen.name} zentrieren`
-                              : `„${screen.name}“ auswählen`
+                              ? t("canvas.centerScreen", { name: screen.name })
+                              : t("canvas.selectScreen", { name: screen.name })
                           }
                         >
                           <Monitor />
@@ -3441,7 +3478,9 @@ function App() {
                             )
                           }
                         >
-                          <span>Version {displayedVersion}</span>
+                          <span>
+                            {t("common.version", { version: displayedVersion })}
+                          </span>
                           {displayedVersion === screen.approved && (
                             <Check className="caption-approved-icon" />
                           )}
@@ -3460,13 +3499,19 @@ function App() {
                                 })
                               }
                             >
-                              Zurück zu V{screen.version}
+                              {t("canvas.backToVersion", {
+                                version: screen.version,
+                              })}
                             </button>
                             <button
                               type="button"
                               className="caption-icon-btn"
-                              title={`Version ${inspectedVer} wiederherstellen`}
-                              aria-label={`Version ${inspectedVer} wiederherstellen`}
+                              title={t("compare.restoreVersionAria", {
+                                version: inspectedVer,
+                              })}
+                              aria-label={t("compare.restoreVersionAria", {
+                                version: inspectedVer,
+                              })}
                               onClick={() =>
                                 openVersionAction(
                                   "restore",
@@ -3484,8 +3529,10 @@ function App() {
                             <button
                               type="button"
                               className="caption-icon-btn"
-                              title="Slider-Vergleich öffnen"
-                              aria-label={`Slider-Vergleich für ${screen.name}`}
+                              title={t("canvas.openSlider")}
+                              aria-label={t("canvas.sliderAria", {
+                                name: screen.name,
+                              })}
                               onClick={() => startSliderCompare(screen.id)}
                             >
                               <SlidersHorizontal />
@@ -3493,8 +3540,10 @@ function App() {
                             <button
                               type="button"
                               className="caption-icon-btn"
-                              title="Versionen nebeneinander vergleichen"
-                              aria-label={`Versionen von ${screen.name} nebeneinander vergleichen`}
+                              title={t("canvas.openSideBySide")}
+                              aria-label={t("canvas.sideBySideAria", {
+                                name: screen.name,
+                              })}
                               onClick={() => startSideBySideCompare(screen.id)}
                             >
                               <Columns2 />
@@ -3582,7 +3631,7 @@ function App() {
                             ) : isOldLoading ? (
                               <div className="compare-loading-overlay">
                                 <Loader2 className="spin" />
-                                <span>Version wird geladen …</span>
+                                <span>{t("compare.loadingVersion")}</span>
                               </div>
                             ) : null}
                           </div>
@@ -3924,7 +3973,9 @@ function App() {
                                   <button
                                     type="button"
                                     className="context-badge-label"
-                                    title={`Eigenschaften von ${box.name}`}
+                                    title={t("canvas.elementPropsTitle", {
+                                      name: box.name,
+                                    })}
                                     onClick={() => {
                                       setSelection(box);
                                       setInspecting(true);
@@ -3935,8 +3986,10 @@ function App() {
                                   <button
                                     type="button"
                                     className="context-badge-remove"
-                                    aria-label={`${item.label} aus Kontext entfernen`}
-                                    title="Kontext entfernen"
+                                    aria-label={t("canvas.elementRemoveAria", {
+                                      label: item.label,
+                                    })}
+                                    title={t("canvas.removeContextTitle")}
                                     onClick={() =>
                                       removeContextItem(item.tokenId)
                                     }
@@ -3975,8 +4028,10 @@ function App() {
                                       <button
                                         type="button"
                                         className="context-badge-remove"
-                                        aria-label={`${r.label} aus Kontext entfernen`}
-                                        title="Kontext entfernen"
+                                        aria-label={t("canvas.regionRemoveAria", {
+                                          label: r.label,
+                                        })}
+                                        title={t("canvas.removeContextTitle")}
                                         onClick={() =>
                                           removeContextItem(r.tokenId)
                                         }
@@ -4019,18 +4074,18 @@ function App() {
               )}
             </div>
           {(project.screens.length > 0 || liveStream?.active) && (
-            <nav aria-label="Canvas-Werkzeuge">
+            <nav aria-label={t("canvas.toolsAria")}>
               <button
-                title="Auswählen"
-                aria-label="Auswählen"
+                title={t("canvas.select")}
+                aria-label={t("canvas.select")}
                 aria-pressed={!pan}
                 onClick={() => setPan(false)}
               >
                 <MousePointer2 />
               </button>
               <button
-                title="Verschieben"
-                aria-label="Verschieben"
+                title={t("canvas.pan")}
+                aria-label={t("canvas.pan")}
                 aria-pressed={pan}
                 onClick={() => setPan(true)}
               >
@@ -4038,16 +4093,16 @@ function App() {
               </button>
               <hr />
               <button
-                title="Rückgängig"
-                aria-label="Rückgängig"
+                title={t("canvas.undo")}
+                aria-label={t("canvas.undo")}
                 disabled={!!busy || !current?.undo}
                 onClick={() => travel("undo")}
               >
                 <Undo2 />
               </button>
               <button
-                title="Wiederholen"
-                aria-label="Wiederholen"
+                title={t("canvas.redo")}
+                aria-label={t("canvas.redo")}
                 disabled={!!busy || !current?.redo}
                 onClick={() => travel("redo")}
               >
@@ -4055,29 +4110,29 @@ function App() {
               </button>
               <hr />
               <button
-                title="Verkleinern"
-                aria-label="Verkleinern"
+                title={t("canvas.zoomOut")}
+                aria-label={t("canvas.zoomOut")}
                 onClick={() => setZoom(Math.max(0.05, zoom / 1.2))}
               >
                 <Minus />
               </button>
               <button
                 className="dock-zoom"
-                title="Auf 100 % setzen"
+                title={t("canvas.zoomReset")}
                 onClick={() => setZoom(1 / Math.max(fit, 0.01))}
               >
                 {Math.round(viewScale * 100)} %
               </button>
               <button
-                title="Vergrößern"
-                aria-label="Vergrößern"
+                title={t("canvas.zoomIn")}
+                aria-label={t("canvas.zoomIn")}
                 onClick={() => setZoom(Math.min(12, zoom * 1.2))}
               >
                 <Plus />
               </button>
               <button
-                title="Alle Screens einpassen"
-                aria-label="Alle Screens einpassen"
+                title={t("canvas.fitAll")}
+                aria-label={t("canvas.fitAll")}
                 onClick={fitAllScreens}
               >
                 <Maximize2 />
@@ -4111,7 +4166,7 @@ function App() {
           {dropping && (
             <div className="drop">
               <ImagePlus />
-              Als Referenz im Chat hinzufügen
+              {t("canvas.dropHint")}
             </div>
           )}
           <dialog
@@ -4122,28 +4177,29 @@ function App() {
             }}
           >
             <h2 id="approval-dialog-title" className="dialog-title">
-              Version {versionActionTarget?.version} von „{actionScreen?.name}“
-              freigeben?
+              {t("dialog.approve.title", {
+                version: versionActionTarget?.version ?? "",
+                name: actionScreen?.name ?? "",
+              })}
             </h2>
             <p>
-              Die Freigabe gilt nur für diese Version.{" "}
+              {t("dialog.approve.body")}
               {actionScreen?.approved
-                ? "Sie ersetzt die Freigabe von Version " +
-                  actionScreen.approved +
-                  ". "
+                ? t("dialog.approve.replaces", {
+                    version: actionScreen.approved,
+                  })
                 : ""}
-              Du kannst sie im Projektmenü separat exportieren. Es wird nichts
-              veröffentlicht.
+              {t("dialog.approve.tail")}
             </p>
             <footer>
               <button
                 disabled={approving}
                 onClick={() => approval.current?.close()}
               >
-                Abbrechen
+                {t("common.cancel")}
               </button>
               <button disabled={approving} onClick={approveVersion}>
-                {approving ? "Speichere …" : "Freigeben"}
+                {approving ? t("common.saving") : t("common.approve")}
               </button>
             </footer>
           </dialog>
@@ -4155,26 +4211,25 @@ function App() {
             }}
           >
             <h2 id="restore-dialog-title" className="dialog-title">
-              Version {versionActionTarget?.version} wiederherstellen?
+              {t("dialog.restore.title", {
+                version: versionActionTarget?.version ?? "",
+              })}
             </h2>
             <p>
-              Duka speichert diesen Stand als Version{" "}
-              {(actionScreen?.version ?? 0) + 1}. Alle bisherigen Versionen
-              bleiben erhalten.
+              {t("dialog.restore.body1", {
+                next: (actionScreen?.version ?? 0) + 1,
+              })}
             </p>
-            <p>
-              Spätere Änderungen an gemeinsamen Komponenten und Design-Tokens
-              werden für diesen Stand nicht automatisch übernommen.
-            </p>
+            <p>{t("dialog.restore.body2")}</p>
             <footer>
               <button
                 disabled={restoring}
                 onClick={() => restoreDialog.current?.close()}
               >
-                Abbrechen
+                {t("common.cancel")}
               </button>
               <button disabled={restoring} onClick={restoreVersion}>
-                {restoring ? "Speichere …" : "Wiederherstellen"}
+                {restoring ? t("common.saving") : t("common.restore")}
               </button>
             </footer>
           </dialog>
@@ -4184,17 +4239,14 @@ function App() {
             aria-labelledby="clarify-dialog-title"
           >
             <h2 id="clarify-dialog-title" className="dialog-title">
-              Was möchtest du gestalten?
+              {t("dialog.clarify.title")}
             </h2>
-            <p>
-              Dein Entwurf ist unverändert. Mit deiner Auswahl geht der Auftrag
-              erneut an {provider}.
-            </p>
+            <p>{t("dialog.clarify.body", { provider })}</p>
             {(
               [
-                ["edit", "„" + current?.name + "“ bearbeiten"],
-                ["new", "Neuen Screen erstellen"],
-                ["variant", "Variante als eigenen Screen erstellen"],
+                ["edit", t("dialog.clarify.edit", { name: current?.name ?? "" })],
+                ["new", t("dialog.clarify.new")],
+                ["variant", t("dialog.clarify.variant")],
               ] as const
             ).map(([intent, label]) => (
               <button
@@ -4221,24 +4273,20 @@ function App() {
                   editor.current?.focus();
                 }}
               >
-                Abbrechen
+                {t("common.cancel")}
               </button>
             </footer>
           </dialog>
           <dialog ref={clearDialog} aria-labelledby="clear-dialog-title">
             <h2 id="clear-dialog-title" className="dialog-title">
-              Lokalen Verlauf löschen?
+              {t("dialog.clear.title")}
             </h2>
-            <p>
-              Alle gespeicherten Nachrichten für „{project.name}“ werden auf
-              diesem Gerät endgültig gelöscht. Deine Entwürfe und Versionen
-              bleiben erhalten.
-            </p>
+            <p>{t("dialog.clear.body", { name: project.name })}</p>
             <footer>
               <button onClick={() => clearDialog.current?.close()}>
-                Abbrechen
+                {t("common.cancel")}
               </button>
-              <button onClick={clearHistory}>Verlauf löschen</button>
+              <button onClick={clearHistory}>{t("dialog.clear.confirm")}</button>
             </footer>
           </dialog>
           </div>
@@ -4252,15 +4300,13 @@ function App() {
           if (busy) e.preventDefault();
         }}
       >
-        <h2 id="rescue-dialog-title" className="dialog-title">Screen retten</h2>
-        <p>
-          Schließe alle laufenden Schreibvorgänge ab. Wähle eine ruhende Kopie
-          des Projektordners mit dem Unterordner .duka. Die Kopie bleibt
-          unverändert.
-        </p>
+        <h2 id="rescue-dialog-title" className="dialog-title">
+          {t("dialog.rescue.title")}
+        </h2>
+        <p>{t("dialog.rescue.body")}</p>
         <button disabled={!!busy} onClick={pickBackup}>
           <FolderOpen />
-          {backup ? "Andere Sicherung wählen" : "Sicherung wählen"}
+          {backup ? t("dialog.rescue.pickAnother") : t("dialog.rescue.pick")}
         </button>
         {backup && chosen && (
           <form
@@ -4272,7 +4318,7 @@ function App() {
             }}
           >
             <label>
-              Screen aus {backup.name}
+              {t("dialog.rescue.screenLabel", { name: backup.name })}
               <select
                 disabled={!!busy}
                 value={screenIndex}
@@ -4291,7 +4337,7 @@ function App() {
               </select>
             </label>
             <label>
-              Version (1 bis {chosen.latest})
+              {t("dialog.rescue.versionLabel", { max: chosen.latest })}
               <input
                 disabled={!!busy}
                 type="number"
@@ -4306,11 +4352,7 @@ function App() {
                 }}
               />
             </label>
-            <p>
-              Wähle einen leeren Ordner außerhalb der Sicherung. Der Screen
-              startet dort als Version 1 ohne Verlauf, Freigaben und
-              Komponentenverknüpfungen.
-            </p>
+            <p>{t("dialog.rescue.targetHint")}</p>
           </form>
         )}
         {rescueError && <p role="alert">{rescueError}</p>}
@@ -4320,11 +4362,11 @@ function App() {
             disabled={!!busy}
             onClick={() => rescueDialog.current?.close()}
           >
-            Abbrechen
+            {t("common.cancel")}
           </button>
           {chosen && (
             <button disabled={!!busy} form="rescue" type="submit">
-              Ziel wählen und retten
+              {t("dialog.rescue.confirm")}
             </button>
           )}
         </footer>
@@ -4332,7 +4374,18 @@ function App() {
       <SettingsDialog
         dialogRef={settingsDialog}
         activeTab={settingsTab}
-        onTabChange={setSettingsTab}
+        onTabChange={(tab) => {
+          setSettingsTab(tab);
+          if (
+            tab === "system" &&
+            isTauri() &&
+            !systemLoading &&
+            !installingSystem &&
+            !active.current
+          ) {
+            void refreshSystemStatus();
+          }
+        }}
         providerStates={providerStates}
         systemStatus={systemStatus}
         systemLoading={systemLoading}
@@ -4376,25 +4429,25 @@ function App() {
       >
         <h2 id="login-dialog-title" className="dialog-title">
           {loginTarget === "Claude Code"
-            ? "Bei Claude Code anmelden?"
+            ? t("dialog.login.claudeTitle")
             : loginTarget === "Google"
-              ? "Bei Google anmelden?"
+              ? t("dialog.login.googleTitle")
               : installAgent
-                ? "Codex installieren?"
-                : "Bei Codex anmelden?"}
+                ? t("dialog.login.codexInstallTitle")
+                : t("dialog.login.codexTitle")}
         </h2>
         <p>
           {loginTarget === "Claude Code"
-            ? "Für die Anmeldung öffnet Claude Code den Browser (claude auth login). Du nutzt dein bestehendes Claude-Abo. Es werden keine Entwürfe gesendet."
+            ? t("dialog.login.claudeBody")
             : loginTarget === "Google"
-              ? "Für die Anmeldung öffnet Antigravity den Browser (agy acp --login). Du nutzt dein bestehendes Google-Konto. Es werden keine Entwürfe gesendet."
-              : (installAgent
-                  ? "Duka lädt die Codex-CLI von npm, prüft das Paket und installiert sie in deinen lokalen Duka-Daten. "
-                  : "") +
-                "Für die Anmeldung öffnet Codex bei Bedarf den Browser. Es werden keine Entwürfe gesendet."}
+              ? t("dialog.login.googleBody")
+              : (installAgent ? t("dialog.login.codexInstallPrefix") : "") +
+                t("dialog.login.codexBody")}
         </p>
         <footer>
-          <button onClick={() => setup.current?.close()}>Abbrechen</button>
+          <button onClick={() => setup.current?.close()}>
+            {t("common.cancel")}
+          </button>
           <button
             onClick={() => {
               const target = loginTarget ?? "Codex";
@@ -4403,8 +4456,8 @@ function App() {
             }}
           >
             {loginTarget === "Codex" && installAgent
-              ? "Installieren und verbinden"
-              : "Anmelden"}
+              ? t("dialog.login.installConnect")
+              : t("common.signIn")}
           </button>
         </footer>
       </dialog>
@@ -4422,7 +4475,7 @@ function App() {
               <span>{toast.message}</span>
               <button
                 type="button"
-                aria-label="Hinweis schließen"
+                aria-label={t("toast.closeNotice")}
                 onClick={clearToast}
               >
                 <X />
@@ -4437,7 +4490,7 @@ function App() {
               <span>{toast.message}</span>
               <button
                 type="button"
-                aria-label="Fehlermeldung schließen"
+                aria-label={t("toast.closeError")}
                 onClick={clearToast}
               >
                 <X />
@@ -4449,4 +4502,8 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <I18nProvider>
+    <App />
+  </I18nProvider>,
+);

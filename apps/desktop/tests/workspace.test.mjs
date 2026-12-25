@@ -680,6 +680,8 @@ test("multi-round visual review refines draft and stops when done", async (t) =>
       assert.equal(images.length, 1);
       assert.match(images[0], /^data:image\/png;base64,iVBOR/);
       assert.ok(prompt.includes('"audit"'));
+      assert.ok(prompt.includes("Anti-Slop Gate"));
+      assert.ok(prompt.includes("root_main"));
       if (call === 2) {
         return {
           done: false,
@@ -755,4 +757,103 @@ test("systemStatus inspects engine, skill, CLI and providers; installSystem inst
 
   const repaired = await ask("installSystem", { installGlobalSkill: true });
   assert.equal(repaired.skill.globalUpToDate, true);
+});
+
+test("skill version detection picks up newer global skill, avoids downgrades, and prefers newer bundled over older global", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "duka skill versions "));
+  const prevGlobalSkill = process.env.DUKA_GLOBAL_SKILL_DIR;
+  const prevSkillDir = process.env.DUKA_SKILL_DIR;
+  const globalSkillDir = join(root, "global-skills", "duka");
+  const folder = join(root, "project");
+  const shared = join(root, "shared");
+  mkdirSync(folder, { recursive: true });
+  mkdirSync(join(globalSkillDir, "references"), { recursive: true });
+  process.env.DUKA_GLOBAL_SKILL_DIR = globalSkillDir;
+  delete process.env.DUKA_SKILL_DIR;
+  t.after(() => {
+    if (prevGlobalSkill === undefined) delete process.env.DUKA_GLOBAL_SKILL_DIR;
+    else process.env.DUKA_GLOBAL_SKILL_DIR = prevGlobalSkill;
+    if (prevSkillDir === undefined) delete process.env.DUKA_SKILL_DIR;
+    else process.env.DUKA_SKILL_DIR = prevSkillDir;
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const controller = new AbortController();
+  const ask = (action, data = {}, generate) =>
+    dispatch(
+      { action, data, shared, folder },
+      seed,
+      () => {},
+      controller.signal,
+      { generate },
+    );
+
+  // Case A: newer global skill (9.9.9) is picked up automatically and not downgraded.
+  const newerSkillMd =
+    "---\nname: duka\nversion: 9.9.9\ndescription: Newer test skill.\n---\n\nDUKA_NEWER_GLOBAL_SKILL\n";
+  writeFileSync(join(globalSkillDir, "SKILL.md"), newerSkillMd, "utf8");
+  writeFileSync(
+    join(globalSkillDir, "references", "engine.md"),
+    "# engine\n",
+    "utf8",
+  );
+
+  const newerStatus = await ask("systemStatus");
+  assert.equal(newerStatus.skill.globalRelation, "newer");
+  assert.equal(newerStatus.skill.globalUpToDate, true);
+  assert.equal(newerStatus.skill.activeSource, "global");
+  assert.equal(newerStatus.skill.activeVersion, "9.9.9");
+  assert.equal(newerStatus.skill.globalVersion, "9.9.9");
+
+  const created = await ask("create");
+  await ask(
+    "generate",
+    { id: created.id, revision: 0, prompt: "Startseite" },
+    async ({ prompt }) => {
+      assert.ok(prompt.includes("DUKA_NEWER_GLOBAL_SKILL"));
+      return sample;
+    },
+  );
+
+  const afterSyncNewer = await ask("installSystem", {
+    installGlobalSkill: true,
+  });
+  assert.equal(afterSyncNewer.skill.globalRelation, "newer");
+  assert.ok(
+    readFileSync(join(globalSkillDir, "SKILL.md"), "utf8").includes(
+      "DUKA_NEWER_GLOBAL_SKILL",
+    ),
+  );
+
+  // Case B: older global skill (0.1.0) does not shadow bundled skill and gets upgraded on sync.
+  const olderSkillMd =
+    "---\nname: duka\nversion: 0.1.0\ndescription: Older test skill.\n---\n\nDUKA_OLDER_GLOBAL_SKILL\n";
+  writeFileSync(join(globalSkillDir, "SKILL.md"), olderSkillMd, "utf8");
+
+  const olderStatus = await ask("systemStatus");
+  assert.equal(olderStatus.skill.globalRelation, "older");
+  assert.equal(olderStatus.skill.globalUpToDate, false);
+  assert.notEqual(olderStatus.skill.activeSource, "global");
+
+  await ask(
+    "generate",
+    { id: created.id, revision: 1, prompt: "Aktualisieren" },
+    async ({ prompt }) => {
+      assert.ok(!prompt.includes("DUKA_OLDER_GLOBAL_SKILL"));
+      return {
+        intent: "edit",
+        operations: [
+          {
+            op: "update",
+            nodeId: "title",
+            patch: { content: "Aktualisierte Projekte" },
+          },
+        ],
+      };
+    },
+  );
+
+  const upgraded = await ask("installSystem", { installGlobalSkill: true });
+  assert.equal(upgraded.skill.globalRelation, "current");
+  assert.equal(upgraded.skill.globalUpToDate, true);
 });

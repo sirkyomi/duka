@@ -1,4 +1,5 @@
 import { useId } from "react";
+import type { TranslationKey } from "./i18n/types";
 
 export const providers = ["Codex", "OpenCode", "Claude Code", "Google"] as const;
 export type Provider = (typeof providers)[number];
@@ -16,7 +17,7 @@ export const providerMeta: Record<
   {
     label: string;
     subheading: string;
-    description: string;
+    descriptionKey: TranslationKey;
     cliName: string;
     installCommand?: string;
     supportsLogin: boolean;
@@ -25,7 +26,7 @@ export const providerMeta: Record<
   Codex: {
     label: "Codex",
     subheading: "OpenAI",
-    description: "OpenAI-Modelle über ChatGPT-Abo oder API-Schlüssel",
+    descriptionKey: "provider.codex.desc",
     cliName: "codex",
     installCommand: "npm i -g @openai/codex",
     supportsLogin: true,
@@ -33,7 +34,7 @@ export const providerMeta: Record<
   "Claude Code": {
     label: "Claude Code",
     subheading: "Anthropic",
-    description: "Claude Sonnet & Opus über lokales Claude-Abo oder API-Schlüssel",
+    descriptionKey: "provider.claude.desc",
     cliName: "claude",
     installCommand: "npm i -g @anthropic-ai/claude-code",
     supportsLogin: true,
@@ -41,14 +42,14 @@ export const providerMeta: Record<
   Google: {
     label: "Google",
     subheading: "Google",
-    description: "Gemini-Modelle über lokale Antigravity-CLI oder Gemini-Schlüssel",
+    descriptionKey: "provider.google.desc",
     cliName: "agy",
     supportsLogin: true,
   },
   OpenCode: {
     label: "OpenCode",
     subheading: "OpenCode",
-    description: "Lokale & freie Modelle über OpenCode-CLI",
+    descriptionKey: "provider.opencode.desc",
     cliName: "opencode",
     installCommand: "npm i -g opencode-ai",
     supportsLogin: false,

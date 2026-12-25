@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import type { Box } from "./Inspector";
+import { useI18n, type TranslationKey } from "./i18n";
 import { ModelIcon, resolveProvider } from "./ProviderIcons";
 
 export type HistoryEntry = {
@@ -127,10 +128,10 @@ const DRAG_PADDING = 12;
 const MIN_WIDTH = 340;
 const MIN_HEIGHT = 280;
 
-const starterPrompts = [
-  "Modernes SaaS-Dashboard mit Kennzahlen und Seitenleiste",
-  "Einstellungsseite mit Profil, Benachrichtigungen und Abo",
-  "Produkt-Startseite mit klarem Hero und Preisübersicht",
+const starterPromptKeys: TranslationKey[] = [
+  "chat.starter1",
+  "chat.starter2",
+  "chat.starter3",
 ];
 
 type PanelMode = "docked" | "floating";
@@ -212,12 +213,12 @@ const phaseOrder: AgentPhase[] = [
   "reviewing",
 ];
 
-const phaseLabels: { key: AgentPhase; label: string }[] = [
-  { key: "preparing", label: "Kontext vorbereiten" },
-  { key: "thinking", label: "Entwurf durchdenken" },
-  { key: "generating", label: "Änderungen erstellen" },
-  { key: "rendering", label: "Vorschau rendern" },
-  { key: "reviewing", label: "Vorschau prüfen & verfeinern" },
+const phaseLabels: { key: AgentPhase; labelKey: TranslationKey }[] = [
+  { key: "preparing", labelKey: "chat.phase.preparing" },
+  { key: "thinking", labelKey: "chat.phase.thinking" },
+  { key: "generating", labelKey: "chat.phase.generating" },
+  { key: "rendering", labelKey: "chat.phase.rendering" },
+  { key: "reviewing", labelKey: "chat.phase.reviewing" },
 ];
 
 function formatDuration(ms: number) {
@@ -230,17 +231,21 @@ function formatDuration(ms: number) {
 
 function renderPrompt(text: string): ReactNode {
   const parts = text.split(
-    /(\[(?:Referenzbild \d+|Bereich \d+ \| [^\]]+|[^\]#]+#[A-Za-z0-9_-]+)\])/g,
+    /(\[(?:(?:Referenzbild|Reference image) \d+|(?:Bereich|Region) \d+ \| [^\]]+|[^\]#]+#[A-Za-z0-9_-]+)\])/g,
   );
   return parts.map((part, i) => {
-    if (part.startsWith("[Referenzbild ") && part.endsWith("]")) {
+    if (
+      (part.startsWith("[Referenzbild ") ||
+        part.startsWith("[Reference image ")) &&
+      part.endsWith("]")
+    ) {
       return (
         <span key={i} className="chat-token ref">
           {part.slice(1, -1)}
         </span>
       );
     }
-    const regionMatch = /^\[(Bereich \d+) \| ([^\]]+)\]$/.exec(part);
+    const regionMatch = /^\[((?:Bereich|Region) \d+) \| ([^\]]+)\]$/.exec(part);
     if (regionMatch) {
       return (
         <span key={i} className="chat-token region" title={regionMatch[2]}>
@@ -281,6 +286,7 @@ function ThoughtAccordion({
   defaultOpen?: boolean;
   live?: boolean;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(defaultOpen);
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -295,10 +301,10 @@ function ThoughtAccordion({
   }, [thinking, open, live]);
 
   const title = live
-    ? "Gedankengang"
+    ? t("chat.thinkingLive")
     : durationMs
-      ? `Gedacht für ${formatDuration(durationMs)}`
-      : "Gedankengang";
+      ? t("chat.thoughtFor", { duration: formatDuration(durationMs) })
+      : t("chat.thinkingLive");
 
   return (
     <div className="thinking-box">
@@ -346,6 +352,7 @@ export function ChatPanel({
   onUseStarterPrompt,
   children,
 }: Props) {
+  const { t } = useI18n();
   const [panelMode, setPanelMode] = useState<PanelMode>(loadPanelMode);
   const [dockedWidth, setDockedWidth] = useState<number>(loadDockedWidth);
   const dockedWidthRef = useRef(dockedWidth);
@@ -638,14 +645,14 @@ export function ChatPanel({
               height: rect.height,
             }
       }
-      aria-label="Design-Seitenleiste"
+      aria-label={t("panel.aria")}
     >
       {isDocked ? (
         <div
           className="dock-resize-handle"
           role="separator"
           aria-orientation="vertical"
-          aria-label="Breite der Seitenleiste anpassen"
+          aria-label={t("panel.resizeAria")}
           aria-valuemin={MIN_DOCKED_WIDTH}
           aria-valuemax={MAX_DOCKED_WIDTH}
           aria-valuenow={Math.round(dockedWidth)}
@@ -701,7 +708,7 @@ export function ChatPanel({
           ))}
           <div
             className="chat-drag-bar"
-            title="Seitenleiste verschieben"
+            title={t("panel.dragTitle")}
             onPointerDown={startDrag}
             onPointerMove={moveDrag}
             onPointerUp={endDrag}
@@ -722,7 +729,7 @@ export function ChatPanel({
         <div
           className="panel-tabs"
           role="tablist"
-          aria-label="Ansicht wechseln"
+          aria-label={t("panel.tabsAria")}
           onPointerDown={(e) => e.stopPropagation()}
           onKeyDown={handleTabKeyDown}
         >
@@ -735,7 +742,7 @@ export function ChatPanel({
             onClick={() => onTabChange("chat")}
           >
             <MessageSquare />
-            <span>Chat</span>
+            <span>{t("panel.tab.chat")}</span>
           </button>
           <button
             type="button"
@@ -746,7 +753,7 @@ export function ChatPanel({
             onClick={() => onTabChange("layers")}
           >
             <Layers />
-            <span>Ebenen</span>
+            <span>{t("panel.tab.layers")}</span>
             {activeLayerCount > 0 && (
               <small className="panel-tab-count">{activeLayerCount}</small>
             )}
@@ -761,8 +768,8 @@ export function ChatPanel({
               type="button"
               className="chat-clear-btn"
               disabled={busy}
-              title="Verlauf löschen"
-              aria-label="Verlauf löschen"
+              title={t("panel.clearHistory")}
+              aria-label={t("panel.clearHistory")}
               onClick={onClearHistory}
             >
               <Trash2 />
@@ -771,8 +778,8 @@ export function ChatPanel({
           <button
             type="button"
             className="panel-icon-btn"
-            title={isDocked ? "Als schwebendes Fenster lösen" : "Links andocken"}
-            aria-label={isDocked ? "Seitenleiste lösen" : "Seitenleiste andocken"}
+            title={isDocked ? t("panel.undockTitle") : t("panel.dockTitle")}
+            aria-label={isDocked ? t("panel.undockAria") : t("panel.dockAria")}
             onClick={togglePanelMode}
           >
             {isDocked ? <PictureInPicture2 /> : <PanelLeft />}
@@ -781,8 +788,8 @@ export function ChatPanel({
             <button
               type="button"
               className="panel-icon-btn"
-              title="Seitenleiste ausblenden (Strg+B)"
-              aria-label="Seitenleiste ausblenden"
+              title={t("panel.collapseTitle")}
+              aria-label={t("panel.collapseAria")}
               onClick={onCollapse}
             >
               <PanelLeftClose />
@@ -792,21 +799,21 @@ export function ChatPanel({
       </div>
 
       {activeTab === "layers" && (
-        <div className="panel-layers" aria-label="Ebenen aller Screens">
+        <div className="panel-layers" aria-label={t("layers.aria")}>
           {totalLayerCount > 8 && (
             <div className="layer-filter-bar">
               <Search className="layer-filter-icon" aria-hidden="true" />
               <input
                 type="search"
                 value={layerQuery}
-                aria-label="Ebenen filtern"
-                placeholder="Ebenen filtern …"
+                aria-label={t("layers.filterAria")}
+                placeholder={t("layers.filterPlaceholder")}
                 onChange={(e) => setLayerQuery(e.target.value)}
               />
               {layerQuery && (
                 <button
                   type="button"
-                  aria-label="Filter zurücksetzen"
+                  aria-label={t("layers.resetFilter")}
                   onClick={() => setLayerQuery("")}
                 >
                   <X />
@@ -817,10 +824,8 @@ export function ChatPanel({
           {screens.length === 0 ? (
             <div className="chat-empty">
               <Layers />
-              <b>Noch keine Ebenen</b>
-              <p>
-                Sobald ein Screen erstellt wird, erscheinen seine Ebenen hier.
-              </p>
+              <b>{t("layers.emptyTitle")}</b>
+              <p>{t("layers.emptyDesc")}</p>
             </div>
           ) : (() => {
             let totalMatches = 0;
@@ -853,8 +858,8 @@ export function ChatPanel({
                       aria-expanded={isExpanded}
                       aria-label={
                         isExpanded
-                          ? `${screen.name} einklappen`
-                          : `${screen.name} ausklappen`
+                          ? t("layers.collapseScreen", { name: screen.name })
+                          : t("layers.expandScreen", { name: screen.name })
                       }
                       onClick={() => toggleScreenCollapsed(screen.id)}
                     >
@@ -864,12 +869,12 @@ export function ChatPanel({
                       type="button"
                       className="layer-screen-btn"
                       onClick={() => onFocusScreen(screen.id)}
-                      title={`Zu „${screen.name}“ fokussieren`}
+                      title={t("layers.focusScreen", { name: screen.name })}
                     >
                       <Monitor />
                       <span className="layer-screen-name">{screen.name}</span>
                       <small className="layer-screen-ver">
-                        V{screen.version}
+                        {t("common.versionShort", { version: screen.version })}
                       </small>
                     </button>
                   </div>
@@ -877,7 +882,7 @@ export function ChatPanel({
                     <div className="layer-screen-items">
                       {boxes.length === 0 ? (
                         <p className="layer-empty-hint">
-                          Keine Ebenen verfügbar.
+                          {t("layers.noneAvailable")}
                         </p>
                       ) : (
                         boxes.map((box) => {
@@ -908,7 +913,7 @@ export function ChatPanel({
                               {inContext && (
                                 <span
                                   className="layer-context-dot"
-                                  title="Im Chat-Kontext"
+                                  title={t("layers.inContext")}
                                 />
                               )}
                             </button>
@@ -924,14 +929,14 @@ export function ChatPanel({
               return (
                 <div className="chat-empty">
                   <Search />
-                  <b>Keine passenden Ebenen</b>
-                  <p>Für „{layerQuery}“ wurden keine Elemente gefunden.</p>
+                  <b>{t("layers.noMatchTitle")}</b>
+                  <p>{t("layers.noMatchDesc", { query: layerQuery })}</p>
                   <button
                     type="button"
                     className="btn-secondary btn-sm"
                     onClick={() => setLayerQuery("")}
                   >
-                    Filter zurücksetzen
+                    {t("layers.resetFilter")}
                   </button>
                 </div>
               );
@@ -958,23 +963,26 @@ export function ChatPanel({
         {chronological.length === 0 && !liveTurn && !failedTurn && (
           <div className="chat-empty">
             <Sparkles />
-            <b>Was möchtest du gestalten?</b>
-            <p>
-              Beschreibe deinen Entwurf. Jeder Schritt des Agents erscheint hier
-              live.
-            </p>
+            <b>{t("chat.emptyTitle")}</b>
+            <p>{t("chat.emptyDesc")}</p>
             {onUseStarterPrompt && (
-              <div className="starter-prompts" aria-label="Beispielvorschläge">
-                {starterPrompts.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => onUseStarterPrompt(prompt)}
-                  >
-                    {prompt}
-                  </button>
-                ))}
+              <div
+                className="starter-prompts"
+                aria-label={t("chat.starterAria")}
+              >
+                {starterPromptKeys.map((key) => {
+                  const prompt = t(key);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onUseStarterPrompt(prompt)}
+                    >
+                      {prompt}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1018,11 +1026,11 @@ export function ChatPanel({
                     }
                     title={
                       isCurrent
-                        ? "Versionen anzeigen"
-                        : `Zu „${screenName}“ wechseln`
+                        ? t("chat.showVersions")
+                        : t("chat.switchToScreen", { name: screenName })
                     }
                   >
-                    {screenName} · Rev. {entry.revision}
+                    {screenName} · {t("chat.revShort", { rev: entry.revision })}
                   </button>
                 </div>
 
@@ -1039,9 +1047,13 @@ export function ChatPanel({
                 <div className="chat-done-badge">
                   <Check />
                   <span>
-                    Entwurf aktualisiert
+                    {t("chat.draftUpdated")}
                     {opCount > 0
-                      ? ` · ${opCount} ${opCount === 1 ? "Änderung" : "Änderungen"}`
+                      ? ` · ${
+                          opCount === 1
+                            ? t("chat.changeOne")
+                            : t("chat.changeMany", { count: opCount })
+                        }`
                       : ""}
                   </span>
                 </div>
@@ -1057,7 +1069,11 @@ export function ChatPanel({
                 {liveTurn.images.length > 0 && (
                   <div className="chat-thumbs">
                     {liveTurn.images.map((src, idx) => (
-                      <img key={idx} src={src} alt={`Referenz ${idx + 1}`} />
+                      <img
+                        key={idx}
+                        src={src}
+                        alt={t("chat.referenceAlt", { index: idx + 1 })}
+                      />
                     ))}
                   </div>
                 )}
@@ -1106,19 +1122,27 @@ export function ChatPanel({
                           )}
                         </span>
                         <span>
-                          {step.label}
+                          {t(step.labelKey)}
                           {step.key === "generating" && liveTurn.opsCount > 0 && (
                             <small>
                               {" "}
-                              · {liveTurn.opsCount}{" "}
+                              ·{" "}
                               {liveTurn.opsCount === 1
-                                ? "Änderung"
-                                : "Änderungen"}
+                                ? t("chat.changeOne")
+                                : t("chat.changeMany", {
+                                    count: liveTurn.opsCount,
+                                  })}
                             </small>
                           )}
                           {step.key === "reviewing" &&
                             liveTurn.version !== undefined && (
-                              <small> · Version {liveTurn.version}</small>
+                              <small>
+                                {" "}
+                                ·{" "}
+                                {t("common.version", {
+                                  version: liveTurn.version,
+                                })}
+                              </small>
                             )}
                         </span>
                       </li>
@@ -1145,7 +1169,11 @@ export function ChatPanel({
                 {failedTurn.images.length > 0 && (
                   <div className="chat-thumbs">
                     {failedTurn.images.map((src, idx) => (
-                      <img key={idx} src={src} alt={`Referenz ${idx + 1}`} />
+                      <img
+                        key={idx}
+                        src={src}
+                        alt={t("chat.referenceAlt", { index: idx + 1 })}
+                      />
                     ))}
                   </div>
                 )}
@@ -1157,7 +1185,7 @@ export function ChatPanel({
               <div>
                 <button type="button" disabled={busy} onClick={onRetry}>
                   <RotateCcw />
-                  Erneut versuchen
+                  {t("common.retry")}
                 </button>
                 <button
                   type="button"
@@ -1165,7 +1193,7 @@ export function ChatPanel({
                   onClick={onDismissError}
                 >
                   <X />
-                  Verwerfen
+                  {t("common.dismiss")}
                 </button>
               </div>
             </div>

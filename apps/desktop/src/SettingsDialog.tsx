@@ -6,6 +6,7 @@ import {
   Clock,
   Copy,
   Cpu,
+  Globe,
   Keyboard,
   Loader2,
   RefreshCw,
@@ -15,6 +16,12 @@ import {
   Wand2,
   X,
 } from "lucide-react";
+import {
+  LOCALE_REGISTRY,
+  useI18n,
+  type LanguagePreference,
+  type TranslationKey,
+} from "./i18n";
 import {
   ProviderIcon,
   providerMeta,
@@ -59,27 +66,28 @@ type Props = {
   onLaunchWizard: () => void;
 };
 
-const tabs: { key: SettingsTab; label: string }[] = [
-  { key: "providers", label: "KI-Anbieter" },
-  { key: "system", label: "System & Engine" },
-  { key: "general", label: "Allgemein" },
+const tabs: { key: SettingsTab; labelKey: TranslationKey }[] = [
+  { key: "providers", labelKey: "settings.tab.providers" },
+  { key: "system", labelKey: "settings.tab.system" },
+  { key: "general", labelKey: "settings.tab.general" },
 ];
 
-const shortcuts: { keys: string; desc: string }[] = [
-  { keys: "V", desc: "Auswahl-Werkzeug aktivieren" },
-  { keys: "H", desc: "Verschieben-Werkzeug (Hand)" },
-  { keys: "Leertaste", desc: "Temporär auf dem Canvas verschieben" },
-  { keys: "Strg+0", desc: "Alle Screens einpassen" },
-  { keys: "Strg+B", desc: "Seitenleiste ein-/ausblenden" },
-  { keys: "Strg+,", desc: "Einstellungen öffnen" },
-  { keys: "Strg+Z", desc: "Rückgängig" },
-  { keys: "Strg+Umschalt+Z", desc: "Wiederholen" },
-  { keys: "Enter", desc: "Designwunsch senden" },
-  { keys: "Umschalt+Enter", desc: "Zeilenumbruch im Chat" },
-  { keys: "Esc", desc: "Menü oder Dialog schließen" },
+const shortcuts: { keysKey: TranslationKey; descKey: TranslationKey }[] = [
+  { keysKey: "shortcut.select.keys", descKey: "shortcut.select.desc" },
+  { keysKey: "shortcut.pan.keys", descKey: "shortcut.pan.desc" },
+  { keysKey: "shortcut.spacePan.keys", descKey: "shortcut.spacePan.desc" },
+  { keysKey: "shortcut.fitAll.keys", descKey: "shortcut.fitAll.desc" },
+  { keysKey: "shortcut.sidebar.keys", descKey: "shortcut.sidebar.desc" },
+  { keysKey: "shortcut.settings.keys", descKey: "shortcut.settings.desc" },
+  { keysKey: "shortcut.undo.keys", descKey: "shortcut.undo.desc" },
+  { keysKey: "shortcut.redo.keys", descKey: "shortcut.redo.desc" },
+  { keysKey: "shortcut.send.keys", descKey: "shortcut.send.desc" },
+  { keysKey: "shortcut.newline.keys", descKey: "shortcut.newline.desc" },
+  { keysKey: "shortcut.esc.keys", descKey: "shortcut.esc.desc" },
 ];
 
 function CopyMini({ text, label }: { text: string; label: string }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -94,12 +102,16 @@ function CopyMini({ text, label }: { text: string; label: string }) {
     <button
       type="button"
       className="copy-mini-btn"
-      aria-label={copied ? `${label} kopiert` : `${label} kopieren`}
-      title={copied ? "Kopiert" : "Kopieren"}
+      aria-label={
+        copied
+          ? t("common.copiedLabel", { label })
+          : t("common.copyLabel", { label })
+      }
+      title={copied ? t("common.copied") : t("common.copy")}
       onClick={() => void copy()}
     >
       {copied ? <Check /> : <Copy />}
-      <span>{copied ? "Kopiert" : "Kopieren"}</span>
+      <span>{copied ? t("common.copied") : t("common.copy")}</span>
     </button>
   );
 }
@@ -123,6 +135,8 @@ export function SettingsDialog({
   onInstallSystem,
   onLaunchWizard,
 }: Props) {
+  const { t, preference, setPreference, systemLocale, availableLocales } =
+    useI18n();
   function handleTabKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const idx = tabs.findIndex((t) => t.key === activeTab);
     if (e.key === "ArrowRight") {
@@ -141,10 +155,10 @@ export function SettingsDialog({
       aria-labelledby="settings-dialog-title"
     >
       <div className="settings-head">
-        <h2 id="settings-dialog-title">Einstellungen</h2>
+        <h2 id="settings-dialog-title">{t("settings.title")}</h2>
         <button
           type="button"
-          aria-label="Einstellungen schließen"
+          aria-label={t("settings.closeAria")}
           onClick={() => dialogRef.current?.close()}
         >
           <X />
@@ -154,7 +168,7 @@ export function SettingsDialog({
       <div
         className="settings-tabs"
         role="tablist"
-        aria-label="Einstellungsbereiche"
+        aria-label={t("settings.tabsAria")}
         onKeyDown={handleTabKeyDown}
       >
         {tabs.map((tab) => {
@@ -172,7 +186,7 @@ export function SettingsDialog({
               {tab.key === "providers" && <Sparkles />}
               {tab.key === "system" && <Cpu />}
               {tab.key === "general" && <SlidersHorizontal />}
-              <span>{tab.label}</span>
+              <span>{t(tab.labelKey)}</span>
             </button>
           );
         })}
@@ -182,10 +196,7 @@ export function SettingsDialog({
         <div key={activeTab} className="settings-tab-pane">
         {activeTab === "providers" && (
           <>
-            <p className="settings-hint">
-              Aktiviere und melde Anbieter an, damit ihre Modelle in der Auswahl
-              verfügbar sind. Duka nutzt bevorzugt deine lokalen CLI-Abos.
-            </p>
+            <p className="settings-hint">{t("settings.providers.hint")}</p>
             <div className="provider-cards">
               {providers.map((p) => {
                 const meta = providerMeta[p];
@@ -218,32 +229,35 @@ export function SettingsDialog({
                             >
                               {cliInstalled
                                 ? probe.managedByDuka
-                                  ? "Von Duka verwaltet"
-                                  : "CLI erkannt"
-                                : "CLI fehlt"}
+                                  ? t("provider.cliManaged")
+                                  : t("provider.cliDetected")
+                                : t("provider.cliMissing")}
                             </span>
                           )}
                         </div>
                         <div className="provider-card-status">
                           {!state.enabled ? (
                             <span className="status-inline is-muted">
-                              Deaktiviert
+                              {t("provider.disabled")}
                             </span>
                           ) : state.status === "checking" ? (
                             <span className="status-inline is-muted">
                               <Loader2 className="spin" />
-                              Wird geprüft …
+                              {t("provider.checking")}
                             </span>
                           ) : state.status === "connected" ? (
                             <span className="status-inline is-success">
                               <CheckCircle2 />
-                              Angemeldet · {modelCount}{" "}
-                              {modelCount === 1 ? "Modell" : "Modelle"}
+                              {modelCount === 1
+                                ? t("provider.signedInCountOne")
+                                : t("provider.signedInCount", {
+                                    count: modelCount,
+                                  })}
                             </span>
                           ) : state.status === "needs-login" ? (
                             <span className="status-inline is-warn">
                               <AlertTriangle />
-                              Anmeldung erforderlich
+                              {t("provider.needsLogin")}
                             </span>
                           ) : state.status === "error" ? (
                             <span
@@ -251,11 +265,11 @@ export function SettingsDialog({
                               title={state.error}
                             >
                               <AlertTriangle />
-                              {state.error || "Nicht verfügbar"}
+                              {state.error || t("provider.unavailable")}
                             </span>
                           ) : (
                             <span className="status-inline is-muted">
-                              Wird vorbereitet …
+                              {t("provider.preparing")}
                             </span>
                           )}
                         </div>
@@ -265,8 +279,10 @@ export function SettingsDialog({
                           <button
                             type="button"
                             className="provider-refresh"
-                            title="Modelle aktualisieren"
-                            aria-label={`${meta.label} aktualisieren`}
+                            title={t("settings.providers.refreshModels")}
+                            aria-label={t("provider.refreshAria", {
+                              name: meta.label,
+                            })}
                             disabled={busy}
                             onClick={() => onRefreshProvider(p)}
                           >
@@ -277,14 +293,16 @@ export function SettingsDialog({
                           className="switch"
                           title={
                             state.enabled
-                              ? `${meta.label} deaktivieren`
-                              : `${meta.label} aktivieren`
+                              ? t("provider.disableAria", { name: meta.label })
+                              : t("provider.enableAria", { name: meta.label })
                           }
                         >
                           <input
                             type="checkbox"
                             role="switch"
-                            aria-label={`${meta.label} aktivieren`}
+                            aria-label={t("provider.enableAria", {
+                              name: meta.label,
+                            })}
                             checked={state.enabled}
                             disabled={busy || state.status === "checking"}
                             onChange={(e) =>
@@ -306,7 +324,9 @@ export function SettingsDialog({
                             <code>{meta.installCommand}</code>
                             <CopyMini
                               text={meta.installCommand}
-                              label={`Installationsbefehl für ${meta.label}`}
+                              label={t("provider.installCmdLabel", {
+                                name: meta.label,
+                              })}
                             />
                           </div>
                         )}
@@ -326,7 +346,7 @@ export function SettingsDialog({
                                 disabled={busy}
                                 onClick={() => onLoginProvider("Codex")}
                               >
-                                Installieren &amp; anmelden
+                                {t("provider.installAndSignIn")}
                               </button>
                             )}
                           {state.enabled && state.status === "needs-login" && (
@@ -337,8 +357,8 @@ export function SettingsDialog({
                               onClick={() => onLoginProvider(p)}
                             >
                               {p === "Codex" && state.needsInstall
-                                ? "Installieren & anmelden"
-                                : "Anmelden"}
+                                ? t("provider.installAndSignIn")
+                                : t("common.signIn")}
                             </button>
                           )}
                           {state.enabled && state.status === "error" && (
@@ -349,7 +369,7 @@ export function SettingsDialog({
                                 disabled={busy}
                                 onClick={() => onRefreshProvider(p)}
                               >
-                                Erneut prüfen
+                                {t("provider.checkAgain")}
                               </button>
                               {meta.supportsLogin && (
                                 <button
@@ -358,7 +378,7 @@ export function SettingsDialog({
                                   disabled={busy}
                                   onClick={() => onLoginProvider(p)}
                                 >
-                                  Anmelden
+                                  {t("common.signIn")}
                                 </button>
                               )}
                             </>
@@ -375,10 +395,7 @@ export function SettingsDialog({
 
         {activeTab === "system" && (
           <div className="settings-system">
-            <p className="settings-hint">
-              Status der lokalen Duka-Engine, des Agent-Skills und der
-              eigenständigen CLI auf diesem Gerät.
-            </p>
+            <p className="settings-hint">{t("settings.system.hint")}</p>
             <div className="system-cards">
               <div className="system-card compact">
                 <div className="system-card-icon">
@@ -386,28 +403,34 @@ export function SettingsDialog({
                 </div>
                 <div className="system-card-body">
                   <div className="system-card-title">
-                    <b>Duka Engine</b>
+                    <b>{t("settings.system.engineTitle")}</b>
                     {systemStatus?.engine.ready &&
                     systemStatus.engine.installedInShared ? (
                       <span className="status-pill is-success">
                         <CheckCircle2 />
-                        Bereit
+                        {t("common.ready")}
                       </span>
                     ) : systemStatus?.engine.ready ? (
                       <span className="status-pill is-warn">
                         <Clock />
-                        Noch nicht synchronisiert
+                        {t("settings.system.notSynced")}
                       </span>
                     ) : (
                       <span className="status-pill is-muted">
-                        {isDesktop ? "Ungeprüft" : "Vorschau"}
+                        {isDesktop
+                          ? t("common.unchecked")
+                          : t("common.preview")}
                       </span>
                     )}
                   </div>
                   <p className="system-card-desc">
                     {systemStatus
-                      ? `Protokoll ${systemStatus.engine.protocol ?? "–"} · Revision ${systemStatus.engine.revision || "lokal"} · Quelle: ${systemStatus.engine.source}`
-                      : "Starte eine Prüfung, um Engine-Details anzuzeigen."}
+                      ? t("settings.system.engineDetails", {
+                          protocol: systemStatus.engine.protocol ?? "–",
+                          revision: systemStatus.engine.revision || "local",
+                          source: systemStatus.engine.source,
+                        })
+                      : t("settings.system.engineFallback")}
                   </p>
                   {systemStatus?.engine.path && (
                     <div className="system-path-row">
@@ -416,7 +439,7 @@ export function SettingsDialog({
                       </code>
                       <CopyMini
                         text={systemStatus.engine.path}
-                        label="Engine-Pfad"
+                        label={t("settings.system.enginePath")}
                       />
                     </div>
                   )}
@@ -429,30 +452,58 @@ export function SettingsDialog({
                 </div>
                 <div className="system-card-body">
                   <div className="system-card-title">
-                    <b>Duka Agent-Skill</b>
-                    {systemStatus?.skill.globalInstalled &&
-                    systemStatus.skill.globalUpToDate ? (
+                    <b>{t("settings.system.skillTitle")}</b>
+                    {systemStatus?.skill.globalRelation === "newer" ? (
                       <span className="status-pill is-success">
                         <CheckCircle2 />
-                        Global aktuell
+                        {systemStatus.skill.globalVersion
+                          ? t("settings.system.globalNewer", {
+                              version: systemStatus.skill.globalVersion,
+                            })
+                          : t("settings.system.globalNewerSimple")}
+                      </span>
+                    ) : systemStatus?.skill.globalInstalled &&
+                      systemStatus.skill.globalRelation === "modified" ? (
+                      <span className="status-pill is-warn">
+                        <Clock />
+                        {t("settings.system.globalModified")}
+                      </span>
+                    ) : systemStatus?.skill.globalInstalled &&
+                      systemStatus.skill.globalUpToDate ? (
+                      <span className="status-pill is-success">
+                        <CheckCircle2 />
+                        {t("settings.system.globalCurrent")}
                       </span>
                     ) : systemStatus?.skill.globalInstalled ? (
                       <span className="status-pill is-warn">
                         <Clock />
-                        Update verfügbar
+                        {t("settings.system.updateAvailable")}
                       </span>
                     ) : systemStatus?.skill.bundledReady ? (
-                      <span className="status-pill is-muted">Nur intern</span>
+                      <span className="status-pill is-muted">
+                        {t("settings.system.internalOnly")}
+                      </span>
                     ) : (
                       <span className="status-pill is-muted">
-                        {isDesktop ? "Ungeprüft" : "Vorschau"}
+                        {isDesktop
+                          ? t("common.unchecked")
+                          : t("common.preview")}
                       </span>
                     )}
                   </div>
                   <p className="system-card-desc">
                     {systemStatus
-                      ? `${systemStatus.skill.referenceCount} Referenzdateien · Quelle: ${systemStatus.skill.activeSource}`
-                      : "Design-Wissen für den Agenten und externe CLI-Tools."}
+                      ? systemStatus.skill.activeVersion
+                        ? t("settings.system.skillDetailsVersion", {
+                            version: systemStatus.skill.activeVersion,
+                            count: systemStatus.skill.referenceCount,
+                            source: systemStatus.skill.activeSource,
+                          })
+                        : t("settings.system.skillDetails", {
+                            count: systemStatus.skill.referenceCount,
+                            source: systemStatus.skill.activeSource,
+                          })
+                      : t("settings.system.skillFallback")}
                   </p>
                   {systemStatus?.skill.globalPath && (
                     <div className="system-path-row">
@@ -461,11 +512,12 @@ export function SettingsDialog({
                       </code>
                       <CopyMini
                         text={systemStatus.skill.globalPath}
-                        label="Globaler Skill-Pfad"
+                        label={t("settings.system.globalSkillPath")}
                       />
                     </div>
                   )}
                   {isDesktop &&
+                    systemStatus?.skill.globalRelation !== "newer" &&
                     (!systemStatus?.skill.globalInstalled ||
                       !systemStatus.skill.globalUpToDate) && (
                       <div className="system-card-action-row">
@@ -478,12 +530,12 @@ export function SettingsDialog({
                           {installingSystem ? (
                             <>
                               <Loader2 className="spin" />
-                              <span>Installiere …</span>
+                              <span>{t("settings.system.installing")}</span>
                             </>
                           ) : systemStatus?.skill.globalInstalled ? (
-                            "Global aktualisieren"
+                            t("settings.system.updateGlobal")
                           ) : (
-                            "Global installieren"
+                            t("settings.system.installGlobal")
                           )}
                         </button>
                       </div>
@@ -497,28 +549,30 @@ export function SettingsDialog({
                 </div>
                 <div className="system-card-body">
                   <div className="system-card-title">
-                    <b>Duka CLI</b>
+                    <b>{t("settings.system.cliTitle")}</b>
                     {systemStatus?.cli.installed ? (
                       <span className="status-pill is-success">
                         <CheckCircle2 />
-                        Installiert
+                        {t("settings.system.installed")}
                       </span>
                     ) : (
                       <span className="status-pill is-muted">
-                        {isDesktop ? "Ausstehend" : "Vorschau"}
+                        {isDesktop ? t("common.pending") : t("common.preview")}
                       </span>
                     )}
                   </div>
                   <p className="system-card-desc">
-                    Eigenständige Befehlszeile für Automatisierungen und
-                    externe Agenten.
+                    {t("settings.system.cliDesc")}
                   </p>
                   {systemStatus?.cli.path && (
                     <div className="system-path-row">
                       <code title={systemStatus.cli.path}>
                         {systemStatus.cli.path}
                       </code>
-                      <CopyMini text={systemStatus.cli.path} label="CLI-Pfad" />
+                      <CopyMini
+                        text={systemStatus.cli.path}
+                        label={t("settings.system.cliPath")}
+                      />
                     </div>
                   )}
                 </div>
@@ -533,7 +587,7 @@ export function SettingsDialog({
                 onClick={onRefreshSystem}
               >
                 <RefreshCw className={systemLoading ? "spin" : undefined} />
-                <span>Erneut prüfen</span>
+                <span>{t("settings.system.recheck")}</span>
               </button>
               <button
                 type="button"
@@ -541,11 +595,14 @@ export function SettingsDialog({
                 disabled={busy || installingSystem || !isDesktop}
                 onClick={() =>
                   onInstallSystem(
-                    Boolean(systemStatus?.skill.globalInstalled),
+                    Boolean(
+                      systemStatus?.skill.globalInstalled &&
+                        systemStatus.skill.globalRelation !== "newer",
+                    ),
                   )
                 }
               >
-                <span>Komponenten synchronisieren</span>
+                <span>{t("settings.system.syncComponents")}</span>
               </button>
               <button
                 type="button"
@@ -557,7 +614,7 @@ export function SettingsDialog({
                 }}
               >
                 <Wand2 />
-                <span>Einrichtungsassistent starten</span>
+                <span>{t("settings.system.launchWizard")}</span>
               </button>
             </div>
           </div>
@@ -566,14 +623,43 @@ export function SettingsDialog({
         {activeTab === "general" && (
           <div className="settings-general">
             <div className="settings-group">
-              <h3>Export</h3>
+              <h3>
+                <Globe />
+                <span>{t("settings.general.language")}</span>
+              </h3>
+              <label className="settings-select-row">
+                <div>
+                  <b>{t("settings.general.languageTitle")}</b>
+                  <span>{t("settings.general.languageDesc")}</span>
+                </div>
+                <select
+                  className="settings-select"
+                  aria-label={t("settings.general.languageAria")}
+                  value={preference}
+                  onChange={(e) =>
+                    setPreference(e.target.value as LanguagePreference)
+                  }
+                >
+                  <option value="system">
+                    {t("settings.language.systemOption", {
+                      language: LOCALE_REGISTRY[systemLocale].meta.nativeName,
+                    })}
+                  </option>
+                  {availableLocales.map((entry) => (
+                    <option key={entry.code} value={entry.code}>
+                      {entry.nativeName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <div className="settings-group">
+              <h3>{t("settings.general.export")}</h3>
               <label className="settings-toggle-row">
                 <div>
-                  <b>HTML &amp; JSX standardmäßig an Breite anpassen</b>
-                  <span>
-                    Automatische Layouts reagieren flexibel auf Containerbreiten.
-                    Feste Entwürfe werden proportional skaliert.
-                  </span>
+                  <b>{t("settings.general.adaptiveTitle")}</b>
+                  <span>{t("settings.general.adaptiveDesc")}</span>
                 </div>
                 <span className="switch">
                   <input
@@ -592,23 +678,23 @@ export function SettingsDialog({
             <div className="settings-group">
               <h3>
                 <Keyboard />
-                <span>Tastenkürzel</span>
+                <span>{t("settings.general.shortcuts")}</span>
               </h3>
               <dl className="shortcut-list">
                 {shortcuts.map((s) => (
-                  <div key={s.keys} className="shortcut-row">
+                  <div key={s.keysKey} className="shortcut-row">
                     <dt>
-                      <kbd>{s.keys}</kbd>
+                      <kbd>{t(s.keysKey)}</kbd>
                     </dt>
-                    <dd>{s.desc}</dd>
+                    <dd>{t(s.descKey)}</dd>
                   </div>
                 ))}
               </dl>
             </div>
 
             <div className="settings-version-meta">
-              <span>Duka Desktop</span>
-              <span>Version 0.2.14</span>
+              <span>{t("settings.general.appName")}</span>
+              <span>{t("settings.general.version", { version: "0.8.0" })}</span>
             </div>
           </div>
         )}
@@ -621,7 +707,7 @@ export function SettingsDialog({
           className="btn-primary"
           onClick={() => dialogRef.current?.close()}
         >
-          Fertig
+          {t("common.done")}
         </button>
       </div>
     </dialog>

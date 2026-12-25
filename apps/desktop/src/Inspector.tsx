@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pencil, X } from "lucide-react";
+import { useI18n, type TranslationKey } from "./i18n";
 
 type Color = { value: string; token?: string };
 export type Box = {
@@ -40,20 +41,17 @@ export type Box = {
     };
   };
 };
-const types: Record<string, string> = {
-  text: "Text",
-  frame: "Frame",
-  rect: "Rechteck",
-  group: "Gruppe",
-  image: "Bild",
-  ellipse: "Ellipse",
-  line: "Linie",
-  polygon: "Polygon",
-  path: "Pfad",
+const typeKeys: Record<string, TranslationKey> = {
+  text: "inspector.type.text",
+  frame: "inspector.type.frame",
+  rect: "inspector.type.rect",
+  group: "inspector.type.group",
+  image: "inspector.type.image",
+  ellipse: "inspector.type.ellipse",
+  line: "inspector.type.line",
+  polygon: "inspector.type.polygon",
+  path: "inspector.type.path",
 };
-const number = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
-const px = (n: number) => number.format(n) + " px";
-const percent = (n: number) => number.format(n * 100) + " %";
 function Paint({ color }: { color: Color }) {
   return (
     <div className="paint">
@@ -75,29 +73,30 @@ function StyleForm({
   save: Save;
   busy: boolean;
 }) {
+  const { t } = useI18n();
   const fields: [string, string, number, number, number, string][] = [
-    ["opacity", "Deckkraft", s.opacity, 0, 100, "%"],
+    ["opacity", t("inspector.field.opacity"), s.opacity, 0, 100, "%"],
   ];
   const g = s.geometry;
   if (g) {
     if (g.x !== undefined)
-      fields.push(["x", "X lokal", g.x, -100000, 100000, "px"]);
+      fields.push(["x", t("inspector.field.x"), g.x, -100000, 100000, "px"]);
     if (g.y !== undefined)
-      fields.push(["y", "Y lokal", g.y, -100000, 100000, "px"]);
+      fields.push(["y", t("inspector.field.y"), g.y, -100000, 100000, "px"]);
     if (g.width !== undefined)
-      fields.push(["width", "Breite", g.width, 1, 4096, "px"]);
+      fields.push(["width", t("inspector.field.width"), g.width, 1, 4096, "px"]);
     if (g.height !== undefined)
-      fields.push(["height", "Höhe", g.height, 1, 4096, "px"]);
+      fields.push(["height", t("inspector.field.height"), g.height, 1, 4096, "px"]);
     if (g.rotation !== undefined)
-      fields.push(["rotation", "Drehung", g.rotation, -360, 360, "°"]);
+      fields.push(["rotation", t("inspector.field.rotation"), g.rotation, -360, 360, "°"]);
   }
   if (typeof s.radius === "number")
-    fields.push(["cornerRadius", "Radius", s.radius, 0, 10000, "px"]);
+    fields.push(["cornerRadius", t("inspector.field.radius"), s.radius, 0, 10000, "px"]);
   if (s.font)
     fields.push(
-      ["fontSize", "Schriftgröße", s.font.size, 1, 1000, "px"],
-      ["lineHeight", "Zeilenhöhe", s.font.lineHeight, 10, 1000, "%"],
-      ["letterSpacing", "Laufweite", s.font.spacing, -100, 100, "px"],
+      ["fontSize", t("inspector.field.fontSize"), s.font.size, 1, 1000, "px"],
+      ["lineHeight", t("inspector.field.lineHeight"), s.font.lineHeight, 10, 1000, "%"],
+      ["letterSpacing", t("inspector.field.letterSpacing"), s.font.spacing, -100, 100, "px"],
     );
   const color =
     s.fills.length === 1 && s.fills[0].type === "solid"
@@ -131,7 +130,7 @@ function StyleForm({
     >
       {content !== undefined && (
         <label className="copy-edit">
-          Text
+          {t("inspector.field.text")}
           <textarea
             value={content}
             maxLength={8192}
@@ -142,7 +141,7 @@ function StyleForm({
           />
           {!textValid && (
             <small className="field-error" role="alert">
-              Text darf nicht leer sein.
+              {t("inspector.field.textEmpty")}
             </small>
           )}
         </label>
@@ -176,7 +175,7 @@ function StyleForm({
       {color && (
         <>
           <label className="color-edit-row">
-            Füllung
+            {t("inspector.field.fill")}
             <input
               type="text"
               spellCheck={false}
@@ -188,7 +187,7 @@ function StyleForm({
             <input
               type="color"
               className="color-picker-swatch"
-              aria-label="Füllfarbe wählen"
+              aria-label={t("inspector.field.pickColor")}
               disabled={busy}
               value={/^#[0-9a-f]{6}$/i.test(hex) ? hex : "#000000"}
               onChange={(e) => setHex(e.target.value)}
@@ -196,12 +195,14 @@ function StyleForm({
           </label>
           {!hexValid ? (
             <small className="field-error" role="alert">
-              Farbwert als #RRGGBB eingeben.
+              {t("inspector.field.hexError")}
             </small>
           ) : (
             color.token && (
               <small>
-                {different ? "Ersetzt nur hier " : "Verknüpft mit "}
+                {different
+                  ? t("inspector.field.overridesToken")
+                  : t("inspector.field.linkedToken")}
                 {color.token}
               </small>
             )
@@ -210,10 +211,10 @@ function StyleForm({
       )}
       <div>
         <button type="button" disabled={busy} onClick={cancel}>
-          Abbrechen
+          {t("common.cancel")}
         </button>
         <button type="submit" disabled={busy || !dirty || !valid}>
-          Speichern
+          {t("common.save")}
         </button>
       </div>
     </form>
@@ -232,21 +233,25 @@ export function Inspector({
   close: () => void;
   left: boolean;
 }) {
+  const { t, formatNumber } = useI18n();
+  const px = (n: number) => `${formatNumber(n)} px`;
+  const percent = (n: number) => `${formatNumber(n * 100)} %`;
   const [editing, setEditing] = useState(false);
   const s = box.style,
     f = s?.font;
+  const typeLabel = typeKeys[box.type] ? t(typeKeys[box.type]) : box.type;
   return (
     <section
       className={"popup inspector" + (left ? " left" : "")}
-      aria-label="Eigenschaften"
+      aria-label={t("inspector.aria")}
     >
       <div className="inspector-title">
         <b title={box.name}>{box.name}</b>
         {s?.editable && !editing && (
           <button
             type="button"
-            title="Eigenschaften bearbeiten"
-            aria-label="Eigenschaften bearbeiten"
+            title={t("inspector.editTitle")}
+            aria-label={t("inspector.editTitle")}
             disabled={busy}
             onClick={() => setEditing(true)}
           >
@@ -255,15 +260,15 @@ export function Inspector({
         )}
         <button
           type="button"
-          title="Eigenschaften ausblenden"
-          aria-label="Eigenschaften ausblenden"
+          title={t("inspector.closeTitle")}
+          aria-label={t("inspector.closeTitle")}
           onClick={close}
         >
           <X />
         </button>
       </div>
       <small>
-        {types[box.type] ?? box.type} · #{box.id}
+        {typeLabel} · #{box.id}
       </small>
       {editing && s?.editable ? (
         <StyleForm
@@ -275,27 +280,27 @@ export function Inspector({
       ) : (
         <>
           <dl>
-            <dt>Position</dt>
+            <dt>{t("inspector.position")}</dt>
             <dd>
-              {number.format(box.x)} / {number.format(box.y)}
+              {formatNumber(box.x)} / {formatNumber(box.y)}
             </dd>
-            <dt>Größe</dt>
+            <dt>{t("inspector.size")}</dt>
             <dd>
-              {number.format(box.width)} × {px(box.height)}
+              {formatNumber(box.width)} × {px(box.height)}
             </dd>
             {s && (
               <>
-                <dt>Deckkraft</dt>
+                <dt>{t("inspector.field.opacity")}</dt>
                 <dd>{percent(s.opacity)}</dd>
                 {s.rotation !== 0 && (
                   <>
-                    <dt>Drehung</dt>
-                    <dd>{number.format(s.rotation)}°</dd>
+                    <dt>{t("inspector.field.rotation")}</dt>
+                    <dd>{formatNumber(s.rotation)}°</dd>
                   </>
                 )}
                 {s.radius !== undefined && (
                   <>
-                    <dt>Radius</dt>
+                    <dt>{t("inspector.field.radius")}</dt>
                     <dd>
                       {Array.isArray(s.radius)
                         ? s.radius.map(px).join(" · ")
@@ -310,13 +315,13 @@ export function Inspector({
             <>
               <b>{f.family}</b>
               <dl>
-                <dt>Schriftgröße</dt>
+                <dt>{t("inspector.field.fontSize")}</dt>
                 <dd>{px(f.size)}</dd>
-                <dt>Stärke</dt>
+                <dt>{t("inspector.weight")}</dt>
                 <dd>{f.weight}</dd>
-                <dt>Zeilenhöhe</dt>
+                <dt>{t("inspector.field.lineHeight")}</dt>
                 <dd>{percent(f.lineHeight)}</dd>
-                <dt>Laufweite</dt>
+                <dt>{t("inspector.field.letterSpacing")}</dt>
                 <dd>{px(f.spacing)}</dd>
               </dl>
             </>
@@ -325,10 +330,10 @@ export function Inspector({
             <div className="paint-group" key={i}>
               <b>
                 {fill.type === "solid"
-                  ? "Füllung"
+                  ? t("inspector.fill")
                   : fill.type === "linear-gradient"
-                    ? "Linearer Verlauf"
-                    : "Radialer Verlauf"}
+                    ? t("inspector.linearGradient")
+                    : t("inspector.radialGradient")}
               </b>{" "}
               {fill.opacity !== 1 && percent(fill.opacity)}
               {fill.colors.map((c, j) => (
@@ -338,7 +343,8 @@ export function Inspector({
           ))}
           {s?.strokes.map((line, i) => (
             <div className="paint-group" key={i}>
-              <b>Kontur</b> {px(line.width)} · {percent(line.opacity)}
+              <b>{t("inspector.stroke")}</b> {px(line.width)} ·{" "}
+              {percent(line.opacity)}
               <Paint color={line} />
             </div>
           ))}

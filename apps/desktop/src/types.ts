@@ -9,6 +9,13 @@ export type ProviderProbe = {
   installHint: string;
 };
 
+export type SkillRelation =
+  | "missing"
+  | "current"
+  | "newer"
+  | "older"
+  | "modified";
+
 export type SystemStatus = {
   platform: string;
   arch: string;
@@ -29,8 +36,12 @@ export type SystemStatus = {
     referenceCount: number;
     activeSource: string;
     activePath: string;
+    activeVersion?: string | null;
+    bundledVersion?: string | null;
     globalPath: string;
     globalInstalled: boolean;
+    globalVersion?: string | null;
+    globalRelation?: SkillRelation;
     globalUpToDate: boolean;
   };
   cli: {

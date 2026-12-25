@@ -1,0 +1,42 @@
+---
+import type { SiteContent } from "../i18n/content";
+interface Props {
+  c: SiteContent;
+  repo: string;
+}
+const { c } = Astro.props;
+---
+<header class="studio-header" data-header>
+  <div class="header-inner">
+    <a class="brand-link" href="#top" aria-label="duka home">
+      <svg class="brand-mark" width="22" height="22" viewBox="0 0 64 64" aria-hidden="true">
+        <path fill="#ff5434" d="M4 4H28Q60 4 60 32Q60 60 28 60H4L24 32Z" />
+      </svg>
+      <span class="brand-word">duka</span>
+    </a>
+
+    <nav class="header-nav" aria-label="Primary">
+      <a href="#paths">{c.nav.paths}</a>
+      <a href="#architecture">{c.nav.architecture}</a>
+      <a href="#videos">{c.nav.videos}</a>
+      <a href="#compare">{c.nav.compare}</a>
+    </nav>
+
+    <div class="header-right">
+      <div class="lang-switch" role="group" aria-label="Language">
+        <a
+          href="/"
+          class:list={["lang-btn", c.lang === "de" && "is-active"]}
+          aria-current={c.lang === "de" ? "page" : undefined}
+        >DE</a>
+        <a
+          href="/en/"
+          class:list={["lang-btn", c.lang === "en" && "is-active"]}
+          aria-current={c.lang === "en" ? "page" : undefined}
+        >EN</a>
+      </div>
+      <a class="btn btn-primary btn-sm" href="#start">{c.nav.cta}</a>
+    </div>
+  </div>
+  <div class="scroll-progress" data-scroll-progress aria-hidden="true"></div>
+</header>

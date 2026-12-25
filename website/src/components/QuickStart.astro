@@ -1,0 +1,90 @@
+---
+import { ArrowUpRight, Check, Copy } from "@lucide/astro";
+import type { SiteContent } from "../i18n/content";
+
+interface Props {
+  c: SiteContent;
+  repo: string;
+}
+const { c, repo } = Astro.props;
+---
+<section class="section section-tinted" id="start">
+  <div class="shell">
+    <div class="section-head reveal">
+      <h2>{c.start.heading}</h2>
+      <p>{c.start.lead}</p>
+    </div>
+
+    <div class="start-split reveal" style="--stagger:60ms">
+      <div class="start-col">
+        <h3>{c.start.desktopCard.title}</h3>
+        <p>{c.start.desktopCard.text}</p>
+        <span class="start-meta">{c.start.desktopCard.meta}</span>
+        <div class="start-actions">
+          <a
+            href={repo + "/releases/latest"}
+            target="_blank"
+            rel="noreferrer"
+            class="btn btn-primary"
+          >
+            <span>{c.start.desktopCard.cta}</span>
+            <ArrowUpRight size={15} aria-hidden="true" />
+          </a>
+          <a
+            href={repo + "/tree/main/apps/desktop#readme"}
+            target="_blank"
+            rel="noreferrer"
+            class="btn btn-secondary"
+          >
+            {c.start.desktopCard.secondary}
+          </a>
+        </div>
+      </div>
+
+      <div class="start-col">
+        <h3>{c.start.cliCard.title}</h3>
+        <p>{c.start.cliCard.text}</p>
+        <div class="terminal-rows compact">
+          {c.start.cliCard.commands.map((cmd) => (
+            <div class="terminal-row is-embedded">
+              <div class="terminal-row-text">
+                <span class="terminal-label">{cmd.label}</span>
+                <code>{cmd.text}</code>
+              </div>
+              <button
+                type="button"
+                class="copy-btn is-dark"
+                data-copy={cmd.text}
+                data-copied-toast={c.toast.copied}
+                aria-label={cmd.copyLabel}
+              >
+                <span class="icon-swap" aria-hidden="true">
+                  <Copy class="icon-a" size={14} />
+                  <Check class="icon-b" size={14} />
+                </span>
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="studio-footer">
+  <div class="shell footer-inner">
+    <a class="brand-link" href="#top" aria-label="duka home">
+      <svg width="18" height="18" viewBox="0 0 64 64" aria-hidden="true">
+        <path fill="#ff5434" d="M4 4H28Q60 4 60 32Q60 60 28 60H4L24 32Z" />
+      </svg>
+      <span class="brand-word is-sm">duka</span>
+    </a>
+    <nav class="footer-nav" aria-label="Footer">
+      <a href={repo + "#readme"} target="_blank" rel="noreferrer">{c.footer.docs}</a>
+      <a href={repo + "/blob/main/docs/desktop-roadmap.md"} target="_blank" rel="noreferrer">{c.footer.roadmap}</a>
+      <a href={repo} target="_blank" rel="noreferrer">{c.footer.github}</a>
+    </nav>
+  </div>
+</footer>
+
+<div class="toast-region" data-toast-region aria-live="polite"></div>

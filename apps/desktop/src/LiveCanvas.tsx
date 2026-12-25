@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Monitor } from "lucide-react";
 import { renderNodeToContext } from "../../../engine/renderer";
+import { useI18n } from "./i18n";
 import type { AgentPhase } from "./ChatPanel";
 import type { LiveStreamState } from "./liveStream";
 
@@ -37,6 +38,7 @@ export function LiveCanvas({
   modelName,
   phase,
 }: Props) {
+  const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const [fontReadyTick, setFontReadyTick] = useState(0);
@@ -136,12 +138,14 @@ export function LiveCanvas({
   const invScale = 1 / Math.max(scale, 0.05);
   const pillLabel =
     phase === "rendering"
-      ? "Wird gerendert …"
+      ? t("live.rendering")
       : phase === "reviewing" && state.round >= 2
-        ? `Runde ${state.round} · Verfeinere …`
+        ? t("live.roundRefining", { round: state.round })
         : state.opCount > 0
-          ? `Live · ${state.opCount} ${state.opCount === 1 ? "Element" : "Elemente"}`
-          : "Live · Erstellt …";
+          ? state.opCount === 1
+            ? t("live.elementOne")
+            : t("live.elementMany", { count: state.opCount })
+          : t("live.creating");
 
   const latestHighlightKey =
     state.highlights.length > 0
@@ -175,7 +179,7 @@ export function LiveCanvas({
       <div className="caption live-caption">
         <span className="live-caption-name">
           <Monitor />
-          {state.screenName || "Neuer Screen"}
+          {state.screenName || t("live.defaultScreen")}
         </span>
         <span className="stream-live-pill">
           <span className="agent-pulse" aria-hidden="true" />
@@ -289,14 +293,15 @@ export function StreamDraftPlaceholder({
 }: {
   statusLabel: string;
 }) {
+  const { t } = useI18n();
   return (
     <div className="stream-blank">
       <div className="stream-blank-badge">
         <span className="agent-pulse" aria-hidden="true" />
-        <span>Live-Vorschau</span>
+        <span>{t("live.badge")}</span>
       </div>
-      <h2>Entwurf entsteht …</h2>
-      <p>{statusLabel || "Warte auf das erste Element …"}</p>
+      <h2>{t("live.drafting")}</h2>
+      <p>{statusLabel || t("live.waitingFirst")}</p>
     </div>
   );
 }

@@ -1,0 +1,142 @@
+---
+import { ArrowUpRight, Check, ChevronsLeftRight, Columns2, SlidersHorizontal } from "@lucide/astro";
+import type { SiteContent } from "../i18n/content";
+
+interface Props {
+  c: SiteContent;
+  repo: string;
+}
+const { c, repo } = Astro.props;
+---
+<section class="section" id="compare">
+  <div class="shell">
+    <div class="section-head reveal">
+      <h2>{c.compare.heading}</h2>
+      <p>{c.compare.lead}</p>
+    </div>
+
+    <!-- Band 1: Full-width Fleet Dispatch Slider -->
+    <div class="fleet-band reveal" data-fleet-compare data-mode="slider">
+      <div class="fleet-head-row">
+        <div>
+          <h3>{c.compare.fleetTitle}</h3>
+          <p>{c.compare.fleetLead}</p>
+        </div>
+        <div class="segmented-tabs is-sm" role="tablist" aria-label={c.compare.fleetTitle} data-indicator-group>
+          <span class="sliding-pill" data-indicator aria-hidden="true"></span>
+          <button type="button" role="tab" class="seg-tab is-active" aria-selected="true" data-cmp-mode="slider">
+            <SlidersHorizontal size={13} aria-hidden="true" />
+            <span>{c.compare.modeSlider}</span>
+          </button>
+          <button type="button" role="tab" class="seg-tab" aria-selected="false" data-cmp-mode="sbs">
+            <Columns2 size={13} aria-hidden="true" />
+            <span>{c.compare.modeSbs}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="compare-stage" data-compare-stage style="--split:46%">
+        <div class="compare-media">
+          <img
+            class="cmp-without"
+            src="/demo/fleet/without-duka.webp"
+            width="1200"
+            height="720"
+            alt={c.compare.withoutLabel}
+            loading="lazy"
+          />
+          <img
+            class="cmp-with"
+            src="/demo/fleet/with-duka.webp"
+            width="1200"
+            height="720"
+            alt={c.compare.withLabel}
+            loading="lazy"
+          />
+        </div>
+        <div class="compare-badges" aria-hidden="true">
+          <span class="corner-pill">{c.compare.withoutLabel}</span>
+          <span class="corner-pill is-accent">{c.compare.withLabel}</span>
+        </div>
+        <div class="compare-divider" aria-hidden="true">
+          <span class="compare-handle">
+            <ChevronsLeftRight size={18} />
+          </span>
+        </div>
+        <input
+          type="range"
+          class="compare-range"
+          min="0"
+          max="100"
+          value="46"
+          step="1"
+          aria-label={c.compare.sliderAria}
+          data-compare-range
+        />
+      </div>
+
+      <div class="compare-foot">
+        <a href="/demo/fleet/without-duka.webp" target="_blank" rel="noreferrer">
+          {c.compare.withoutLabel} <ArrowUpRight size={14} aria-hidden="true" />
+        </a>
+        <a href={repo + "/blob/main/docs/fleet-comparison.md"} target="_blank" rel="noreferrer" class="link-accent">
+          {c.compare.promptLink} <ArrowUpRight size={14} aria-hidden="true" />
+        </a>
+        <a href="/demo/fleet/with-duka.webp" target="_blank" rel="noreferrer">
+          {c.compare.withLabel} <ArrowUpRight size={14} aria-hidden="true" />
+        </a>
+      </div>
+    </div>
+
+    <!-- Band 2: Asymmetric 40/60 Pickup Variant Showcase -->
+    <div class="pickup-band reveal" data-pickup>
+      <div class="pickup-copy">
+        <h3>{c.compare.pickupTitle}</h3>
+        <p>{c.compare.pickupLead}</p>
+
+        <div class="segmented-tabs is-sm pickup-tabs" role="tablist" aria-label={c.compare.pickupTitle} data-indicator-group>
+          <span class="sliding-pill" data-indicator aria-hidden="true"></span>
+          {c.compare.pickupVariants.map((v, idx) => (
+            <button
+              type="button"
+              role="tab"
+              class:list={["seg-tab", idx === 0 && "is-active"]}
+              aria-selected={idx === 0 ? "true" : "false"}
+              data-pickup-tab={v.id}
+              data-note={v.note}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+
+        <div class="pickup-action-row">
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm approve-demo-btn"
+            data-approve-demo
+            data-label-approve={c.compare.approveBtn}
+            data-label-approved={c.compare.approvedBtn}
+            data-toast={c.compare.approvedToast}
+          >
+            <Check size={14} aria-hidden="true" />
+            <span>{c.compare.approveBtn}</span>
+          </button>
+          <span class="pickup-note" data-pickup-note>{c.compare.pickupVariants[0].note}</span>
+        </div>
+      </div>
+
+      <div class="pickup-artboard">
+        {c.compare.pickupVariants.map((v, idx) => (
+          <img
+            class:list={["pickup-img", idx === 0 && "is-active"]}
+            data-pickup-img={v.id}
+            src={v.src}
+            alt={v.alt}
+            loading="lazy"
+          />
+        ))}
+      </div>
+    </div>
+  </div>
+</section>

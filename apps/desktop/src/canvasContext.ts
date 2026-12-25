@@ -69,18 +69,21 @@ export function nextRegionNumber(items: CanvasContextItem[]): number {
 export function formatRegionPromptToken(
   region: RegionContextItem,
   imageNumber?: number,
+  labels?: { elementsLabel?: string; imageLabel?: string },
 ): string {
+  const elementsLabel = labels?.elementsLabel ?? "Elemente";
+  const imageLabel = labels?.imageLabel ?? "Bild";
   const parts = [
     region.label,
     `x=${Math.round(region.x)} y=${Math.round(region.y)} w=${Math.round(region.width)} h=${Math.round(region.height)}`,
   ];
   if (region.overlappingIds.length > 0) {
     parts.push(
-      `Elemente: ${region.overlappingIds.map((id) => "#" + id).join(", ")}`,
+      `${elementsLabel}: ${region.overlappingIds.map((id) => "#" + id).join(", ")}`,
     );
   }
   if (imageNumber !== undefined) {
-    parts.push(`Bild ${imageNumber}`);
+    parts.push(`${imageLabel} ${imageNumber}`);
   }
   return `[${parts.join(" | ")}]`;
 }

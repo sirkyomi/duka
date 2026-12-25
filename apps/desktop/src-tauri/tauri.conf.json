@@ -1,7 +1,7 @@
 {
   "productName": "Duka",
   "identifier": "design.duka.desktop",
-  "version": "0.2.14",
+  "version": "0.8.0",
   "build": {
     "beforeDevCommand": "npm run stage && npm run dev",
     "devUrl": "http://127.0.0.1:1420",

@@ -1,6 +1,6 @@
 [package]
 name = "duka-desktop"
-version = "0.2.14"
+version = "0.8.0"
 edition = "2021"
 description = "Duka Desktop for local UI design with Codex, OpenCode and Claude Code"
 [build-dependencies]

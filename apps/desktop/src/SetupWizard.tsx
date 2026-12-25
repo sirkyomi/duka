@@ -19,6 +19,12 @@ import {
 } from "lucide-react";
 import mark from "../mark.svg";
 import {
+  LOCALE_REGISTRY,
+  useI18n,
+  type LanguagePreference,
+  type TranslationKey,
+} from "./i18n";
+import {
   ProviderIcon,
   providerMeta,
   providers,
@@ -30,12 +36,12 @@ import type { SystemStatus } from "./types";
 
 type WizardStep = 0 | 1 | 2 | 3;
 
-const stepLabels = [
-  "Willkommen",
-  "System & Engine",
-  "KI-Anbieter",
-  "Bereit",
-] as const;
+const stepLabelKeys: readonly TranslationKey[] = [
+  "wizard.step.welcome",
+  "wizard.step.system",
+  "wizard.step.providers",
+  "wizard.step.ready",
+];
 
 type Props = {
   open: boolean;
@@ -65,6 +71,7 @@ function CopyButton({
   text: string;
   label: string;
 }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -79,12 +86,16 @@ function CopyButton({
     <button
       type="button"
       className="copy-mini-btn"
-      aria-label={copied ? `${label} kopiert` : `${label} kopieren`}
-      title={copied ? "Kopiert" : "In Zwischenablage kopieren"}
+      aria-label={
+        copied
+          ? t("common.copiedLabel", { label })
+          : t("common.copyLabel", { label })
+      }
+      title={copied ? t("common.copied") : t("common.copy")}
       onClick={() => void handleCopy()}
     >
       {copied ? <Check /> : <Copy />}
-      <span>{copied ? "Kopiert" : "Kopieren"}</span>
+      <span>{copied ? t("common.copied") : t("common.copy")}</span>
     </button>
   );
 }
@@ -109,6 +120,8 @@ export function SetupWizard({
   onComplete,
   onDismiss,
 }: Props) {
+  const { t, preference, setPreference, systemLocale, availableLocales } =
+    useI18n();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState<WizardStep>(0);
   const [wantGlobalSkill, setWantGlobalSkill] = useState(true);
@@ -155,14 +168,33 @@ export function SetupWizard({
   );
 
   const skillStatusText = !systemStatus
-    ? "Wird geprüft …"
+    ? t("wizard.system.checking")
     : !systemStatus.skill.bundledReady
-      ? "Fehlt im Startpaket"
-      : systemStatus.skill.globalInstalled && systemStatus.skill.globalUpToDate
-        ? `Lokal & global aktuell (${systemStatus.skill.referenceCount} Referenzen)`
-        : systemStatus.skill.globalInstalled
-          ? `Global veraltet (${systemStatus.skill.referenceCount} Referenzen)`
-          : `Im Startpaket bereit (${systemStatus.skill.referenceCount} Referenzen)`;
+      ? t("wizard.system.skillMissing")
+      : systemStatus.skill.globalRelation === "newer"
+        ? t("wizard.system.skillNewer", {
+            version:
+              systemStatus.skill.globalVersion ||
+              systemStatus.skill.activeVersion ||
+              "?",
+            count: systemStatus.skill.referenceCount,
+          })
+        : systemStatus.skill.globalRelation === "modified"
+          ? t("wizard.system.skillModified", {
+              count: systemStatus.skill.referenceCount,
+            })
+          : systemStatus.skill.globalInstalled &&
+              systemStatus.skill.globalUpToDate
+            ? t("wizard.system.skillCurrent", {
+                count: systemStatus.skill.referenceCount,
+              })
+            : systemStatus.skill.globalInstalled
+              ? t("wizard.system.skillOutdated", {
+                  count: systemStatus.skill.referenceCount,
+                })
+              : t("wizard.system.skillBundled", {
+                  count: systemStatus.skill.referenceCount,
+                });
 
   const content = (
     <div className="wizard-card">
@@ -171,13 +203,13 @@ export function SetupWizard({
           <img src={mark} width="26" height="26" alt="" />
           <span>duka</span>
         </div>
-        <ol className="wizard-stepper" aria-label="Einrichtungsschritte">
-          {stepLabels.map((label, idx) => {
+        <ol className="wizard-stepper" aria-label={t("wizard.stepsAria")}>
+          {stepLabelKeys.map((labelKey, idx) => {
             const state =
               idx < step ? "done" : idx === step ? "current" : "upcoming";
             return (
               <li
-                key={label}
+                key={labelKey}
                 className={`wizard-step is-${state}`}
                 aria-current={idx === step ? "step" : undefined}
               >
@@ -189,22 +221,44 @@ export function SetupWizard({
                   <span className="wizard-step-num" aria-hidden="true">
                     {idx < step ? <Check /> : idx + 1}
                   </span>
-                  <span className="wizard-step-label">{label}</span>
+                  <span className="wizard-step-label">{t(labelKey)}</span>
                 </button>
               </li>
             );
           })}
         </ol>
-        <button
-          type="button"
-          className="wizard-close-btn"
-          aria-label="Einrichtung schließen"
-          title="Überspringen"
-          disabled={installingSystem}
-          onClick={onDismiss}
-        >
-          <X />
-        </button>
+        <div className="wizard-top-actions">
+          <select
+            className="wizard-lang-select"
+            aria-label={t("settings.general.languageAria")}
+            value={preference}
+            disabled={installingSystem}
+            onChange={(e) =>
+              setPreference(e.target.value as LanguagePreference)
+            }
+          >
+            <option value="system">
+              {t("settings.language.systemOption", {
+                language: LOCALE_REGISTRY[systemLocale].meta.nativeName,
+              })}
+            </option>
+            {availableLocales.map((entry) => (
+              <option key={entry.code} value={entry.code}>
+                {entry.nativeName}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="wizard-close-btn"
+            aria-label={t("wizard.closeAria")}
+            title={t("wizard.skipTitle")}
+            disabled={installingSystem}
+            onClick={onDismiss}
+          >
+            <X />
+          </button>
+        </div>
       </div>
 
       <div className="wizard-body">
@@ -212,23 +266,16 @@ export function SetupWizard({
         {step === 0 && (
           <div className="wizard-welcome">
             <img className="wizard-hero-mark" src={mark} width="56" height="56" alt="" />
-            <h2 id="setup-wizard-title">Willkommen bei Duka</h2>
-            <p className="wizard-lead">
-              Dein lokales Design-Studio für KI-gestützte UI-Entwürfe. In zwei
-              Minuten prüfen wir Engine, Agent-Skill und deine bevorzugten
-              KI-Anbieter.
-            </p>
+            <h2 id="setup-wizard-title">{t("wizard.welcome.title")}</h2>
+            <p className="wizard-lead">{t("wizard.welcome.lead")}</p>
             <div className="wizard-highlights">
               <div className="wizard-highlight">
                 <span className="wizard-highlight-icon">
                   <Cpu />
                 </span>
                 <div>
-                  <b>Lokale Engine &amp; CLI</b>
-                  <p>
-                    Entwürfe, Versionen und Freigaben bleiben vollständig auf
-                    deinem Gerät.
-                  </p>
+                  <b>{t("wizard.welcome.h1Title")}</b>
+                  <p>{t("wizard.welcome.h1Text")}</p>
                 </div>
               </div>
               <div className="wizard-highlight">
@@ -236,11 +283,8 @@ export function SetupWizard({
                   <Sparkles />
                 </span>
                 <div>
-                  <b>Deine KI-Abos</b>
-                  <p>
-                    Verbinde Codex, Claude Code, Google oder OpenCode direkt
-                    über lokale CLIs.
-                  </p>
+                  <b>{t("wizard.welcome.h2Title")}</b>
+                  <p>{t("wizard.welcome.h2Text")}</p>
                 </div>
               </div>
               <div className="wizard-highlight">
@@ -248,11 +292,8 @@ export function SetupWizard({
                   <Layers />
                 </span>
                 <div>
-                  <b>Live-Canvas &amp; Export</b>
-                  <p>
-                    Direkt bearbeiten, Versionen vergleichen und sauber als PNG,
-                    SVG, HTML oder JSX exportieren.
-                  </p>
+                  <b>{t("wizard.welcome.h3Title")}</b>
+                  <p>{t("wizard.welcome.h3Text")}</p>
                 </div>
               </div>
             </div>
@@ -263,10 +304,8 @@ export function SetupWizard({
           <div className="wizard-section">
             <div className="wizard-section-head">
               <div>
-                <h2 id="setup-wizard-title">System &amp; Komponenten</h2>
-                <p>
-                  Duka prüft lokale Engine, Agent-Skill und eigenständige CLI.
-                </p>
+                <h2 id="setup-wizard-title">{t("wizard.system.title")}</h2>
+                <p>{t("wizard.system.lead")}</p>
               </div>
               <button
                 type="button"
@@ -275,17 +314,14 @@ export function SetupWizard({
                 onClick={() => void onRefreshSystem()}
               >
                 <RefreshCw className={systemLoading ? "spin" : undefined} />
-                <span>Erneut prüfen</span>
+                <span>{t("settings.system.recheck")}</span>
               </button>
             </div>
 
             {!isDesktop && (
               <div className="inline-banner is-warn" role="status">
                 <AlertTriangle />
-                <span>
-                  Du siehst Duka im Browser-Vorschaumodus. Systemprüfungen und
-                  Installation sind in der Desktop-App aktiv.
-                </span>
+                <span>{t("wizard.system.browserNotice")}</span>
               </div>
             )}
 
@@ -303,36 +339,41 @@ export function SetupWizard({
                 </div>
                 <div className="system-card-body">
                   <div className="system-card-title">
-                    <b>Duka Engine</b>
+                    <b>{t("settings.system.engineTitle")}</b>
                     {systemLoading && !systemStatus ? (
                       <span className="status-pill is-muted">
                         <Loader2 className="spin" />
-                        Prüft …
+                        {t("wizard.system.checking")}
                       </span>
                     ) : systemStatus?.engine.ready &&
                       systemStatus.engine.installedInShared ? (
                       <span className="status-pill is-success">
                         <CheckCircle2 />
-                        Bereit
+                        {t("common.ready")}
                       </span>
                     ) : systemStatus?.engine.ready ? (
                       <span className="status-pill is-warn">
                         <Clock />
-                        Noch einzurichten
+                        {t("wizard.system.needsSetup")}
                       </span>
                     ) : isDesktop ? (
                       <span className="status-pill is-danger">
                         <AlertTriangle />
-                        Nicht verfügbar
+                        {t("wizard.system.unavailable")}
                       </span>
                     ) : (
-                      <span className="status-pill is-muted">Vorschau</span>
+                      <span className="status-pill is-muted">
+                        {t("common.preview")}
+                      </span>
                     )}
                   </div>
                   <p className="system-card-desc">
                     {systemStatus?.engine.ready
-                      ? `Protokoll ${systemStatus.engine.protocol ?? 1} · Revision ${systemStatus.engine.revision || "lokal"}`
-                      : "Lokale Render- und Design-Engine für Projekte und Exporte."}
+                      ? t("wizard.system.engineMeta", {
+                          protocol: systemStatus.engine.protocol ?? 1,
+                          revision: systemStatus.engine.revision || "local",
+                        })
+                      : t("wizard.system.engineFallback")}
                   </p>
                   {systemStatus?.engine.path && (
                     <div className="system-path-row">
@@ -341,7 +382,7 @@ export function SetupWizard({
                       </code>
                       <CopyButton
                         text={systemStatus.engine.path}
-                        label="Engine-Pfad"
+                        label={t("settings.system.enginePath")}
                       />
                     </div>
                   )}
@@ -354,32 +395,49 @@ export function SetupWizard({
                 </div>
                 <div className="system-card-body">
                   <div className="system-card-title">
-                    <b>Duka Agent-Skill</b>
+                    <b>{t("settings.system.skillTitle")}</b>
                     {systemLoading && !systemStatus ? (
                       <span className="status-pill is-muted">
                         <Loader2 className="spin" />
-                        Prüft …
+                        {t("wizard.system.checking")}
+                      </span>
+                    ) : systemStatus?.skill.globalRelation === "newer" ? (
+                      <span className="status-pill is-success">
+                        <CheckCircle2 />
+                        {systemStatus.skill.globalVersion
+                          ? t("settings.system.globalNewer", {
+                              version: systemStatus.skill.globalVersion,
+                            })
+                          : t("settings.system.globalNewerSimple")}
                       </span>
                     ) : systemStatus?.skill.globalInstalled &&
                       systemStatus.skill.globalUpToDate ? (
                       <span className="status-pill is-success">
                         <CheckCircle2 />
-                        Global aktuell
+                        {t("settings.system.globalCurrent")}
+                      </span>
+                    ) : systemStatus?.skill.globalInstalled &&
+                      systemStatus.skill.globalRelation === "modified" ? (
+                      <span className="status-pill is-warn">
+                        <Clock />
+                        {t("settings.system.globalModified")}
                       </span>
                     ) : systemStatus?.skill.bundledReady ? (
                       <span className="status-pill is-warn">
                         <Clock />
                         {systemStatus.skill.globalInstalled
-                          ? "Update verfügbar"
-                          : "Nur intern"}
+                          ? t("settings.system.updateAvailable")
+                          : t("settings.system.internalOnly")}
                       </span>
                     ) : isDesktop ? (
                       <span className="status-pill is-danger">
                         <AlertTriangle />
-                        Fehlt
+                        {t("wizard.system.skillMissingBadge")}
                       </span>
                     ) : (
-                      <span className="status-pill is-muted">Vorschau</span>
+                      <span className="status-pill is-muted">
+                        {t("common.preview")}
+                      </span>
                     )}
                   </div>
                   <p className="system-card-desc">{skillStatusText}</p>
@@ -390,7 +448,7 @@ export function SetupWizard({
                       </code>
                       <CopyButton
                         text={systemStatus.skill.globalPath}
-                        label="Skill-Pfad"
+                        label={t("wizard.system.skillPath")}
                       />
                     </div>
                   )}
@@ -401,10 +459,7 @@ export function SetupWizard({
                       disabled={installingSystem || !isDesktop}
                       onChange={(e) => setWantGlobalSkill(e.target.checked)}
                     />
-                    <span>
-                      Skill auch global für externe CLI-Agenten installieren
-                      (~/.agents/skills/duka)
-                    </span>
+                    <span>{t("wizard.system.globalSkillCheckbox")}</span>
                   </label>
                 </div>
               </div>
@@ -415,29 +470,30 @@ export function SetupWizard({
                 </div>
                 <div className="system-card-body">
                   <div className="system-card-title">
-                    <b>Duka CLI</b>
+                    <b>{t("settings.system.cliTitle")}</b>
                     {systemLoading && !systemStatus ? (
                       <span className="status-pill is-muted">
                         <Loader2 className="spin" />
-                        Prüft …
+                        {t("wizard.system.checking")}
                       </span>
                     ) : systemStatus?.cli.installed ? (
                       <span className="status-pill is-success">
                         <CheckCircle2 />
-                        Installiert
+                        {t("settings.system.installed")}
                       </span>
                     ) : isDesktop ? (
                       <span className="status-pill is-warn">
                         <Clock />
-                        Wird angelegt
+                        {t("wizard.system.cliPending")}
                       </span>
                     ) : (
-                      <span className="status-pill is-muted">Vorschau</span>
+                      <span className="status-pill is-muted">
+                        {t("common.preview")}
+                      </span>
                     )}
                   </div>
                   <p className="system-card-desc">
-                    Eigenständiger Launcher für Terminal- und Agent-Workflows
-                    ohne Desktop-Fenster.
+                    {t("wizard.system.cliDesc")}
                   </p>
                   {systemStatus?.cli.path && (
                     <div className="system-path-row">
@@ -446,7 +502,7 @@ export function SetupWizard({
                       </code>
                       <CopyButton
                         text={systemStatus.cli.path}
-                        label="CLI-Pfad"
+                        label={t("settings.system.cliPath")}
                       />
                     </div>
                   )}
@@ -460,11 +516,8 @@ export function SetupWizard({
           <div className="wizard-section">
             <div className="wizard-section-head">
               <div>
-                <h2 id="setup-wizard-title">KI-Anbieter aktivieren</h2>
-                <p>
-                  Schalte die gewünschten Anbieter ein und melde dich an. Du
-                  kannst dies jederzeit in den Einstellungen ändern.
-                </p>
+                <h2 id="setup-wizard-title">{t("wizard.providers.title")}</h2>
+                <p>{t("wizard.providers.lead")}</p>
               </div>
               <button
                 type="button"
@@ -473,7 +526,7 @@ export function SetupWizard({
                 onClick={() => void onRefreshSystem()}
               >
                 <RefreshCw className={systemLoading ? "spin" : undefined} />
-                <span>CLIs prüfen</span>
+                <span>{t("wizard.providers.checkClis")}</span>
               </button>
             </div>
 
@@ -508,36 +561,46 @@ export function SetupWizard({
                             >
                               {cliInstalled
                                 ? probe.managedByDuka
-                                  ? "Von Duka verwaltet"
-                                  : "CLI erkannt"
-                                : "CLI nicht gefunden"}
+                                  ? t("provider.cliManaged")
+                                  : t("provider.cliDetected")
+                                : t("provider.cliNotFound")}
                             </span>
                           )}
                         </div>
-                        <p className="provider-card-desc">{meta.description}</p>
+                        <p className="provider-card-desc">
+                          {t(meta.descriptionKey)}
+                        </p>
                         <div className="provider-card-status">
                           {!state.enabled ? (
                             <span className="status-inline is-muted">
-                              Deaktiviert
+                              {t("provider.disabled")}
                             </span>
                           ) : state.status === "checking" ? (
                             <span className="status-inline is-muted">
                               <Loader2 className="spin" />
-                              Wird geprüft …
+                              {t("provider.checking")}
                             </span>
                           ) : state.status === "connected" ? (
                             <span className="status-inline is-success">
                               <CheckCircle2 />
-                              Verbunden · {modelCount}{" "}
-                              {modelCount === 1 ? "Modell" : "Modelle"}
+                              {modelCount === 1
+                                ? t("provider.connectedCountOne")
+                                : t("provider.connectedCount", {
+                                    count: modelCount,
+                                  })}
                               {preferredModel
-                                ? ` · Standard: ${preferredModel.name.replace(/^OpenCode \/ /, "")}`
+                                ? ` · ${t("provider.defaultModel", {
+                                    model: preferredModel.name.replace(
+                                      /^OpenCode \/ /,
+                                      "",
+                                    ),
+                                  })}`
                                 : ""}
                             </span>
                           ) : state.status === "needs-login" ? (
                             <span className="status-inline is-warn">
                               <AlertTriangle />
-                              Anmeldung erforderlich
+                              {t("provider.needsLogin")}
                             </span>
                           ) : state.status === "error" ? (
                             <span
@@ -545,11 +608,11 @@ export function SetupWizard({
                               title={state.error}
                             >
                               <AlertTriangle />
-                              {state.error || "Nicht verfügbar"}
+                              {state.error || t("provider.unavailable")}
                             </span>
                           ) : (
                             <span className="status-inline is-muted">
-                              Wird vorbereitet …
+                              {t("provider.preparing")}
                             </span>
                           )}
                         </div>
@@ -559,14 +622,16 @@ export function SetupWizard({
                           className="switch"
                           title={
                             state.enabled
-                              ? `${meta.label} deaktivieren`
-                              : `${meta.label} aktivieren`
+                              ? t("provider.disableAria", { name: meta.label })
+                              : t("provider.enableAria", { name: meta.label })
                           }
                         >
                           <input
                             type="checkbox"
                             role="switch"
-                            aria-label={`${meta.label} aktivieren`}
+                            aria-label={t("provider.enableAria", {
+                              name: meta.label,
+                            })}
                             checked={state.enabled}
                             disabled={busy || state.status === "checking"}
                             onChange={(e) =>
@@ -589,7 +654,9 @@ export function SetupWizard({
                             <code>{meta.installCommand}</code>
                             <CopyButton
                               text={meta.installCommand}
-                              label={`Installationsbefehl für ${meta.label}`}
+                              label={t("provider.installCmdLabel", {
+                                name: meta.label,
+                              })}
                             />
                           </div>
                         )}
@@ -609,7 +676,7 @@ export function SetupWizard({
                                 disabled={busy}
                                 onClick={() => onLoginProvider("Codex")}
                               >
-                                Installieren &amp; anmelden
+                                {t("provider.installAndSignIn")}
                               </button>
                             )}
                           {state.enabled && state.status === "needs-login" && (
@@ -620,8 +687,8 @@ export function SetupWizard({
                               onClick={() => onLoginProvider(p)}
                             >
                               {p === "Codex" && state.needsInstall
-                                ? "Installieren & anmelden"
-                                : "Anmelden"}
+                                ? t("provider.installAndSignIn")
+                                : t("common.signIn")}
                             </button>
                           )}
                           {state.enabled && state.status === "error" && (
@@ -632,7 +699,7 @@ export function SetupWizard({
                                 disabled={busy}
                                 onClick={() => onRefreshProvider(p)}
                               >
-                                Erneut prüfen
+                                {t("provider.checkAgain")}
                               </button>
                               {meta.supportsLogin && (
                                 <button
@@ -641,7 +708,7 @@ export function SetupWizard({
                                   disabled={busy}
                                   onClick={() => onLoginProvider(p)}
                                 >
-                                  Anmelden
+                                  {t("common.signIn")}
                                 </button>
                               )}
                             </>
@@ -654,7 +721,7 @@ export function SetupWizard({
                               onClick={() => onRefreshProvider(p)}
                             >
                               <RefreshCw />
-                              <span>Aktualisieren</span>
+                              <span>{t("common.refresh")}</span>
                             </button>
                           )}
                         </div>
@@ -672,11 +739,11 @@ export function SetupWizard({
             <div className="wizard-ready-badge" aria-hidden="true">
               <CheckCircle2 />
             </div>
-            <h2 id="setup-wizard-title">Alles bereit</h2>
+            <h2 id="setup-wizard-title">{t("wizard.ready.title")}</h2>
             <p className="wizard-lead">
               {connectedProviders.length > 0
-                ? "Dein Studio ist eingerichtet. Du kannst direkt mit deinem ersten Entwurf starten."
-                : "Die lokalen Komponenten sind geprüft. KI-Anbieter kannst du jederzeit später in den Einstellungen aktivieren."}
+                ? t("wizard.ready.leadConnected")
+                : t("wizard.ready.leadNone")}
             </p>
             <ul className="ready-checklist">
               <li>
@@ -690,11 +757,13 @@ export function SetupWizard({
                   {systemStatus?.engine.ready ? <Check /> : <Clock />}
                 </span>
                 <div>
-                  <b>Duka Engine</b>
+                  <b>{t("settings.system.engineTitle")}</b>
                   <span>
                     {systemStatus?.engine.ready
-                      ? `Bereit (Protokoll ${systemStatus.engine.protocol ?? 1})`
-                      : "Wird beim ersten Projektstart initialisiert"}
+                      ? t("wizard.ready.engineOk", {
+                          protocol: systemStatus.engine.protocol ?? 1,
+                        })
+                      : t("wizard.ready.enginePending")}
                   </span>
                 </div>
               </li>
@@ -709,13 +778,20 @@ export function SetupWizard({
                   {systemStatus?.skill.bundledReady ? <Check /> : <Clock />}
                 </span>
                 <div>
-                  <b>Duka Agent-Skill</b>
+                  <b>{t("settings.system.skillTitle")}</b>
                   <span>
-                    {systemStatus?.skill.globalInstalled
-                      ? systemStatus.skill.globalUpToDate
-                        ? "Lokal & global aktuell"
-                        : "Lokal bereit, globales Update offen"
-                      : "Im Startpaket bereit"}
+                    {systemStatus?.skill.globalRelation === "newer"
+                      ? t("wizard.ready.skillGlobalNewer", {
+                          version:
+                            systemStatus.skill.globalVersion ||
+                            systemStatus.skill.activeVersion ||
+                            "?",
+                        })
+                      : systemStatus?.skill.globalInstalled
+                        ? systemStatus.skill.globalUpToDate
+                          ? t("wizard.ready.skillGlobalOk")
+                          : t("wizard.ready.skillGlobalOutdated")
+                        : t("wizard.ready.skillBundled")}
                   </span>
                 </div>
               </li>
@@ -730,11 +806,11 @@ export function SetupWizard({
                   {systemStatus?.cli.installed ? <Check /> : <Clock />}
                 </span>
                 <div>
-                  <b>Eigenständige CLI</b>
+                  <b>{t("wizard.ready.cliTitle")}</b>
                   <span>
                     {systemStatus?.cli.installed
                       ? systemStatus.cli.path
-                      : "Wird beim ersten Projekt angelegt"}
+                      : t("wizard.ready.cliPending")}
                   </span>
                 </div>
               </li>
@@ -749,15 +825,17 @@ export function SetupWizard({
                   {connectedProviders.length > 0 ? <Check /> : <AlertTriangle />}
                 </span>
                 <div>
-                  <b>KI-Anbieter</b>
+                  <b>{t("settings.tab.providers")}</b>
                   <span>
                     {connectedProviders.length > 0
                       ? `${connectedProviders.join(", ")}${
                           activeModel
-                            ? ` · Standard: ${activeModel.name.replace(/^OpenCode \/ /, "")} (${activeProvider})`
+                            ? ` · ${t("provider.defaultModel", {
+                                model: `${activeModel.name.replace(/^OpenCode \/ /, "")} (${activeProvider})`,
+                              })}`
                             : ""
                         }`
-                      : "Noch kein Anbieter verbunden – jederzeit konfigurierbar"}
+                      : t("wizard.ready.providersNone")}
                   </span>
                 </div>
               </li>
@@ -771,7 +849,7 @@ export function SetupWizard({
                 onClick={() => onComplete("new")}
               >
                 <Plus />
-                <span>Neues Projekt erstellen</span>
+                <span>{t("wizard.ready.newProject")}</span>
               </button>
               <button
                 type="button"
@@ -780,7 +858,7 @@ export function SetupWizard({
                 onClick={() => onComplete("open")}
               >
                 <FolderOpen />
-                <span>Projekt öffnen</span>
+                <span>{t("wizard.ready.openProject")}</span>
               </button>
               <button
                 type="button"
@@ -789,8 +867,8 @@ export function SetupWizard({
                 onClick={() => onComplete("home")}
               >
                 {mode === "modal"
-                  ? "Zurück zum Arbeitsbereich"
-                  : "Zur Startseite"}
+                  ? t("wizard.ready.backWorkspace")
+                  : t("wizard.ready.backHome")}
               </button>
             </div>
           </div>
@@ -808,7 +886,7 @@ export function SetupWizard({
                 disabled={installingSystem}
                 onClick={onDismiss}
               >
-                Überspringen
+                {t("common.skip")}
               </button>
             ) : (
               <button
@@ -818,7 +896,7 @@ export function SetupWizard({
                 onClick={() => setStep((s) => Math.max(0, s - 1) as WizardStep)}
               >
                 <ArrowLeft />
-                <span>Zurück</span>
+                <span>{t("common.back")}</span>
               </button>
             )}
           </div>
@@ -827,8 +905,10 @@ export function SetupWizard({
             {step === 2 && (
               <span>
                 {connectedProviders.length > 0
-                  ? `${connectedProviders.length} Anbieter bereit`
-                  : "Optional – jederzeit änderbar"}
+                  ? t("wizard.providers.readyCount", {
+                      count: connectedProviders.length,
+                    })
+                  : t("wizard.providers.optional")}
               </span>
             )}
           </div>
@@ -845,7 +925,7 @@ export function SetupWizard({
                   }
                 }}
               >
-                <span>Einrichtung starten</span>
+                <span>{t("wizard.footer.start")}</span>
                 <ArrowRight />
               </button>
             )}
@@ -863,11 +943,11 @@ export function SetupWizard({
                 {installingSystem ? (
                   <>
                     <Loader2 className="spin" />
-                    <span>Richte ein …</span>
+                    <span>{t("wizard.footer.settingUp")}</span>
                   </>
                 ) : (
                   <>
-                    <span>Komponenten einrichten</span>
+                    <span>{t("wizard.footer.setupComponents")}</span>
                     <ArrowRight />
                   </>
                 )}
@@ -881,7 +961,7 @@ export function SetupWizard({
                 disabled={installingSystem}
                 onClick={() => setStep(2)}
               >
-                <span>Weiter zu den KI-Anbietern</span>
+                <span>{t("wizard.footer.nextProviders")}</span>
                 <ArrowRight />
               </button>
             )}
@@ -894,8 +974,8 @@ export function SetupWizard({
               >
                 <span>
                   {connectedProviders.length > 0
-                    ? "Weiter"
-                    : "Ohne Anbieter weiter"}
+                    ? t("wizard.footer.next")
+                    : t("wizard.footer.nextNoProvider")}
                 </span>
                 <ArrowRight />
               </button>
