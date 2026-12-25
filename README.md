@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/sirkyomi/duka/releases/latest"><strong>Download for Windows (v0.8.0)</strong></a> ·
+  <a href="https://github.com/sirkyomi/duka/releases/latest"><strong>Download for Windows (v0.9.0)</strong></a> ·
   <a href="https://duka.regbr.de/en/">Live Website</a> (<a href="https://duka.regbr.de/">DE</a>) ·
   <a href="#option-2--cli--agent-skill-no-app-required">Install CLI Skill</a> ·
   <a href="apps/desktop/README.md">Desktop Guide</a>
@@ -54,7 +54,7 @@ Both designs below came from the same fleet dispatch brief — one generated dir
 
 ### Option 1 — Duka Desktop (Windows, macOS, Linux)
 
-Download **`Duka_0.8.0_x64-setup.exe`** (with `.sha256` checksum) from the **[latest GitHub Release](https://github.com/sirkyomi/duka/releases/latest)**.
+Download **`Duka_0.9.0_x64-setup.exe`** (with `.sha256` checksum) from the **[latest GitHub Release](https://github.com/sirkyomi/duka/releases/latest)**.
 
 Duka Desktop bundles Node.js, the design engine, the Duka skill, and local fonts (`Plus Jakarta Sans`, `IBM Plex Sans`, `IBM Plex Mono`, `Instrument Serif`). The interface supports **English & German (EN / DE)** and connects directly to your existing local CLI subscriptions (**Codex**, **Claude Code**, **OpenCode**, **Google Antigravity**) or optional API keys.
 

@@ -1,6 +1,6 @@
 ---
 name: duka
-version: 0.8.0
+version: 0.9.0
 description: Design and iterate on editable UI screens, auto-initialize the local duka engine and project, review versions, and implement approved designs.
 ---
 

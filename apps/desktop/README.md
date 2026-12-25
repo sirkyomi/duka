@@ -5,12 +5,12 @@
 <h1 align="center">Duka Desktop</h1>
 
 <p align="center">
-  <strong>v0.8.0 · EN / DE UI · Windows, macOS &amp; Linux</strong><br>
+  <strong>v0.9.0 · EN / DE UI · Windows, macOS &amp; Linux</strong><br>
   Native Tauri desktop studio for local UI design with bundled engine, skill, and offline fonts.
 </p>
 
 <p align="center">
-  <a href="https://github.com/sirkyomi/duka/releases/latest"><strong>Download Windows Installer (v0.8.0)</strong></a> ·
+  <a href="https://github.com/sirkyomi/duka/releases/latest"><strong>Download Windows Installer (v0.9.0)</strong></a> ·
   <a href="https://duka.regbr.de/en/">Website</a> ·
   <a href="../../docs/desktop-roadmap.md">Roadmap</a> ·
   <a href="#development">Build from Source</a>

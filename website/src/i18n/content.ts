@@ -629,7 +629,7 @@ export const content: Record<Locale, SiteContent> = {
       desktopCard: {
         title: "Duka Desktop",
         text: "Für Windows, macOS und Linux. Enthält die integrierte Engine, den Skill und lokale Schriften.",
-        meta: "Version 0.8.0",
+        meta: "Version 0.9.0",
         cta: "Herunterladen",
         secondary: "Anleitung öffnen",
       },
@@ -1094,7 +1094,7 @@ export const content: Record<Locale, SiteContent> = {
       desktopCard: {
         title: "Duka Desktop",
         text: "For Windows, macOS, and Linux. Bundles the engine, skill, and local fonts.",
-        meta: "Version 0.8.0",
+        meta: "Version 0.9.0",
         cta: "Download",
         secondary: "Open guide",
       },

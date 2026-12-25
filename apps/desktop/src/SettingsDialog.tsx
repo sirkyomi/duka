@@ -707,7 +707,7 @@ export function SettingsDialog({
 
             <div className="settings-version-meta">
               <span>{t("settings.general.appName")}</span>
-              <span>{t("settings.general.version", { version: "0.8.0" })}</span>
+              <span>{t("settings.general.version", { version: "0.9.0" })}</span>
             </div>
           </div>
         )}
