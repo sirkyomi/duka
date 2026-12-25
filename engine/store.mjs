@@ -1,5 +1,7 @@
 import {
+  copyFileSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   writeFileSync,
   lstatSync,
@@ -27,10 +29,15 @@ export const bytes = (key) => readFileSync(path(key));
 export const read = (key) => JSON.parse(bytes(key));
 export const json = (value) => JSON.stringify(value, null, 2) + "\n";
 
-// Prepare everything before replacing files. Keep the index last and undo failed writes.
+// A crash can leave a partial transaction. Never replay paths from a project.
+function pending() {
+  return readdirSync(root).some((name) => name.startsWith(".pending-"));
+}
+
 export function publish(files) {
   const temp = mkdtempSync(join(root, ".pending-"));
   const undo = [];
+  let preserve = false;
   function ensureDirectory(dir) {
     if (dir === root || lstatSync(dir, { throwIfNoEntry: false })) return;
     ensureDirectory(dirname(dir));
@@ -38,32 +45,63 @@ export function publish(files) {
     undo.push(() => rmdirSync(dir));
   }
   try {
+    const plan = [];
     for (const [key, data] of files) {
       const dest = path(key);
-      ensureDirectory(dirname(dest));
-      const staged = join(temp, String(undo.length));
+      const old = exists(key);
+      if (old && !lstatSync(dest).isFile()) throw Error("Not a file: " + dest);
+      const slot = String(plan.length);
+      const staged = join(temp, slot);
       writeFileSync(staged, data);
-      if (exists(key)) {
-        if (!lstatSync(dest).isFile()) throw Error("Not a file: " + dest);
-        renameSync(dest, staged + ".old");
-        undo.push(() => renameSync(staged + ".old", dest));
-      }
+      if (old) copyFileSync(dest, staged + ".old");
+      plan.push({ key, slot, old });
+    }
+    writeFileSync(join(temp, "plan.json"), json(plan), { mode: 0o600 });
+    // The index commits the revision. Keep the previous index visible until then.
+    plan.sort(
+      (a, b) =>
+        Number(a.key === "project.json") - Number(b.key === "project.json"),
+    );
+    for (const { key, slot, old } of plan) {
+      const dest = path(key);
+      const staged = join(temp, slot);
+      ensureDirectory(dirname(dest));
       renameSync(staged, dest);
-      undo.push(() => unlinkSync(dest));
+      undo.push(
+        old ? () => renameSync(staged + ".old", dest) : () => unlinkSync(dest),
+      );
     }
   } catch (error) {
-    for (const rollback of undo.reverse()) rollback();
+    for (const rollback of undo.reverse()) {
+      try {
+        rollback();
+      } catch {
+        preserve = true;
+      }
+    }
+    if (preserve)
+      throw Error("Incomplete project write. Backups retained in " + temp, {
+        cause: error,
+      });
     throw error;
   } finally {
-    rmSync(temp, { recursive: true, force: true });
+    if (!preserve) rmSync(temp, { recursive: true, force: true });
   }
 }
 
 export async function locked(action) {
   mkdirSync(root, { recursive: true });
   const lock = path(".lock");
-  writeFileSync(lock, String(process.pid), { flag: "wx" });
   try {
+    writeFileSync(lock, String(process.pid), { flag: "wx" });
+  } catch (error) {
+    if (error.code === "EEXIST")
+      throw Error("Project locked. Another process may be active.");
+    throw error;
+  }
+  try {
+    if (pending())
+      throw Error("Incomplete project write. Inspect .duka before continuing.");
     return await action();
   } finally {
     unlinkSync(lock);

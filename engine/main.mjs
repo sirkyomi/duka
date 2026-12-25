@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { basename } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
+  resolveColorToken,
   createEmptyDocument,
   DukaDocumentSchema,
   DukaTokensSchema,
@@ -18,14 +19,9 @@ import {
   verifyDocumentImages,
 } from "./document.mjs";
 import { readLocalImageAsDataUrl } from "./images.mjs";
-import {
-  startLiveServer,
-  waitForLiveFeedback,
-  askLiveQuestion,
-  completeLiveFeedback,
-} from "./live.mjs";
 import { overview } from "./overview.mjs";
-import { render, sheet, overviewView } from "./render.mjs";
+import { render, renderPreviewSvg, sheet, overviewView, previewGeometry, thumbnail } from "./render.mjs";
+import { recover } from "./recovery.mjs";
 import { bytes, read, exists, json, publish, locked } from "./store.mjs";
 
 const [command, file] = process.argv.slice(2);
@@ -50,7 +46,7 @@ const folder = (id, v) => "history/" + slug(id) + "/" + version(v);
 const componentPath = (id) => "components/" + slug(id) + ".duka";
 function snapshot(id, v) {
   const dir = folder(id, v);
-  const data = bytes(dir + "/design.duka");
+  const data = bytes(dir + "/design.duka").toString("utf8");
   return {
     id,
     version: v,
@@ -86,6 +82,90 @@ function initial() {
   }
 }
 
+function inspectBoxes(document, boxes, state, editor) {
+  const automatic = new Set();
+  for (const parent of Object.values(document.nodes)) {
+    if (parent.layout && parent.layout.mode !== "none")
+      for (const child of parent.children ?? []) automatic.add(child);
+  }
+  const color = (value) => ({
+    value: resolveColorToken(value, document.tokens),
+    token: value.startsWith("$") ? value : undefined,
+  });
+  const blocked = new Set();
+  const pending = Object.values(document.nodes)
+    .filter((node) => node.locked || Object.hasOwn(state.bindings ?? {}, node.id))
+    .map((node) => node.id);
+  while (pending.length) {
+    const id = pending.pop();
+    if (blocked.has(id)) continue;
+    blocked.add(id);
+    for (const child of document.nodes[id].children ?? []) pending.push(child);
+  }
+  for (const box of boxes) {
+    const node = document.nodes[box.id];
+    box.style = {
+      editable: !blocked.has(box.id) && Object.hasOwn(state.source.nodes, box.id) &&
+        !Object.hasOwn(state.styles ?? {}, box.id),
+      opacity: node.opacity,
+      rotation: node.rotation,
+      radius: node.cornerRadius,
+      fills: node.fills.map((fill) => ({
+        type: fill.type,
+        opacity: fill.opacity,
+        colors: fill.type === "solid"
+          ? [color(fill.color)]
+          : fill.stops.map((stop) => color(stop.color)),
+      })),
+      strokes: node.strokes.map((stroke) => ({
+        ...color(stroke.color),
+        width: stroke.width,
+        opacity: stroke.opacity,
+      })),
+      font: node.type === "text" ? {
+        family: node.fontFamily,
+        size: node.fontSize,
+        weight: node.fontWeight,
+        lineHeight: node.lineHeight,
+        spacing: node.letterSpacing,
+      } : undefined,
+    };
+    if (editor && box.style.editable) {
+      if (node.type === "text" && node.content.length <= 8192)
+        box.style.content = node.content;
+      if (box.depth > 0) {
+        const geometry = { rotation: node.rotation };
+        if (!automatic.has(node.id)) {
+          geometry.x = node.x;
+          geometry.y = node.y;
+          for (const axis of ["width", "height"])
+            if ((node.sizing?.[axis] ?? "fixed") === "fixed")
+              geometry[axis] = node[axis];
+        }
+        box.style.geometry = geometry;
+      }
+    }
+  }
+}
+
+function preview({ id, version, document }, input, revision) {
+  const geometry = previewGeometry(document, revision?.opaqueImages);
+  const dir = folder(id, version);
+  if (input.inspect === true)
+    inspectBoxes(document, geometry.boxes, read(dir + "/source.json"), input.editor === true);
+  const svgPath = dir + "/preview.svg";
+  const svgBytes = exists(svgPath)
+    ? bytes(svgPath)
+    : Buffer.from(renderPreviewSvg(document).svg, "utf8");
+  return {
+    id,
+    version,
+    ...geometry,
+    png: bytes(dir + "/preview.png").toString("base64"),
+    svg: svgBytes.toString("base64"),
+  };
+}
+
 async function run(input) {
   if (command === "init") initial();
   if (!exists("project.json")) throw Error("Run init first");
@@ -101,10 +181,53 @@ async function run(input) {
     ...project,
     changed: [...files.keys()].filter((k) => k.startsWith("screens/")),
   });
+  if (command === "list" && typeof input.previewId === "string") {
+    const key = Object.hasOwn(screens, input.previewId) ? input.previewId : Object.keys(screens)[0];
+    if (key === undefined) {
+      return {
+        ...list(),
+        preview: null,
+        ...(input.allPreviews === true ? { previews: {} } : {}),
+      };
+    }
+    const row = screens[key];
+    const current = snapshot(key, row.latest);
+    if (current.sha256 !== row.versions[row.latest - 1]?.sha256)
+      throw Error("Revision content changed");
+    const activePreview = preview(current, input, row.versions[row.latest - 1]);
+    if (input.allPreviews !== true) {
+      return { ...list(), preview: activePreview };
+    }
+    const previews = { [key]: activePreview };
+    for (const [otherKey, otherRow] of Object.entries(screens)) {
+      if (otherKey === key) continue;
+      const snap = snapshot(otherKey, otherRow.latest);
+      if (snap.sha256 !== otherRow.versions[otherRow.latest - 1]?.sha256)
+        throw Error("Revision content changed");
+      previews[otherKey] = preview(
+        snap,
+        { inspect: false, editor: false },
+        otherRow.versions[otherRow.latest - 1],
+      );
+    }
+    return { ...list(), preview: activePreview, previews };
+  }
   if (["init", "list"].includes(command)) return list();
+  if (command === "thumbnails") {
+    if (base !== project.revision) throw Error("Project revision conflict.");
+    if (!Array.isArray(input.ids) || input.ids.length > 8) throw Error("Invalid page");
+    const result = [];
+    for (const key of input.ids) {
+      const row = screens[slug(key)];
+      if (!row) throw Error("Unknown screen");
+      const png = bytes(folder(key, row.latest) + "/preview.png");
+      result.push({ id: key, version: row.latest, png: await thumbnail(png) });
+    }
+    return result;
+  }
   if (command === "system") return tokens;
   if (command === "component-read") return read(componentPath(id));
-  if (["read", "approved", "history", "compare", "export"].includes(command)) {
+  if (["read", "approved", "history", "compare", "export", "preview"].includes(command)) {
     const row = screens[slug(id)];
     if (!row) throw Error("Unknown screen");
     if (command === "history") return row.versions;
@@ -132,12 +255,17 @@ async function run(input) {
     const result = snapshot(id, v);
     if (result.sha256 !== row.versions[v - 1]?.sha256)
       throw Error("Revision content changed");
+    if (command === "preview") return preview(result, input, row.versions[v - 1]);
     if (approved) {
       const receipt = read("approvals/" + id + "/" + v + ".json");
       if (receipt.sha256 !== result.sha256) throw Error("Approval mismatch");
     }
     if (command === "export") {
       const format = input.format ?? "html";
+      const widthMode = input.widthMode ?? "fixed";
+      if (!["fixed", "adaptive"].includes(widthMode) ||
+          (widthMode === "adaptive" && format === "svg"))
+        throw Error("Adaptive width requires HTML or JSX");
       if (!["html", "jsx", "svg"].includes(format)) {
         throw Error("Unsupported export format (use html, jsx, or svg)");
       }
@@ -151,14 +279,20 @@ async function run(input) {
           ? exportNodeToSvg(result.document, frameId, {
               includeXmlDeclaration: true,
             })
-          : exportNodeToCode(result.document, frameId, format);
+          : exportNodeToCode(result.document, frameId, format, undefined, widthMode);
       return {
         id,
         version: v,
         sha256: result.sha256,
         format,
+        ...(widthMode === "adaptive" ? { widthMode } : {}),
         code,
       };
+    }
+    if (input.geometry) {
+      const { width, height, boxes } = previewGeometry(result.document, row.versions[v - 1]?.opaqueImages);
+      if (input.inspect === true) inspectBoxes(result.document, boxes, read(folder(id, v) + "/source.json"), input.editor === true);
+      result.geometry = { width, height, boxes };
     }
     if (!approved) Object.assign(result, read(folder(id, v) + "/source.json"));
     return result;
@@ -185,7 +319,17 @@ async function run(input) {
           state.styles,
         );
     await verifyDocumentImages(resolved);
-    const { png, svg, audit } = render(resolved);
+    const { png, svg, audit, opaqueImages } = render(resolved, true);
+    const previewSvg = renderPreviewSvg(resolved).svg;
+    // A new edit starts a new branch. Shared changes are history boundaries.
+    if (!["undo", "redo"].includes(command)) {
+      const undo = row.timeline?.undo ?? [];
+      row.timeline = {
+        undo: row.latest && ["edit", "restore"].includes(command)
+          ? [...undo.slice(-99), row.latest] : [],
+        redo: [],
+      };
+    }
     const v = ++row.latest;
     const dir = folder(key, v);
     if (exists(dir)) throw Error("Revision already exists: " + dir);
@@ -199,11 +343,13 @@ async function run(input) {
     row.versions.push({
       version: v,
       score: audit.score,
+      opaqueImages,
       sha256: hash(content),
       date: new Date().toISOString(),
     });
     files.set(dir + "/design.duka", content);
     files.set(dir + "/preview.png", png);
+    files.set(dir + "/preview.svg", previewSvg);
     files.set(dir + "/design.svg", svg);
     put(dir + "/source.json", state);
     put(dir + "/audit.json", audit);
@@ -256,6 +402,20 @@ async function run(input) {
         bindings: {},
         frozen: true,
       });
+      break;
+    }
+    case "undo":
+    case "redo": {
+      const row = screens[slug(id)];
+      const target = row?.timeline?.[command]?.pop();
+      if (!Number.isSafeInteger(target) || target < 1 || target >= row.latest)
+        throw Error("No matching change");
+      const expected = row.versions[target - 1].sha256;
+      if (snapshot(id, target).sha256 !== expected) throw Error("Altered history");
+      row.timeline[command === "undo" ? "redo" : "undo"].push(row.latest);
+      await save(id, read(folder(id, target) + "/source.json"));
+      if (row.versions.at(-1).sha256 !== expected)
+        throw Error("Historical dependencies changed");
       break;
     }
     case "restore": {
@@ -353,133 +513,12 @@ async function run(input) {
   return list();
 }
 
-function parseLiveOptions(args) {
-  if (!args.length) return {};
-  if (!args[0].startsWith("--")) {
-    return JSON.parse(readFileSync(args[0] === "-" ? 0 : args[0], "utf8"));
-  }
-  const options = {};
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--port" && args[i + 1] !== undefined) {
-      options.port = Number(args[++i]);
-    } else if (arg === "--host" && args[i + 1] !== undefined) {
-      options.host = args[++i];
-    } else if (arg === "--ack-timeout" && args[i + 1] !== undefined) {
-      options.ackTimeoutMs = Number(args[++i]);
-    } else {
-      throw Error("Unknown live option: " + arg);
-    }
-  }
-  return options;
-}
-
-function parseLiveWaitOptions(args) {
-  const options = {};
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--timeout" && args[i + 1] !== undefined) {
-      options.timeoutSeconds = Number(args[++i]);
-    } else if (arg === "--url" && args[i + 1] !== undefined) {
-      options.url = args[++i];
-    } else if (arg === "--poll-ms" && args[i + 1] !== undefined) {
-      options.pollMs = Number(args[++i]);
-    } else if (arg === "--no-ack") {
-      options.ack = false;
-    } else if (arg === "--stream") {
-      options.stream = true;
-    } else {
-      throw Error("Unknown live-wait option: " + arg);
-    }
-  }
-  return options;
-}
-
-function parseLiveAskOptions(args) {
-  if (!args.length) return {};
-  if (!args[0].startsWith("--")) {
-    return JSON.parse(readFileSync(args[0] === "-" ? 0 : args[0], "utf8"));
-  }
-  const options = {};
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--id" && args[i + 1] !== undefined) {
-      options.requestId = args[++i];
-    } else if (arg === "--question" && args[i + 1] !== undefined) {
-      options.question = args[++i];
-    } else if (arg === "--message" && args[i + 1] !== undefined) {
-      options.message = args[++i];
-    } else if (arg === "--url" && args[i + 1] !== undefined) {
-      options.url = args[++i];
-    } else {
-      throw Error("Unknown live-ask option: " + arg);
-    }
-  }
-  return options;
-}
-
-function parseLiveCompleteOptions(args) {
-  if (!args.length) return {};
-  if (!args[0].startsWith("--")) {
-    return JSON.parse(readFileSync(args[0] === "-" ? 0 : args[0], "utf8"));
-  }
-  const options = {};
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--id" && args[i + 1] !== undefined) {
-      options.requestId = args[++i];
-    } else if (arg === "--summary" && args[i + 1] !== undefined) {
-      options.summary = args[++i];
-    } else if (arg === "--url" && args[i + 1] !== undefined) {
-      options.url = args[++i];
-    } else {
-      throw Error("Unknown live-complete option: " + arg);
-    }
-  }
-  return options;
-}
-
 try {
-  if (command === "live") {
-    const options = parseLiveOptions(process.argv.slice(3));
-    const live = await startLiveServer(options);
-    console.log(
-      JSON.stringify({
-        url: live.url,
-        host: live.host,
-        port: live.port,
-        liveDir: live.liveDir,
-      }),
-    );
-    const shutdown = () => {
-      live.close().finally(() => process.exit(0));
-    };
-    process.on("SIGINT", shutdown);
-    process.on("SIGTERM", shutdown);
-  } else if (command === "live-wait") {
-    const options = parseLiveWaitOptions(process.argv.slice(3));
-    const controller = new AbortController();
-    const stop = () => controller.abort();
-    process.on("SIGINT", stop);
-    process.on("SIGTERM", stop);
-    try {
-      await waitForLiveFeedback({
-        ...options,
-        signal: controller.signal,
-        onEvent: (evt) => console.log(JSON.stringify(evt)),
-      });
-    } finally {
-      process.off("SIGINT", stop);
-      process.off("SIGTERM", stop);
-    }
-  } else if (command === "live-ask") {
-    const options = parseLiveAskOptions(process.argv.slice(3));
-    const result = await askLiveQuestion(options);
-    console.log(JSON.stringify(result));
-  } else if (command === "live-complete") {
-    const options = parseLiveCompleteOptions(process.argv.slice(3));
-    const result = await completeLiveFeedback(options);
-    console.log(JSON.stringify(result));
+  if (command === "capabilities") {
+    console.log(json({ protocol: 1, formats: [1], features: ["list-preview", "preview", "inspect", "timeline", "edit", "export", "thumbnails", "rescue"] }));
+  } else if (command === "rescue") {
+    const result = recover(file ? JSON.parse(readFileSync(file === "-" ? 0 : file, "utf8")) : {});
+    process.stdout.write(Buffer.isBuffer(result) ? result : json(result));
   } else if (command === "embed-image") {
     const input = file
       ? JSON.parse(readFileSync(file === "-" ? 0 : file, "utf8"))

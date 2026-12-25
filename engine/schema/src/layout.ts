@@ -108,12 +108,15 @@ interface PlacedItem {
 export function solvePageLayout(
   doc: DukaDocument,
   pageId: string,
+  wrappedFrames?: Set<NodeId>,
+  intrinsicSizes?: Map<NodeId, { width: number; height: number }>,
 ): Map<NodeId, LayoutBox> {
   const result = new Map<NodeId, LayoutBox>();
   const page = doc.pages.find((p) => p.id === pageId);
   if (!page) return result;
 
-  const intrinsicMemo = new Map<NodeId, { width: number; height: number }>();
+  const intrinsicMemo =
+    intrinsicSizes ?? new Map<NodeId, { width: number; height: number }>();
   const visited = new Set<NodeId>();
 
   const placeNode = (
@@ -203,6 +206,7 @@ export function solvePageLayout(
         if (currentLine.length > 0) lines.push(currentLine);
       }
 
+      if (lines.length > 1) wrappedFrames?.add(nodeId);
       let crossCursor = isHorizontal ? absY + padTop : absX + padLeft;
 
       for (const line of lines) {

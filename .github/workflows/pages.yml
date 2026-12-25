@@ -1,10 +1,10 @@
 name: Website
 on:
   pull_request:
-    paths: ['website/**', 'README.md', 'docs/images/**', '.github/workflows/pages.yml']
+    paths: ['website/**', 'design-system/**', '.github/workflows/pages.yml']
   push:
     branches: [main]
-    paths: ['website/**', '.github/workflows/pages.yml']
+    paths: ['website/**', 'design-system/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read

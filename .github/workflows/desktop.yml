@@ -1,0 +1,97 @@
+name: Desktop
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "apps/desktop/**"
+      - "engine/**"
+      - "skills/duka/**"
+      - ".github/workflows/desktop.yml"
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            bundle: deb
+          - os: windows-2022
+            bundle: nsis
+          - os: macos-15
+            bundle: app
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/desktop/package-lock.json
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libgtk-3-dev
+      - run: npm ci
+      - run: npm test
+      - working-directory: apps/desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci
+          runtime=$(node -p 'process.execPath')
+          for file in "$(dirname "$runtime")/LICENSE" "$(dirname "$runtime")/../LICENSE"; do
+            if test -f "$file"; then
+              export NODE_LICENSE="$file"
+              break
+            fi
+          done
+          npm run stage
+          npm run test:updates
+          npm run test:acceptance
+          npm run test:acceptance -- --public-dry-run OpenCode opencode/fixture-free auto
+          npm run benchmark:open -- --images --timing-only
+          npm test
+          npm run build
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+          npm run tauri -- build --debug --bundles ${{ matrix.bundle }}
+      - name: Test extracted Debian application
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop/src-tauri/target/debug/bundle/deb
+        run: |
+          set -euo pipefail
+          dpkg-deb -x ./*.deb "$RUNNER_TEMP/Duka package"
+          (cd "$GITHUB_WORKSPACE/apps/desktop" && node tests/package-layout.mjs "$RUNNER_TEMP/Duka package" && node tests/lifecycle.mjs "$RUNNER_TEMP/Duka package")
+          "$RUNNER_TEMP/Duka package/usr/bin/duka-desktop" --self-test
+      - name: Test macOS application bundle
+        if: runner.os == 'macOS'
+        working-directory: apps/desktop/src-tauri/target/debug/bundle/macos
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/Duka Café.app"
+          ditto Duka.app "$app"
+          (cd "$GITHUB_WORKSPACE/apps/desktop" && node tests/package-layout.mjs "$app" && node tests/lifecycle.mjs "$app")
+          executable=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
+          "$app/Contents/MacOS/$executable" --self-test
+      - name: Test extracted Windows installer resources
+        if: runner.os == 'Windows'
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          $archives = @(Get-ChildItem 'src-tauri/target/debug/bundle/nsis/*.exe')
+          if ($archives.Count -ne 1) { throw "Expected one NSIS package" }
+          $dir = Join-Path $env:RUNNER_TEMP 'Duka Café'
+          & 7z x $archives[0].FullName "-o$dir" -y
+          if ($LASTEXITCODE -ne 0) { throw "Cannot extract NSIS" }
+          $apps = @(Get-ChildItem $dir -Recurse -Filter 'duka-desktop.exe' -File)
+          if ($apps.Count -ne 1) { throw "Expected one packaged desktop executable" }
+          node tests/package-layout.mjs $apps[0].DirectoryName
+          if ($LASTEXITCODE -ne 0) { throw "Package resources differ" }
+          node tests/lifecycle.mjs $apps[0].DirectoryName
+          if ($LASTEXITCODE -ne 0) { throw "Package lifecycle failed" }
+          $result = Start-Process -FilePath $apps[0].FullName -ArgumentList '--self-test' -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Duka test failed with exit code $($result.ExitCode)" }

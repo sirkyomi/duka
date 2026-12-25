@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyOperations,
   createEmptyDocument,
+  exportNodeToCode,
   solvePageLayout,
 } from "../index.js";
 
@@ -194,5 +195,221 @@ describe("deterministic Auto-Layout solver", () => {
     expect(boxes.get("c2")).toMatchObject({ x: 110, y: 0 });
     // c3 overflows 220px -> wraps to y = 50 + 10 = 60
     expect(boxes.get("c3")).toMatchObject({ x: 0, y: 60 });
+
+    const wrapped = new Set<string>();
+    solvePageLayout(document, document.pages[0].id, wrapped);
+    expect([...wrapped]).toEqual(["grid"]);
+    const html = exportNodeToCode(document, "grid", "html");
+    expect(html).toContain("flex-wrap content-start");
+
+    // Different intrinsic sizes still receive equal shares on each line.
+    const mixed = structuredClone(document);
+    mixed.nodes.grid.width = 221;
+    mixed.nodes.c1.width = 80;
+    for (const id of ["c1", "c2", "c3"])
+      mixed.nodes[id].sizing = { width: "fill", height: "fixed" };
+    const jsx = exportNodeToCode(mixed, "grid", "jsx");
+    expect(jsx.split("flex-[1_1_105.5px]")).toHaveLength(3);
+    expect(jsx).toContain("flex-[1_1_221px]");
+    expect(jsx).not.toContain("@container");
+    mixed.nodes.grid.width = 300;
+    for (const format of ["html", "jsx"] as const) {
+      const adaptive = exportNodeToCode(mixed, "grid", format, undefined, "adaptive");
+      expect(adaptive).toContain("(min-width:190px)");
+      expect(adaptive).toContain("(min-width:300px)");
+      expect(adaptive).toContain("basis-[calc((100%_-_20px)/3)]");
+      expect(adaptive).not.toContain("(min-width:210px)");
+    }
+    expect(exportNodeToCode(mixed, "grid", "html")).not.toContain("content-start");
+  });
+
+  it("emits container queries for rows mixing fixed and fill items and nested wraps", () => {
+    const base = createEmptyDocument();
+    const rootId = base.pages[0].rootId;
+    const { document } = applyOperations(base, [
+      {
+        op: "insert",
+        parentId: rootId,
+        node: {
+          id: "outer",
+          type: "frame",
+          name: "Outer",
+          x: 0,
+          y: 0,
+          width: 300,
+          height: 120,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          clipContent: false,
+          cornerRadius: 0,
+          fills: [],
+          strokes: [],
+          effects: [],
+          layout: {
+            mode: "vertical",
+            gap: 10,
+            padding: [10, 12, 10, 12],
+            alignItems: "stretch",
+            justifyContent: "start",
+            wrap: false,
+          },
+          children: [],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "outer",
+        node: {
+          id: "mixedRow",
+          type: "frame",
+          name: "MixedRow",
+          x: 0,
+          y: 0,
+          width: 276,
+          height: 25,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          sizing: { width: "fill", height: "fixed" },
+          clipContent: false,
+          cornerRadius: 0,
+          fills: [],
+          strokes: [],
+          effects: [],
+          layout: {
+            mode: "horizontal",
+            gap: 10,
+            padding: [0, 0, 0, 0],
+            alignItems: "start",
+            justifyContent: "start",
+            wrap: true,
+          },
+          children: [],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "mixedRow",
+        node: makeRect("fill_a", 80, 25, { width: "fill", height: "fixed" }),
+      },
+      {
+        op: "insert",
+        parentId: "mixedRow",
+        node: makeRect("fixed_mid", 60, 25, { width: "fixed", height: "fixed" }),
+      },
+      {
+        op: "insert",
+        parentId: "mixedRow",
+        node: makeRect("fill_b", 100, 25, { width: "fill", height: "fixed" }),
+      },
+      {
+        op: "insert",
+        parentId: rootId,
+        node: {
+          id: "outerWrap",
+          type: "frame",
+          name: "OuterWrap",
+          x: 0,
+          y: 200,
+          width: 300,
+          height: 60,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          clipContent: false,
+          cornerRadius: 0,
+          fills: [],
+          strokes: [],
+          effects: [],
+          layout: {
+            mode: "horizontal",
+            gap: 10,
+            padding: [0, 0, 0, 0],
+            alignItems: "start",
+            justifyContent: "start",
+            wrap: true,
+          },
+          children: [],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "outerWrap",
+        node: {
+          id: "innerWrap",
+          type: "frame",
+          name: "InnerWrap",
+          x: 0,
+          y: 0,
+          width: 120,
+          height: 25,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          sizing: { width: "fill", height: "fixed" },
+          clipContent: false,
+          cornerRadius: 0,
+          fills: [],
+          strokes: [],
+          effects: [],
+          layout: {
+            mode: "horizontal",
+            gap: 10,
+            padding: [0, 0, 0, 0],
+            alignItems: "start",
+            justifyContent: "start",
+            wrap: true,
+          },
+          children: [],
+        },
+      },
+      {
+        op: "insert",
+        parentId: "innerWrap",
+        node: makeRect("in_a", 60, 25, { width: "fill", height: "fixed" }),
+      },
+      {
+        op: "insert",
+        parentId: "innerWrap",
+        node: makeRect("in_b", 100, 25, { width: "fill", height: "fixed" }),
+      },
+      {
+        op: "insert",
+        parentId: "outerWrap",
+        node: makeRect("sibling", 120, 25, { width: "fill", height: "fixed" }),
+      },
+    ]);
+
+    for (const format of ["html", "jsx"] as const) {
+      const code = exportNodeToCode(document, "outer", format, undefined, "adaptive");
+      expect(code).toContain("min-h-[120px]");
+      expect(code).toContain("min-h-[25px]");
+      expect(code).toContain("content-start");
+      // 80 + 10 + 60 = 150 -> single fill_a gets calc(100% - 70px)
+      expect(code).toContain("(min-width:150px)");
+      expect(code).toContain("basis-[calc(100%_-_70px)]");
+      // 80 + 10 + 60 + 10 + 100 = 260 -> fill_a and fill_b share remaining width
+      expect(code).toContain("(min-width:260px)");
+      expect(code).toContain("basis-[calc((100%_-_80px)/2)]");
+      // Fixed item keeps shrink-0 w-[60px] with no container query override
+      expect(code).toMatch(/shrink-0 w-\[60px\]/);
+
+      // Nested wrapping frame inside a wrapping parent still gets breakpoint 170px
+      // even though its width at design size is only 145px.
+      const nested = exportNodeToCode(document, "outerWrap", format, undefined, "adaptive");
+      expect(nested).toContain("(min-width:170px)");
+      expect(nested).toContain("basis-[calc((100%_-_10px)/2)]");
+      expect(nested.match(/\[container-type:inline-size\]/g)).toHaveLength(1);
+    }
+
+    // Fixed export keeps original rigid dimensions without container queries.
+    const fixed = exportNodeToCode(document, "outer", "html", undefined, "fixed");
+    expect(fixed).not.toContain("@container");
+    expect(fixed).toContain("h-[120px]");
   });
 });

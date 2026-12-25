@@ -6,16 +6,15 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "record": "node scripts/record-demos.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.2.0",
-    "@fontsource/ibm-plex-mono": "^5.2.0",
+    "@fontsource/ibm-plex-mono": "^5.3.1",
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/plus-jakarta-sans": "^5.3.1",
     "@lucide/astro": "^1.91.0",
-    "astro": "^7.5.1",
-    "gsap": "^3.13.0"
+    "astro": "^7.5.1"
   },
   "devDependencies": {
     "@astrojs/check": "latest",

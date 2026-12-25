@@ -1,0 +1,83 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-desktop:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/desktop/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - working-directory: apps/desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci
+          runtime=$(node -p 'process.execPath')
+          for file in "$(dirname "$runtime")/LICENSE" "$(dirname "$runtime")/../LICENSE"; do
+            if test -f "$file"; then
+              export NODE_LICENSE="$file"
+              break
+            fi
+          done
+          npm run stage
+          npm run test:updates
+          npm run test:acceptance
+          npm run test:acceptance -- --public-dry-run OpenCode opencode/fixture-free auto
+          npm test
+          npm run build
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+          npm run tauri -- build --bundles nsis
+      - name: Verify installer and write SHA-256 checksum
+        working-directory: apps/desktop
+        shell: pwsh
+        run: |
+          $archives = @(Get-ChildItem 'src-tauri/target/release/bundle/nsis/*.exe')
+          if ($archives.Count -ne 1) { throw "Expected one NSIS package" }
+          $dir = Join-Path $env:RUNNER_TEMP 'Duka Café'
+          & 7z x $archives[0].FullName "-o$dir" -y
+          if ($LASTEXITCODE -ne 0) { throw "Cannot extract NSIS" }
+          $apps = @(Get-ChildItem $dir -Recurse -Filter 'duka-desktop.exe' -File)
+          if ($apps.Count -ne 1) { throw "Expected one packaged desktop executable" }
+          node tests/package-layout.mjs $apps[0].DirectoryName
+          if ($LASTEXITCODE -ne 0) { throw "Package resources differ" }
+          node tests/lifecycle.mjs $apps[0].DirectoryName
+          if ($LASTEXITCODE -ne 0) { throw "Package lifecycle failed" }
+          $result = Start-Process -FilePath $apps[0].FullName -ArgumentList '--self-test' -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Duka test failed with exit code $($result.ExitCode)" }
+          New-Item -ItemType Directory -Force -Path 'release-out' | Out-Null
+          $dest = Join-Path 'release-out' $archives[0].Name
+          Copy-Item -LiteralPath $archives[0].FullName -Destination $dest -Force
+          $hash = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText((Join-Path (Resolve-Path 'release-out').Path "$($archives[0].Name).sha256"), "$hash  $($archives[0].Name)`n", [System.Text.UTF8Encoding]::new($false))
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duka-desktop-windows-x64
+          path: apps/desktop/release-out/*
+          if-no-files-found: error
+  publish-release:
+    needs: [windows-desktop]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: duka-desktop-windows-x64
+          path: release-assets
+      - run: gh release create "$GITHUB_REF_NAME" release-assets/* --repo "$GITHUB_REPOSITORY" --title "Duka $GITHUB_REF_NAME" --verify-tag --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
