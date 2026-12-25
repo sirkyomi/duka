@@ -15,13 +15,62 @@ updateScrollChrome();
 window.addEventListener("scroll", updateScrollChrome, { passive: true });
 window.addEventListener("resize", updateScrollChrome, { passive: true });
 
+// 1b. Mobile Navigation Drawer
+const menuToggle = document.querySelector<HTMLButtonElement>("[data-mobile-menu-toggle]");
+const mobileNav = document.querySelector<HTMLElement>("[data-mobile-nav]");
+if (menuToggle && mobileNav) {
+  const setMenuOpen = (open: boolean) => {
+    mobileNav.hidden = !open;
+    menuToggle.setAttribute("aria-expanded", String(open));
+    menuToggle.dataset.state = open ? "open" : "closed";
+    menuToggle.setAttribute(
+      "aria-label",
+      open
+        ? menuToggle.dataset.labelClose || "Close navigation"
+        : menuToggle.dataset.labelOpen || "Open navigation",
+    );
+  };
+  setMenuOpen(false);
+  menuToggle.addEventListener("click", () => {
+    setMenuOpen(mobileNav.hidden);
+  });
+  for (const link of mobileNav.querySelectorAll<HTMLAnchorElement>("a")) {
+    link.addEventListener("click", () => setMenuOpen(false));
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !mobileNav.hidden) {
+      setMenuOpen(false);
+      menuToggle.focus();
+    }
+  });
+  document.addEventListener("click", (e) => {
+    if (!mobileNav.hidden && header && !header.contains(e.target as Node)) {
+      setMenuOpen(false);
+    }
+  });
+  window.addEventListener(
+    "resize",
+    () => {
+      if (window.innerWidth > 780 && !mobileNav.hidden) setMenuOpen(false);
+    },
+    { passive: true },
+  );
+}
+
 // 2. Sliding Pill Indicator helper
-function positionIndicator(group: HTMLElement) {
+function positionIndicator(group: HTMLElement, ensureVisible = false) {
   const pill = group.querySelector<HTMLElement>("[data-indicator]");
   const active = group.querySelector<HTMLElement>(".is-active");
   if (!pill || !active) return;
   pill.style.width = `${active.offsetWidth}px`;
   pill.style.transform = `translateX(${active.offsetLeft}px)`;
+  if (ensureVisible && group.scrollWidth > group.clientWidth + 2) {
+    active.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      inline: "nearest",
+      block: "nearest",
+    });
+  }
 }
 
 const indicatorGroups = [...document.querySelectorAll<HTMLElement>("[data-indicator-group]")];
@@ -29,6 +78,7 @@ function syncAllIndicators() {
   for (const g of indicatorGroups) positionIndicator(g);
 }
 window.addEventListener("resize", syncAllIndicators, { passive: true });
+window.addEventListener("orientationchange", syncAllIndicators, { passive: true });
 requestAnimationFrame(syncAllIndicators);
 document.fonts?.ready.then(syncAllIndicators).catch(() => {});
 
@@ -134,7 +184,7 @@ if (hero) {
         v.pause();
       }
     }
-    if (group) positionIndicator(group);
+    if (group) positionIndicator(group, true);
   }
 
   for (const btn of modeBtns) {
@@ -165,7 +215,7 @@ if (pathsSection) {
       panel.hidden = !active;
       panel.classList.toggle("is-active", active);
     }
-    if (group) positionIndicator(group);
+    if (group) positionIndicator(group, true);
   };
 
   for (const btn of pathBtns) {
@@ -243,7 +293,18 @@ if (gallery) {
   };
 
   for (const item of playlistItems) {
-    item.addEventListener("click", () => activateItem(item));
+    item.addEventListener("click", () => {
+      activateItem(item);
+      if (window.innerWidth <= 1020) {
+        const stageFrame = theater?.querySelector<HTMLElement>(".theater-frame");
+        if (stageFrame && stageFrame.getBoundingClientRect().top < 64) {
+          stageFrame.scrollIntoView({
+            behavior: reducedMotion ? "auto" : "smooth",
+            block: "nearest",
+          });
+        }
+      }
+    });
   }
 
   for (const btn of filterBtns) {
@@ -263,7 +324,7 @@ if (gallery) {
         if (show && item.classList.contains("is-active")) activeStillVisible = true;
       }
       if (!activeStillVisible && firstVisible) activateItem(firstVisible);
-      if (group) positionIndicator(group);
+      if (group) positionIndicator(group, true);
     });
   }
 
@@ -398,7 +459,7 @@ if (fleetCompare) {
         b.classList.toggle("is-active", active);
         b.setAttribute("aria-selected", String(active));
       }
-      if (group) positionIndicator(group);
+      if (group) positionIndicator(group, true);
     });
   }
 }
@@ -439,7 +500,7 @@ if (pickup) {
       }
       if (noteEl) noteEl.textContent = tab.dataset.note || "";
       syncApproveBtn();
-      if (group) positionIndicator(group);
+      if (group) positionIndicator(group, true);
     });
   }
 
@@ -594,6 +655,26 @@ if (archSection) {
     ].join(" ");
   }
 
+  // Ultra-narrow mobile left-side orthogonal channel to bypass intermediate stacked cards
+  function makeOrthogonalLeftV(
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+    busX: number,
+    radius = 10,
+  ) {
+    const r = Math.min(radius, Math.max(4, Math.abs(fromX - busX) / 2), Math.max(4, Math.abs(toY - fromY) / 4));
+    return [
+      `M ${fromX.toFixed(1)} ${fromY.toFixed(1)}`,
+      `L ${(busX + r).toFixed(1)} ${fromY.toFixed(1)}`,
+      `Q ${busX.toFixed(1)} ${fromY.toFixed(1)} ${busX.toFixed(1)} ${(fromY + r).toFixed(1)}`,
+      `L ${busX.toFixed(1)} ${(toY - r).toFixed(1)}`,
+      `Q ${busX.toFixed(1)} ${toY.toFixed(1)} ${(busX + r).toFixed(1)} ${toY.toFixed(1)}`,
+      `L ${(toX - 4).toFixed(1)} ${toY.toFixed(1)}`,
+    ].join(" ");
+  }
+
   function setPaths(defs: Record<string, string>) {
     for (const [id, dStr] of Object.entries(defs)) {
       const path = edgeEls.get(id);
@@ -647,7 +728,10 @@ if (archSection) {
           "eco:engine-agent": makeOrthogonalReturnH(re.cx, re.bottom, ra.cx, ra.bottom, busY),
         });
       } else {
-        const busX = Math.max(ra.right, re.right) + 22;
+        const rh = harnessEl ? rectInPanel(panel, harnessEl) : null;
+        const busX = rh
+          ? Math.min(rh.right - 9, Math.max(ra.right, re.right) + 15)
+          : Math.min(sRect.width - 10, Math.max(ra.right, re.right) + 16);
         setPaths({
           "eco:agent-skill": `M ${ra.cx.toFixed(1)} ${ra.bottom.toFixed(1)} L ${rs.cx.toFixed(1)} ${(rs.top - 4).toFixed(1)}`,
           "eco:skill-engine": `M ${rs.cx.toFixed(1)} ${rs.bottom.toFixed(1)} L ${re.cx.toFixed(1)} ${(re.top - 4).toFixed(1)}`,
@@ -685,16 +769,30 @@ if (archSection) {
         "run:engine-output": makeBezier(re.right, re.cy, ro.left - 4, ro.cy + 8, true),
       });
     } else {
-      const busX = Math.max(ra.right, re.right) + 22;
-      setPaths({
-        "run:prompt-desktop": `M ${rp.cx.toFixed(1)} ${rp.bottom.toFixed(1)} L ${rd.cx.toFixed(1)} ${(rd.top - 4).toFixed(1)}`,
-        "run:desktop-agent": `M ${rd.cx.toFixed(1)} ${rd.bottom.toFixed(1)} L ${ra.cx.toFixed(1)} ${(ra.top - 4).toFixed(1)}`,
-        "run:agent-canvas": makeBezier(ra.cx, ra.bottom, rc.cx, rc.top - 4, false),
-        "run:agent-engine": makeBezier(rc.cx, rc.bottom, re.cx, re.top - 4, false),
-        "run:engine-agent": makeOrthogonalReturnV(re.right, re.cy, ra.right, ra.cy, busX),
-        "run:canvas-output": makeBezier(rc.cx, rc.bottom, ro.cx, ro.top - 4, false),
-        "run:engine-output": makeBezier(re.cx, re.bottom, ro.cx, ro.top - 4, false),
-      });
+      const busX = Math.min(sRect.width - 10, Math.max(ra.right, re.right) + 16);
+      const branchSideBySide = Math.abs(rc.top - re.top) < 24;
+      if (branchSideBySide) {
+        setPaths({
+          "run:prompt-desktop": `M ${rp.cx.toFixed(1)} ${rp.bottom.toFixed(1)} L ${rd.cx.toFixed(1)} ${(rd.top - 4).toFixed(1)}`,
+          "run:desktop-agent": `M ${rd.cx.toFixed(1)} ${rd.bottom.toFixed(1)} L ${ra.cx.toFixed(1)} ${(ra.top - 4).toFixed(1)}`,
+          "run:agent-canvas": makeBezier(ra.cx - 18, ra.bottom, rc.cx, rc.top - 4, false),
+          "run:agent-engine": makeBezier(ra.cx + 18, ra.bottom, re.cx, re.top - 4, false),
+          "run:engine-agent": makeOrthogonalReturnV(re.right, re.cy, ra.right, ra.cy, busX),
+          "run:canvas-output": makeBezier(rc.cx, rc.bottom, ro.cx - 18, ro.top - 4, false),
+          "run:engine-output": makeBezier(re.cx, re.bottom, ro.cx + 18, ro.top - 4, false),
+        });
+      } else {
+        const leftBusX = Math.max(8, Math.min(ra.left, rc.left, re.left, ro.left) - 14);
+        setPaths({
+          "run:prompt-desktop": `M ${rp.cx.toFixed(1)} ${rp.bottom.toFixed(1)} L ${rd.cx.toFixed(1)} ${(rd.top - 4).toFixed(1)}`,
+          "run:desktop-agent": `M ${rd.cx.toFixed(1)} ${rd.bottom.toFixed(1)} L ${ra.cx.toFixed(1)} ${(ra.top - 4).toFixed(1)}`,
+          "run:agent-canvas": `M ${ra.cx.toFixed(1)} ${ra.bottom.toFixed(1)} L ${rc.cx.toFixed(1)} ${(rc.top - 4).toFixed(1)}`,
+          "run:agent-engine": makeOrthogonalLeftV(ra.left, ra.cy, re.left, re.cy, leftBusX),
+          "run:engine-agent": makeOrthogonalReturnV(re.right, re.cy, ra.right, ra.cy, busX),
+          "run:canvas-output": makeOrthogonalLeftV(rc.left, rc.cy, ro.left, ro.cy, leftBusX),
+          "run:engine-output": `M ${re.cx.toFixed(1)} ${re.bottom.toFixed(1)} L ${ro.cx.toFixed(1)} ${(ro.top - 4).toFixed(1)}`,
+        });
+      }
     }
   }
 
@@ -975,7 +1073,7 @@ if (archSection) {
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-selected", String(active));
     }
-    if (viewGroup) positionIndicator(viewGroup);
+    if (viewGroup) positionIndicator(viewGroup, true);
     if (ecoModesWrap) ecoModesWrap.hidden = next !== "ecosystem";
     if (runtimeLegendWrap) runtimeLegendWrap.hidden = next !== "runtime";
     for (const key of ["ecosystem", "runtime"] as const) {

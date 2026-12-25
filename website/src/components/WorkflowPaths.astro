@@ -148,8 +148,8 @@ const { c } = Astro.props;
               {c.paths.compare.rows.map(([feature, desk, cli]) => (
                 <tr>
                   <td class="td-feature">{feature}</td>
-                  <td class="td-desktop">{desk}</td>
-                  <td>{cli}</td>
+                  <td class="td-desktop" data-label={c.paths.compare.headers[1]}>{desk}</td>
+                  <td class="td-cli" data-label={c.paths.compare.headers[2]}>{cli}</td>
                 </tr>
               ))}
             </tbody>

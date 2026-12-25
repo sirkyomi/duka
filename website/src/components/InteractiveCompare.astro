@@ -37,22 +37,28 @@ const { c, repo } = Astro.props;
 
       <div class="compare-stage" data-compare-stage style="--split:46%">
         <div class="compare-media">
-          <img
-            class="cmp-without"
-            src="/demo/fleet/without-duka.webp"
-            width="1200"
-            height="720"
-            alt={c.compare.withoutLabel}
-            loading="lazy"
-          />
-          <img
-            class="cmp-with"
-            src="/demo/fleet/with-duka.webp"
-            width="1200"
-            height="720"
-            alt={c.compare.withLabel}
-            loading="lazy"
-          />
+          <figure class="cmp-item cmp-without-item">
+            <figcaption class="cmp-sbs-label">{c.compare.withoutLabel}</figcaption>
+            <img
+              class="cmp-without"
+              src="/demo/fleet/without-duka.webp"
+              width="1200"
+              height="720"
+              alt={c.compare.withoutLabel}
+              loading="lazy"
+            />
+          </figure>
+          <figure class="cmp-item cmp-with-item">
+            <figcaption class="cmp-sbs-label is-accent">{c.compare.withLabel}</figcaption>
+            <img
+              class="cmp-with"
+              src="/demo/fleet/with-duka.webp"
+              width="1200"
+              height="720"
+              alt={c.compare.withLabel}
+              loading="lazy"
+            />
+          </figure>
         </div>
         <div class="compare-badges" aria-hidden="true">
           <span class="corner-pill">{c.compare.withoutLabel}</span>

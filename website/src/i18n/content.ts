@@ -56,6 +56,8 @@ export interface SiteContent {
     videos: string;
     compare: string;
     cta: string;
+    menuOpen: string;
+    menuClose: string;
   };
   hero: {
     titleStart: string;
@@ -208,6 +210,8 @@ export const content: Record<Locale, SiteContent> = {
       videos: "Abläufe",
       compare: "Vergleich",
       cta: "Starten",
+      menuOpen: "Navigation öffnen",
+      menuClose: "Navigation schließen",
     },
     hero: {
       titleStart: "Direkt markieren.",
@@ -671,6 +675,8 @@ export const content: Record<Locale, SiteContent> = {
       videos: "In action",
       compare: "Compare",
       cta: "Start",
+      menuOpen: "Open navigation",
+      menuClose: "Close navigation",
     },
     hero: {
       titleStart: "Point it out.",

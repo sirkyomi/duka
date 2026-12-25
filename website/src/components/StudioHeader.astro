@@ -1,4 +1,5 @@
 ---
+import { Menu, X } from "@lucide/astro";
 import type { SiteContent } from "../i18n/content";
 interface Props {
   c: SiteContent;
@@ -36,7 +37,30 @@ const { c } = Astro.props;
         >EN</a>
       </div>
       <a class="btn btn-primary btn-sm" href="#start">{c.nav.cta}</a>
+      <button
+        type="button"
+        class="mobile-menu-btn"
+        data-mobile-menu-toggle
+        aria-expanded="false"
+        aria-controls="mobile-nav-drawer"
+        aria-label={c.nav.menuOpen}
+        data-label-open={c.nav.menuOpen}
+        data-label-close={c.nav.menuClose}
+      >
+        <span class="icon-swap" aria-hidden="true">
+          <Menu class="icon-a" size={18} />
+          <X class="icon-b" size={18} />
+        </span>
+      </button>
     </div>
   </div>
+  <nav class="mobile-nav-drawer" id="mobile-nav-drawer" data-mobile-nav aria-label="Primary" hidden>
+    <div class="mobile-nav-inner">
+      <a href="#paths">{c.nav.paths}</a>
+      <a href="#architecture">{c.nav.architecture}</a>
+      <a href="#videos">{c.nav.videos}</a>
+      <a href="#compare">{c.nav.compare}</a>
+    </div>
+  </nav>
   <div class="scroll-progress" data-scroll-progress aria-hidden="true"></div>
 </header>
