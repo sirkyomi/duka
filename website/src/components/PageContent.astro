@@ -1,0 +1,55 @@
+---
+import "@fontsource/plus-jakarta-sans/latin-600.css";
+import "@fontsource/plus-jakarta-sans/latin-700.css";
+import "@fontsource/ibm-plex-sans/latin-400.css";
+import "@fontsource/ibm-plex-sans/latin-500.css";
+import "@fontsource/ibm-plex-sans/latin-600.css";
+import "@fontsource/ibm-plex-sans/latin-700.css";
+import "@fontsource/ibm-plex-mono/latin-400.css";
+import "@fontsource/ibm-plex-mono/latin-500.css";
+import "@fontsource/ibm-plex-mono/latin-600.css";
+import "../styles/global.css";
+import StudioHeader from "./StudioHeader.astro";
+import HeroStage from "./HeroStage.astro";
+import WorkflowPaths from "./WorkflowPaths.astro";
+import ArchitectureGraph from "./ArchitectureGraph.astro";
+import VideoGallery from "./VideoGallery.astro";
+import InteractiveCompare from "./InteractiveCompare.astro";
+import QuickStart from "./QuickStart.astro";
+import { content, type Locale } from "../i18n/content";
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+const c = content[locale];
+const repo = "https://github.com/Sirkyomi/duka";
+---
+<!doctype html>
+<html lang={c.lang}>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{c.meta.title}</title>
+  <meta name="description" content={c.meta.description} />
+  <meta name="theme-color" content="#f5f5f2" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content={c.meta.title} />
+  <meta property="og:description" content={c.meta.description} />
+  <meta property="og:image" content="/cover.png" />
+</head>
+<body>
+  <a class="skip-link" href="#main">{c.skip}</a>
+  <StudioHeader c={c} repo={repo} />
+  <main id="main">
+    <HeroStage c={c} />
+    <WorkflowPaths c={c} />
+    <ArchitectureGraph c={c} />
+    <VideoGallery c={c} />
+    <InteractiveCompare c={c} repo={repo} />
+    <QuickStart c={c} repo={repo} />
+  </main>
+  <script src="../scripts/studio.ts"></script>
+</body>
+</html>

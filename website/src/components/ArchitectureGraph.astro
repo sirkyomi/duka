@@ -1,0 +1,511 @@
+---
+import {
+  BookOpen,
+  Cpu,
+  Download,
+  FolderGit2,
+  Layers,
+  MessageSquare,
+  Monitor,
+  Pause,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+} from "@lucide/astro";
+import type { ArchNodeItem, SiteContent } from "../i18n/content";
+
+interface Props {
+  c: SiteContent;
+}
+const { c } = Astro.props;
+
+const ecoMap = new Map<string, ArchNodeItem>(
+  c.architecture.ecosystemNodes.map((n) => [n.id, n]),
+);
+const ecoAgent = ecoMap.get("agent")!;
+const ecoSkill = ecoMap.get("skill")!;
+const ecoEngine = ecoMap.get("engine")!;
+const ecoProject = ecoMap.get("project")!;
+
+const runMap = new Map<string, ArchNodeItem>(
+  c.architecture.runtimeNodes.map((n) => [n.id, n]),
+);
+const runPrompt = runMap.get("prompt")!;
+const runDesktop = runMap.get("desktop")!;
+const runAgent = runMap.get("agent")!;
+const runCanvas = runMap.get("canvas")!;
+const runEngine = runMap.get("engine")!;
+const runOutput = runMap.get("output")!;
+---
+<section class="section" id="architecture" data-arch-graph>
+  <div class="shell">
+    <div class="section-head-row reveal">
+      <div class="section-head compact">
+        <h2>{c.architecture.heading}</h2>
+        <p>{c.architecture.lead}</p>
+      </div>
+
+      <div class="segmented-tabs is-sm" role="tablist" aria-label={c.architecture.heading} data-indicator-group>
+        <span class="sliding-pill" data-indicator aria-hidden="true"></span>
+        <button
+          type="button"
+          role="tab"
+          class="seg-tab is-active"
+          aria-selected="true"
+          data-arch-view="ecosystem"
+        >
+          {c.architecture.tabs.ecosystem}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="seg-tab"
+          aria-selected="false"
+          data-arch-view="runtime"
+        >
+          {c.architecture.tabs.runtime}
+        </button>
+      </div>
+    </div>
+
+    <div
+      class="arch-canvas-frame reveal"
+      style="--stagger:60ms"
+      data-legend-cli={c.architecture.cliLegend}
+      data-legend-harness={c.architecture.harnessLegend}
+      data-legend-runtime={c.architecture.runtimeLegend}
+      data-loop-ecosystem={c.architecture.ecosystemLoopLabel}
+      data-loop-runtime={c.architecture.runtimeLoopLabel}
+      data-harness-step="+"
+      data-harness-title={c.architecture.harnessTitle}
+      data-harness-telemetry={c.architecture.harnessTelemetry}
+      data-harness-code={c.architecture.harnessCode}
+    >
+      <div class="arch-topbar">
+        <div class="arch-topbar-left">
+          <div class="arch-mode-pills" data-arch-eco-modes role="group" aria-label="Mode">
+            <button type="button" class="arch-mode-pill is-active" data-eco-mode="cli" aria-pressed="true">
+              {c.architecture.modeCli}
+            </button>
+            <button type="button" class="arch-mode-pill" data-eco-mode="harness" aria-pressed="false">
+              {c.architecture.modeHarness}
+            </button>
+          </div>
+          <div class="arch-legend" data-arch-runtime-legend hidden>
+            <span class="arch-legend-dot" aria-hidden="true"></span>
+            <span data-arch-legend>{c.architecture.runtimeLegend}</span>
+          </div>
+        </div>
+        <div class="arch-topbar-actions">
+          <span class="arch-loop-chip" data-arch-loop-chip>
+            <RefreshCw size={12} aria-hidden="true" />
+            <span data-arch-loop-label>{c.architecture.ecosystemLoopLabel}</span>
+          </span>
+          <button
+            type="button"
+            class="arch-play-btn"
+            data-arch-play-toggle
+            data-state="playing"
+            aria-label={c.architecture.pauseLabel}
+            data-label-play={c.architecture.playLabel}
+            data-label-pause={c.architecture.pauseLabel}
+          >
+            <span class="icon-swap" aria-hidden="true">
+              <Pause class="icon-a" size={14} />
+              <Play class="icon-b" size={14} />
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- View 1: Architecture & Duka Desktop Harness -->
+      <div class="arch-stage" data-arch-panel="ecosystem" role="tabpanel">
+        <svg class="arch-svg" data-arch-svg="ecosystem" aria-hidden="true">
+          <defs>
+            <marker
+              id="arch-chev-eco"
+              viewBox="0 0 10 10"
+              refX="6.5"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto"
+            >
+              <path
+                d="M 2 2 L 6.8 5 L 2 8"
+                fill="none"
+                stroke="#a7ada2"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </marker>
+            <marker
+              id="arch-chev-eco-lit"
+              viewBox="0 0 10 10"
+              refX="6.5"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto"
+            >
+              <path
+                d="M 2 2 L 6.8 5 L 2 8"
+                fill="none"
+                stroke="#a73120"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </marker>
+          </defs>
+
+          <!-- Animated Duka Desktop Harness perimeter -->
+          <rect
+            class="arch-harness-rect"
+            data-harness-rect
+            rx="16"
+            ry="16"
+            opacity="0"
+          />
+
+          <path class="arch-edge" data-edge="eco:agent-skill" marker-end="url(#arch-chev-eco)" />
+          <path class="arch-edge" data-edge="eco:skill-engine" marker-end="url(#arch-chev-eco)" />
+          <path class="arch-edge" data-edge="eco:engine-project" marker-end="url(#arch-chev-eco)" />
+          <path class="arch-edge is-loop" data-edge="eco:engine-agent" marker-end="url(#arch-chev-eco)" />
+
+          <path class="arch-edge-trail" data-trail="eco:a" opacity="0" />
+
+          <g class="arch-bubble" data-bubble="eco:a" opacity="0">
+            <circle class="arch-bubble-core" r="4.75" />
+          </g>
+        </svg>
+
+        <div class="arch-eco-layout">
+          <div class="arch-harness" data-arch-harness>
+            <div class="arch-harness-bar" aria-hidden="true">
+              <span class="arch-harness-brand">
+                <svg width="14" height="14" viewBox="0 0 64 64">
+                  <path fill="#ff5434" d="M4 4H28Q60 4 60 32Q60 60 28 60H4L24 32Z" />
+                </svg>
+                <strong>{c.architecture.harnessTitle}</strong>
+              </span>
+              <span class="arch-harness-chips">
+                {c.architecture.harnessChips.map((chip) => (
+                  <span>{chip}</span>
+                ))}
+              </span>
+            </div>
+
+            <div class="arch-harness-nodes">
+              <button
+                type="button"
+                class="arch-node is-active"
+                data-node="eco:agent"
+                data-step={ecoAgent.step}
+                data-title={ecoAgent.title}
+                data-telemetry={ecoAgent.telemetry}
+                data-code={ecoAgent.code}
+                aria-pressed="true"
+              >
+                <div class="arch-node-head">
+                  <span class="arch-node-icon"><Terminal size={15} aria-hidden="true" /></span>
+                  <span class="arch-node-badge">{ecoAgent.badge}</span>
+                </div>
+                <strong class="arch-node-title">{ecoAgent.title}</strong>
+                <span class="arch-node-sub">{ecoAgent.subtitle}</span>
+              </button>
+
+              <button
+                type="button"
+                class="arch-node"
+                data-node="eco:skill"
+                data-part="skill"
+                data-step={ecoSkill.step}
+                data-title={ecoSkill.title}
+                data-telemetry={ecoSkill.telemetry}
+                data-code={ecoSkill.code}
+                aria-pressed="false"
+              >
+                <div class="arch-node-head">
+                  <span class="arch-node-icon"><BookOpen size={15} aria-hidden="true" /></span>
+                  <span class="arch-node-badge">{ecoSkill.badge}</span>
+                </div>
+                <strong class="arch-node-title">{ecoSkill.title}</strong>
+                <span class="arch-node-sub">{ecoSkill.subtitle}</span>
+              </button>
+
+              <button
+                type="button"
+                class="arch-node"
+                data-node="eco:engine"
+                data-part="engine"
+                data-step={ecoEngine.step}
+                data-title={ecoEngine.title}
+                data-telemetry={ecoEngine.telemetry}
+                data-code={ecoEngine.code}
+                aria-pressed="false"
+              >
+                <div class="arch-node-head">
+                  <span class="arch-node-icon"><Cpu size={15} aria-hidden="true" /></span>
+                  <span class="arch-node-badge">{ecoEngine.badge}</span>
+                </div>
+                <strong class="arch-node-title">{ecoEngine.title}</strong>
+                <span class="arch-node-sub">{ecoEngine.subtitle}</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="arch-project-slot">
+            <button
+              type="button"
+              class="arch-node"
+              data-node="eco:project"
+              data-part="project"
+              data-step={ecoProject.step}
+              data-title={ecoProject.title}
+              data-telemetry={ecoProject.telemetry}
+              data-code={ecoProject.code}
+              aria-pressed="false"
+            >
+              <div class="arch-node-head">
+                <span class="arch-node-icon"><FolderGit2 size={15} aria-hidden="true" /></span>
+                <span class="arch-node-badge">{ecoProject.badge}</span>
+              </div>
+              <strong class="arch-node-title">{ecoProject.title}</strong>
+              <span class="arch-node-sub">{ecoProject.subtitle}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- View 2: Runtime Prompt Flow -->
+      <div class="arch-stage" data-arch-panel="runtime" role="tabpanel" hidden>
+        <svg class="arch-svg" data-arch-svg="runtime" aria-hidden="true">
+          <defs>
+            <marker
+              id="arch-chev-run"
+              viewBox="0 0 10 10"
+              refX="6.5"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto"
+            >
+              <path
+                d="M 2 2 L 6.8 5 L 2 8"
+                fill="none"
+                stroke="#a7ada2"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </marker>
+            <marker
+              id="arch-chev-run-lit"
+              viewBox="0 0 10 10"
+              refX="6.5"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto"
+            >
+              <path
+                d="M 2 2 L 6.8 5 L 2 8"
+                fill="none"
+                stroke="#a73120"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </marker>
+          </defs>
+
+          <path class="arch-edge" data-edge="run:prompt-desktop" marker-end="url(#arch-chev-run)" />
+          <path class="arch-edge" data-edge="run:desktop-agent" marker-end="url(#arch-chev-run)" />
+          <path class="arch-edge" data-edge="run:agent-canvas" marker-end="url(#arch-chev-run)" />
+          <path class="arch-edge" data-edge="run:agent-engine" marker-end="url(#arch-chev-run)" />
+          <path class="arch-edge is-loop" data-edge="run:engine-agent" marker-end="url(#arch-chev-run)" />
+          <path class="arch-edge" data-edge="run:canvas-output" marker-end="url(#arch-chev-run)" />
+          <path class="arch-edge" data-edge="run:engine-output" marker-end="url(#arch-chev-run)" />
+
+          <path class="arch-edge-trail" data-trail="run:a" opacity="0" />
+          <path class="arch-edge-trail" data-trail="run:b" opacity="0" />
+
+          <g class="arch-bubble" data-bubble="run:a" opacity="0">
+            <circle class="arch-bubble-core" r="4.75" />
+          </g>
+          <g class="arch-bubble" data-bubble="run:b" opacity="0">
+            <circle class="arch-bubble-core" r="4.75" />
+          </g>
+        </svg>
+
+        <div class="arch-grid is-runtime">
+          <button
+            type="button"
+            class="arch-node is-active"
+            data-node="run:prompt"
+            data-step={runPrompt.step}
+            data-title={runPrompt.title}
+            data-telemetry={runPrompt.telemetry}
+            data-code={runPrompt.code}
+            aria-pressed="true"
+          >
+            <div class="arch-node-head">
+              <span class="arch-node-icon"><MessageSquare size={15} aria-hidden="true" /></span>
+              <span class="arch-node-step">{runPrompt.step}</span>
+            </div>
+            <strong class="arch-node-title">{runPrompt.title}</strong>
+            <span class="arch-node-sub">{runPrompt.subtitle}</span>
+          </button>
+
+          <button
+            type="button"
+            class="arch-node"
+            data-node="run:desktop"
+            data-step={runDesktop.step}
+            data-title={runDesktop.title}
+            data-telemetry={runDesktop.telemetry}
+            data-code={runDesktop.code}
+            aria-pressed="false"
+          >
+            <div class="arch-node-head">
+              <span class="arch-node-icon"><Cpu size={15} aria-hidden="true" /></span>
+              <span class="arch-node-step">{runDesktop.step}</span>
+            </div>
+            <strong class="arch-node-title">{runDesktop.title}</strong>
+            <span class="arch-node-sub">{runDesktop.subtitle}</span>
+          </button>
+
+          <button
+            type="button"
+            class="arch-node"
+            data-node="run:agent"
+            data-step={runAgent.step}
+            data-title={runAgent.title}
+            data-telemetry={runAgent.telemetry}
+            data-code={runAgent.code}
+            aria-pressed="false"
+          >
+            <div class="arch-node-head">
+              <span class="arch-node-icon"><Sparkles size={15} aria-hidden="true" /></span>
+              <span class="arch-node-step">{runAgent.step}</span>
+            </div>
+            <strong class="arch-node-title">{runAgent.title}</strong>
+            <span class="arch-node-sub">{runAgent.subtitle}</span>
+          </button>
+
+          <div class="arch-branch-col">
+            <button
+              type="button"
+              class="arch-node"
+              data-node="run:canvas"
+              data-step={runCanvas.step}
+              data-title={runCanvas.title}
+              data-telemetry={runCanvas.telemetry}
+              data-code={runCanvas.code}
+              aria-pressed="false"
+            >
+              <div class="arch-node-head">
+                <span class="arch-node-icon"><Layers size={15} aria-hidden="true" /></span>
+                <span class="arch-node-step">{runCanvas.step}A</span>
+              </div>
+              <strong class="arch-node-title">{runCanvas.title}</strong>
+              <span class="arch-node-sub">{runCanvas.subtitle}</span>
+            </button>
+
+            <button
+              type="button"
+              class="arch-node"
+              data-node="run:engine"
+              data-step={runEngine.step}
+              data-title={runEngine.title}
+              data-telemetry={runEngine.telemetry}
+              data-code={runEngine.code}
+              aria-pressed="false"
+            >
+              <div class="arch-node-head">
+                <span class="arch-node-icon"><ShieldCheck size={15} aria-hidden="true" /></span>
+                <span class="arch-node-step">{runEngine.step}B</span>
+              </div>
+              <strong class="arch-node-title">{runEngine.title}</strong>
+              <span class="arch-node-sub">{runEngine.subtitle}</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="arch-node"
+            data-node="run:output"
+            data-step={runOutput.step}
+            data-title={runOutput.title}
+            data-telemetry={runOutput.telemetry}
+            data-code={runOutput.code}
+            aria-pressed="false"
+          >
+            <div class="arch-node-head">
+              <span class="arch-node-icon"><Download size={15} aria-hidden="true" /></span>
+              <span class="arch-node-step">{runOutput.step}</span>
+            </div>
+            <strong class="arch-node-title">{runOutput.title}</strong>
+            <span class="arch-node-sub">{runOutput.subtitle}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="arch-telemetry-bar" aria-live="polite">
+        <div class="arch-telemetry-main">
+          <span class="arch-telemetry-step" data-arch-step>{ecoAgent.step}</span>
+          <div class="arch-telemetry-text">
+            <strong data-arch-title>{ecoAgent.title}</strong>
+            <span data-arch-desc>{ecoAgent.telemetry}</span>
+          </div>
+        </div>
+        <code class="arch-telemetry-code" data-arch-code>{ecoAgent.code}</code>
+      </div>
+    </div>
+
+    <p class="arch-hint reveal" style="--stagger:80ms">{c.architecture.hint}</p>
+
+    <div class="arch-breakdown-head reveal" style="--stagger:100ms">
+      <h3>{c.architecture.breakdownHeading}</h3>
+    </div>
+    <div class="arch-breakdown reveal" style="--stagger:120ms">
+      {c.architecture.components.map((comp) => (
+        <button
+          type="button"
+          class="arch-part-card"
+          data-arch-part={comp.nodeId}
+          aria-pressed="false"
+        >
+          <div class="arch-part-top">
+            <div class="arch-part-title">
+              <span class="arch-node-icon">
+                {comp.nodeId === "desktop" && <Monitor size={15} aria-hidden="true" />}
+                {comp.nodeId === "skill" && <BookOpen size={15} aria-hidden="true" />}
+                {comp.nodeId === "engine" && <Cpu size={15} aria-hidden="true" />}
+                {comp.nodeId === "project" && <FolderGit2 size={15} aria-hidden="true" />}
+              </span>
+              <strong>{comp.name}</strong>
+              <span class="arch-part-role">{comp.role}</span>
+            </div>
+            <code class="arch-part-path">{comp.path}</code>
+          </div>
+          <p class="arch-part-summary">{comp.summary}</p>
+          <dl class="arch-part-meta">
+            <div>
+              <dt>{c.architecture.usesLabel}</dt>
+              <dd>{comp.uses}</dd>
+            </div>
+            <div>
+              <dt>{c.architecture.usedByLabel}</dt>
+              <dd>{comp.usedBy}</dd>
+            </div>
+          </dl>
+        </button>
+      ))}
+    </div>
+  </div>
+</section>

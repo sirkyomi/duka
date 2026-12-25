@@ -566,7 +566,7 @@ test("bundled Instrument Serif and Plus Jakarta Sans render in PNG, SVG, and ove
   assert.ok(embeddedMatch, "overview.html should embed the view SVG");
   const overviewSvg = Buffer.from(embeddedMatch[1], "base64").toString("utf8");
   assert.match(overviewSvg, /<path\b/, "overview.html SVG should contain outlined glyph paths");
-  assert.match(html, /--bg-chalk:#F7F7F5/, "overview.html should use the v6a light palette");
+  assert.match(html, /--bg-page:#f5f5f2/, "overview.html should use the unified Duka Studio palette");
   assert.match(html, /font-family:"IBM Plex Sans"/, "overview.html should embed IBM Plex Sans");
   assert.doesNotMatch(html, /font-family:Geist/, "overview.html should not embed Geist");
 });
@@ -649,9 +649,9 @@ test("static overview.html ships infinite canvas, dock, views panel, minimap and
   assert.match(html, /<\/main>\s*<output id="zoom-announcement"/);
   assert.match(html, /data-version="v2"/);
   assert.match(html, /data-version="v1"/);
-  assert.match(html, /--shadow-ambient:[^;]*#0F172A12/i);
-  assert.match(html, /--shadow-panel:[^;]*#0F172A1A/i);
-  assert.match(html, /--hairline-strong:#D1D5DB/i);
+  assert.match(html, /--shadow-ambient:[^;]*rgba\(20,\s*26,\s*22,\s*0\.08\)/i);
+  assert.match(html, /--shadow-panel:[^;]*rgba\(20,\s*26,\s*22,\s*0\.1\)/i);
+  assert.match(html, /--hairline-strong:#c4c8bf/i);
   assert.match(html, /default-src 'none'; img-src data:/);
   assert.doesNotMatch(html, /connect-src/);
   assert.doesNotMatch(html, /(?:src|href)="(?!data:)|url\(["']?(?:https?:|\/)/);
@@ -1358,4 +1358,324 @@ test("offline engine rejects retired browser commands", (t) => {
   for (const command of ["live", "live-open", "live-wait", "live-ask", "live-complete"])
     assert.match(run(command, { base: 0 }, true), /Unknown command/);
   assert.equal(existsSync(join(dir, "live")), false);
+});
+
+test("preview returns matching pixels and geometry for a pinned screen", (t) => {
+  const { run, dir } = workspace(t);
+  run("edit", sample);
+  run("edit", { base: 1, id: sample.id, operations: [update("title", { x: 90 })] });
+  const first = run("preview", { id: sample.id, version: 1 });
+  assert.equal(first.boxes.find((box) => box.id === "title").x, 64);
+  assert.ok(first.boxes.every((box) => !box.style));
+  const inspected = run("preview", { id: sample.id, version: 1, inspect: true });
+  assert.equal(inspected.png, first.png);
+  const title = inspected.boxes.find((box) => box.id === "title");
+  assert.equal(title.style.font.family, "IBM Plex Sans");
+  assert.equal(title.style.font.size, 46);
+  assert.equal(title.style.fills[0].colors[0].value, "#1d1d1f");
+  assert.equal(title.style.content, undefined);
+  const editable = run("preview", { id: sample.id, version: 1, inspect: true, editor: true });
+  const fields = editable.boxes.find(box => box.id === "title").style;
+  assert.equal(fields.content, "Your projects");
+  assert.deepEqual(fields.geometry,{x:64,y:56,width:710,height:70,rotation:0});
+  assert.equal(editable.boxes[0].style.geometry, undefined);
+  assert.deepEqual(Buffer.from(first.png, "base64"),
+    readFileSync(join(dir, "history", sample.id, "1", "preview.png")));
+  const previewSvgPath = join(dir, "history", sample.id, "1", "preview.svg");
+  assert.ok(first.svg && typeof first.svg === "string");
+  const decodedSvg = Buffer.from(first.svg, "base64").toString("utf8");
+  assert.match(decodedSvg, /<svg\b[^>]*viewBox="0 0 900 /);
+  assert.deepEqual(Buffer.from(first.svg, "base64"), readFileSync(previewSvgPath));
+  unlinkSync(previewSvgPath);
+  const regenerated = run("preview", { id: sample.id, version: 1 });
+  assert.equal(regenerated.svg, first.svg);
+  assert.equal(run("preview", { id: sample.id }).version, 2);
+});
+
+test("undo and redo persist, branch safely and keep the original version",t=>{
+ const {run}=workspace(t),id=sample.id;
+ assert.equal(run("capabilities").protocol,1);
+ run("edit",sample);
+ const title=()=>run("read",{id}).source.nodes.title.content;
+ for(const base of [1,2])run("edit",{id,base,operations:[update("title",{content:"v"+base})]});
+ run("undo",{id,base:2},true);
+ run("undo",{id,base:3});
+ assert.equal(title(),"v1");
+ run("undo",{id,base:4});
+ assert.equal(title(),"Your projects");
+ run("redo",{id,base:5});
+ assert.equal(title(),"v1");
+ run("redo",{id,base:6});
+ assert.equal(title(),"v2");
+ run("undo",{id,base:7});
+ run("edit",{id,base:8,operations:[update("title",{content:"new branch"})]});
+ run("redo",{id,base:9},true);
+ assert.equal(run("read",{id,version:3}).source.nodes.title.content,"v2");
+ assert.equal(title(),"new branch");
+});
+test("nested selection follows rotation and parent clipping",t=>{
+ const {run}=workspace(t), id=sample.id;
+ run("edit",{...sample,operations:[...sample.operations,
+ {op:"insert",parentId:"screen",node:{type:"frame",id:"clip",name:"Clip",x:100,y:100,width:100,height:100,rotation:90,clipContent:true}},
+ {op:"insert",parentId:"clip",node:{type:"rect",id:"child",name:"Child",x:80,y:10,width:60,height:20}}]});
+ const b=run("preview",{id}).boxes.find(b=>b.id==="child");
+ assert.deepEqual(b.polygon,[[190,180],[190,200],[170,200],[170,180]]);
+});
+
+test("editing respects auto layout and a locked ancestor", (t) => {
+  const { run } = workspace(t);
+  const design = structuredClone(sample);
+  design.operations[0].node.layout = { mode: "vertical" };
+  run("edit", design);
+  const inspect = () => run("preview", { id: design.id, inspect: true, editor: true })
+    .boxes.find((box) => box.id === "title").style;
+  const auto = inspect();
+  assert.equal(auto.editable, true);
+  assert.deepEqual(auto.geometry, { rotation: 0 });
+  run("edit", { id: design.id, base: 1, operations: [update("screen", { locked: true })] });
+  const locked = inspect();
+  assert.equal(locked.editable, false);
+  assert.equal(locked.geometry, undefined);
+  assert.equal(locked.content, undefined);
+});
+
+test("list can return the requested latest preview with one consistent revision", (t) => {
+  const {run,dir}=workspace(t);
+  const options={inspect:true,editor:true};
+  assert.equal(run("list",{previewId:""}).preview,null);
+  assert.ok(run("capabilities").features.includes("list-preview"));
+  run("edit",sample);
+  run("edit",{...sample,id:"second",base:1});
+  run("edit",{id:"second",base:2,operations:[update("title",{content:"Second screen"})]});
+  const plain=run("list");
+  assert.ok(!Object.hasOwn(plain,"preview"));
+  const {preview,...rest}=run("list",{previewId:"second",...options});
+  assert.deepEqual(rest,plain);
+  assert.equal(preview.version,2);
+  assert.deepEqual(preview,run("preview",{id:"second",...options}));
+  assert.equal(run("list",{previewId:"missing"}).preview.id,sample.id);
+  const path=join(dir,"history","second","2","design.duka");
+  writeFileSync(path,readFileSync(path,"utf8")+" ");
+  assert.match(run("list",{previewId:"second"},true),/Revision content changed/);
+});
+
+for (const mode of ["rollback", "rollback-failed", "crash"]) {
+  test("interrupted publication preserves index and backups: " + mode, (t) => {
+    const { run, dir } = workspace(t);
+    run("edit", sample);
+    const original = readFileSync(join(dir, "project.json"));
+    const previous = readFileSync(join(dir, "previews", "overview.html"));
+    const hook = join(dir, "..", "interrupt.cjs");
+    writeFileSync(
+      hook,
+      `
+      const fs = require("node:fs");
+      const {basename} = require("node:path");
+      const rename = fs.renameSync;
+      fs.renameSync = (src, dst) => {
+        if (basename(dst) === "project.json") {
+          if ("${mode}" === "crash") process.exit(83);
+          throw Error("Simulated commit error");
+        }
+        if ("${mode}" === "rollback-failed" && src.endsWith(".old") && basename(dst) === "overview.html")
+          throw Error("Simulated rollback error");
+        return rename(src, dst);
+      };
+      require("node:module").syncBuiltinESMExports();
+    `,
+    );
+    const child = spawnSync(
+      process.execPath,
+      ["--require", hook, resolve("dist/duka.mjs"), "edit", "-"],
+      {
+        cwd: join(dir, ".."),
+        encoding: "utf8",
+        timeout: 30000,
+        input: JSON.stringify({
+          id: sample.id,
+          base: 1,
+          operations: [update("title", { content: "Next version" })],
+        }),
+      },
+    );
+    assert.equal(child.status, mode === "crash" ? 83 : 1, child.stderr);
+    assert.deepEqual(readFileSync(join(dir, "project.json")), original);
+    const pending = readdirSync(dir).filter((name) =>
+      name.startsWith(".pending-"),
+    );
+    if (mode === "rollback") {
+      assert.equal(pending.length, 0);
+      assert.deepEqual(
+        readFileSync(join(dir, "previews", "overview.html")),
+        previous,
+      );
+      assert.equal(run("list").revision, 1);
+      assert.ok(!existsSync(join(dir, "history", sample.id, "2")));
+      return;
+    }
+    assert.equal(pending.length, 1);
+    const stage = join(dir, pending[0]);
+    const plan = JSON.parse(readFileSync(join(stage, "plan.json")));
+    const slot = plan.find((row) => row.key === "previews/overview.html").slot;
+    assert.deepEqual(readFileSync(join(stage, slot + ".old")), previous);
+    if (mode === "crash") {
+      assert.match(run("list", {}, true), /Project locked/);
+      assert.equal(readFileSync(join(dir, ".lock"), "utf8"), String(child.pid));
+      const recover = (...args) =>
+        spawnSync(process.execPath, [resolve("engine/rescue.mjs"), ...args], {
+          cwd: join(dir, ".."),
+          maxBuffer: 16000000,
+        });
+      assert.equal(JSON.parse(recover().stdout).revision, 1);
+      const restored = recover(sample.id);
+      assert.equal(restored.status, 0);
+      assert.deepEqual(
+        restored.stdout,
+        readFileSync(join(dir, "history", sample.id, "1", "design.duka")),
+      );
+      const fresh = workspace(t);
+      fresh.run("import", { id: "rescued", base: 0, document: JSON.parse(restored.stdout) });
+      assert.deepEqual(
+        Buffer.from(fresh.run("preview", { id: "rescued" }).png, "base64"),
+        readFileSync(join(dir, "history", sample.id, "1", "preview.png")),
+      );
+      assert.equal(recover(sample.id, "2").status, 1);
+      assert.equal(recover("../unsafe").status, 1);
+      const snapshot = join(dir, "history", sample.id, "1", "design.duka");
+      writeFileSync(snapshot, "{}");
+      const rejected = recover(sample.id);
+      assert.equal(rejected.status, 1);
+      assert.equal(rejected.stdout.length, 0);
+      assert.equal(readFileSync(join(dir, ".lock"), "utf8"), String(child.pid));
+      // Only remove this test child's lock after it has exited.
+      unlinkSync(join(dir, ".lock"));
+    }
+    assert.match(run("edit", sample, true), /Incomplete project write/);
+    assert.deepEqual(readFileSync(join(stage, slot + ".old")), previous);
+  });
+}
+
+test("selection paths respect rounded clipping, rotations, polygons, strokes and holes",async t=>{
+  const {createCanvas,Path2D}=await import("@napi-rs/canvas");
+  const ctx=createCanvas(900,540).getContext("2d");
+  const {run}=workspace(t),id=sample.id;
+  const ops=[sample.operations[0]];
+  function insert(type,id,x,more={},parentId="screen"){
+    ops.push({op:"insert",parentId,node:{type,id,x,name:id,y:0,width:100,height:100,fills:[{type:"solid",color:"#123456"}],...more}});
+  }
+  insert("frame","clip",0,{clipContent:true,cornerRadius:[50,0,0,0],rotation:90});
+  insert("rect","inner",0,{},"clip");
+  insert("rect","hidden",0,{width:5,height:5},"clip");
+  insert("ellipse","oval",100);
+  insert("polygon","tri",200,{sides:3});
+  insert("path","ring",300,{d:"M0 0H100V100H0Z M25 25H75V75H25Z",fillRule:"evenodd"});
+  insert("path","slash",400,{d:"M0 0L100 100",fills:[],strokes:[{color:"#000000",width:6}]});
+  insert("rect","rounded",500,{cornerRadius:50});
+  insert("line","down",600,{x2:100,y2:100});
+  insert("line","up",800,{x2:-100,y2:100});
+  run("edit",{id,base:0,operations:ops});
+  const boxes=run("list",{previewId:id,inspect:true,editor:true}).preview.boxes;
+  function inside(id,x,y){
+    const {d,rule}=boxes.find(b=>b.id===id).hit;
+    return ctx.isPointInPath(new Path2D(d),x,y,rule);
+  }
+  assert.ok(!boxes.some(b=>b.id==="hidden"));
+  for(const key of ["clip","inner"]){
+    assert.equal(inside(key,98,2),false,key);
+    assert.equal(inside(key,2,2),true,key);
+  }
+  assert.equal(inside("oval",101,1),false);
+  assert.equal(inside("oval",150,50),true);
+  assert.equal(inside("tri",202,3),false);
+  assert.equal(inside("tri",250,40),true);
+  assert.equal(inside("ring",350,50),false);
+  assert.equal(inside("ring",310,50),true);
+  assert.equal(inside("slash",450,50),true);
+  assert.equal(inside("slash",450,30),false);
+  assert.equal(inside("rounded",502,2),false);
+  assert.equal(inside("rounded",550,50),true);
+  assert.equal(inside("down",650,50),true);
+  assert.equal(inside("down",650,30),false);
+  assert.equal(inside("up",775,25),true);
+  assert.equal(inside("up",775,75),false);
+});
+
+test("pixel coverage follows transparent images, contain padding, parent rotation and dash gaps", async t => {
+  const {createCanvas} = await import("@napi-rs/canvas");
+  const source = createCanvas(100,50);
+  source.getContext("2d").fillRect(0,0,50,50);
+  const src = "data:image/png;base64,"+source.toBuffer("image/png").toString("base64");
+  const {run} = workspace(t), id = sample.id;
+  const operations = [sample.operations[0]];
+  const add = (type,id,x,props,parentId="screen") => operations.push({
+    op:"insert",parentId,node:{type,id,x,y:0,name:id,width:100,height:100,fills:[],...props}
+  });
+  const strokes = [{width:6,cap:"butt",color:"#222222",dashPattern:[10,10]}];
+  add("image","photo",0,{src,objectFit:"contain"});
+  add("frame","holder",100,{rotation:90});
+  add("image","rotated",0,{src,objectFit:"contain"},"holder");
+  add("path","dashed",200,{d:"M0 50H100",strokes});
+  add("line","line",300,{x2:100,y2:100,strokes});
+  add("image","backed",400,{src,objectFit:"contain",fills:[{type:"solid",color:"#123456"}]});
+  run("edit",{id,base:0,operations});
+  const {boxes}=run("list",{previewId:id,inspect:true,editor:true}).preview;
+  const mask=id=>boxes.find(b=>b.id===id).coverage;
+  function covers(id,x,y){
+    const m=mask(id), i=(y-m.y)*m.width+x-m.x;
+    return !!(Buffer.from(m.bits,"base64")[i>>3] & (1<<(i&7)));
+  }
+  assert.ok(covers("photo",20,50));
+  assert.ok(!covers("photo",80,50));
+  assert.ok(!covers("photo",20,10));
+  assert.ok(covers("rotated",150,20));
+  assert.ok(!covers("rotated",150,80));
+  assert.ok(covers("dashed",205,50));
+  assert.ok(!covers("dashed",215,50));
+  assert.ok(covers("line",303,3));
+  assert.ok(!covers("line",310,10));
+  assert.equal(mask("backed"),undefined);
+});
+
+test("opaque image hint preserves letterboxing and older project selection", async t => {
+  const {createCanvas} = await import("@napi-rs/canvas");
+  const source = createCanvas(20,10);
+  source.getContext("2d").fillRect(0,0,20,10);
+  const {run,dir}=workspace(t), id=sample.id;
+  const operations=[sample.operations[0], ...["cover","contain"].map((objectFit,i)=>({
+    op:"insert",parentId:"screen",node:{type:"image",name:objectFit,id:objectFit,
+      objectFit,x:100*i,width:100,height:100,fills:[],src:source.toDataURL()}
+  }))];
+  run("edit",{id,base:0,operations});
+  const project=run("list",{previewId:id});
+  assert.equal(project.screens[id].versions[0].opaqueImages,true);
+  assert.ok(project.preview.boxes.find(b=>b.id==="contain").coverage);
+  assert.equal(project.preview.boxes.find(b=>b.id==="cover").coverage,undefined);
+  const file=join(dir,"project.json");
+  const index=JSON.parse(readFileSync(file,"utf8"));
+  delete index.screens[id].versions[0].opaqueImages;
+  writeFileSync(file,JSON.stringify(index));
+  assert.deepEqual(run("preview",{id}),project.preview);
+});
+
+test("coverage budget keeps every layer selectable after sixteen megapixels", async t => {
+  const {createCanvas}=await import("@napi-rs/canvas");
+  const source=createCanvas(8,8);
+  source.getContext("2d").fillRect(0,0,4,8);
+  const src=source.toDataURL(), {run}=workspace(t), id=sample.id;
+  const root=structuredClone(sample.operations[0]);
+  root.node.width=root.node.height=1024;
+  const operations=[root];
+  for(let i=0;i<17;i++) operations.push({
+    op:"insert",parentId:"screen",node:{type:"image",id:"layer"+i,name:"Layer "+i,
+      src,width:1024,height:1024,x:0,y:0,fills:[]}
+  });
+  run("edit",{id,base:0,operations});
+  const preview=run("list",{previewId:id,inspect:true,editor:true}).preview;
+  const images=preview.boxes.filter(b=>b.type==="image");
+  assert.equal(images.length,17);
+  const bytes=images.slice(0,16).reduce((total,box)=>total+Buffer.from(box.coverage.bits,"base64").length,0);
+  assert.equal(bytes,2097152);
+  assert.equal(images[16].coverage,undefined);
+  assert.deepEqual(images[16].polygon,[[0,0],[1024,0],[1024,1024],[0,1024]]);
+  assert.ok(images[16].style.editable);
 });

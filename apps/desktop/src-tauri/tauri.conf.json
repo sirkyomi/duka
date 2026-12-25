@@ -1,0 +1,27 @@
+{
+  "productName": "Duka",
+  "identifier": "design.duka.desktop",
+  "version": "0.8.0",
+  "build": {
+    "beforeDevCommand": "npm run stage && npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run stage && npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Duka",
+        "dragDropEnabled": false,
+        "width": 1440,
+        "height": 900,
+        "minWidth": 820,
+        "minHeight": 620
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; frame-src 'none'"
+    }
+  },
+  "bundle": { "active": true, "resources": ["seed/**/*", "host/*.mjs"] }
+}

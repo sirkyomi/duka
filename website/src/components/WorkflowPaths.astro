@@ -1,0 +1,166 @@
+---
+import { Check, Copy, Monitor, Terminal } from "@lucide/astro";
+import type { SiteContent } from "../i18n/content";
+import ProviderBadge from "./ProviderBadge.astro";
+
+interface Props {
+  c: SiteContent;
+}
+const { c } = Astro.props;
+---
+<section class="section" id="paths" data-paths>
+  <div class="shell">
+    <div class="section-head reveal">
+      <h2>{c.paths.heading}</h2>
+      <p>{c.paths.lead}</p>
+    </div>
+
+    <div class="segmented-bar-wrap reveal" style="--stagger:60ms">
+      <div class="segmented-tabs" role="tablist" aria-label={c.paths.heading} data-indicator-group>
+        <span class="sliding-pill" data-indicator aria-hidden="true"></span>
+        <button
+          type="button"
+          role="tab"
+          class="seg-tab is-active"
+          aria-selected="true"
+          data-path-tab="desktop"
+        >
+          <Monitor size={15} aria-hidden="true" />
+          <span>{c.paths.tabs.desktop}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="seg-tab"
+          aria-selected="false"
+          data-path-tab="cli"
+        >
+          <Terminal size={15} aria-hidden="true" />
+          <span>{c.paths.tabs.cli}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="seg-tab"
+          aria-selected="false"
+          data-path-tab="compare"
+        >
+          <span>{c.paths.tabs.compare}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="path-panels">
+      <!-- Panel: With Duka Desktop (Asymmetric 42/58 hairline split) -->
+      <div class="path-panel is-active" data-path-panel="desktop" role="tabpanel">
+        <div class="paths-split">
+          <ol class="steps-hairline">
+            {c.paths.desktop.steps.map((s) => (
+              <li>
+                <span class="step-idx">{s.num}</span>
+                <div>
+                  <h3>{s.title}</h3>
+                  <p>{s.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          <div class="surface-list">
+            <div class="surface-list-head">
+              <h3>{c.paths.desktop.providersTitle}</h3>
+              <p>{c.paths.desktop.providersLead}</p>
+            </div>
+            <ul class="provider-rows">
+              {c.paths.desktop.providers.map((p) => (
+                <li class="provider-row">
+                  <ProviderBadge provider={p.id} size={20} />
+                  <div class="provider-row-text">
+                    <strong>{p.name}</strong>
+                    <span>{p.desc}</span>
+                  </div>
+                  <code class="provider-cmd">{p.badge}</code>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel: Without Duka Desktop (Asymmetric 42/58 hairline split) -->
+      <div class="path-panel" data-path-panel="cli" role="tabpanel" hidden>
+        <div class="paths-split">
+          <ol class="steps-hairline">
+            {c.paths.cli.steps.map((s) => (
+              <li>
+                <span class="step-idx is-muted">{s.num}</span>
+                <div>
+                  <h3>{s.title}</h3>
+                  <p>{s.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          <div class="terminal-panel">
+            <div class="terminal-panel-head">
+              <h3>{c.paths.cli.commandsTitle}</h3>
+              <span class="terminal-chip">.duka/</span>
+            </div>
+            <div class="terminal-rows">
+              {c.paths.cli.commands.map((cmd) => (
+                <div class="terminal-row">
+                  <div class="terminal-row-text">
+                    <span class="terminal-label">{cmd.label}</span>
+                    <code>{cmd.text}</code>
+                  </div>
+                  <button
+                    type="button"
+                    class="copy-btn is-dark"
+                    data-copy={cmd.text}
+                    data-copied-toast={c.toast.copied}
+                    aria-label={cmd.copyLabel}
+                  >
+                    <span class="icon-swap" aria-hidden="true">
+                      <Copy class="icon-a" size={14} />
+                      <Check class="icon-b" size={14} />
+                    </span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel: Direct Comparison (calm hairline table) -->
+      <div class="path-panel" data-path-panel="compare" role="tabpanel" hidden>
+        <div class="compare-table-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>{c.paths.compare.headers[0]}</th>
+                <th class="col-desktop">{c.paths.compare.headers[1]}</th>
+                <th>{c.paths.compare.headers[2]}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {c.paths.compare.rows.map(([feature, desk, cli]) => (
+                <tr>
+                  <td class="td-feature">{feature}</td>
+                  <td class="td-desktop">{desk}</td>
+                  <td>{cli}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="bridge-line">
+      <p>{c.paths.bridgeText}</p>
+      <code>.duka/project.json</code>
+    </div>
+  </div>
+</section>

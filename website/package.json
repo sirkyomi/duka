@@ -1,0 +1,27 @@
+{
+  "name": "duka-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "record": "node scripts/record-demos.mjs"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.1",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
+    "@lucide/astro": "^1.91.0",
+    "astro": "^7.5.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "latest",
+    "@types/node": "^24.19.5",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "css-what": "8.1.0"
+  }
+}

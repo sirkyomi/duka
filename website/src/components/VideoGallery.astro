@@ -1,0 +1,153 @@
+---
+import { Maximize2, Pause, Play, X } from "@lucide/astro";
+import type { SiteContent } from "../i18n/content";
+
+interface Props {
+  c: SiteContent;
+}
+const { c } = Astro.props;
+const initial = c.videos.items[3] ?? c.videos.items[0];
+---
+<section class="section section-tinted" id="videos" data-gallery>
+  <div class="shell">
+    <div class="section-head-row reveal">
+      <div class="section-head compact">
+        <h2>{c.videos.heading}</h2>
+        <p>{c.videos.lead}</p>
+      </div>
+
+      <div class="segmented-tabs is-sm" role="tablist" aria-label={c.videos.heading} data-indicator-group>
+        <span class="sliding-pill" data-indicator aria-hidden="true"></span>
+        <button type="button" role="tab" class="seg-tab is-active" aria-selected="true" data-filter="all">
+          {c.videos.filters.all}
+        </button>
+        <button type="button" role="tab" class="seg-tab" aria-selected="false" data-filter="desktop">
+          {c.videos.filters.desktop}
+        </button>
+        <button type="button" role="tab" class="seg-tab" aria-selected="false" data-filter="outside">
+          {c.videos.filters.outside}
+        </button>
+      </div>
+    </div>
+
+    <div class="theater-layout reveal" style="--stagger:60ms">
+      <!-- Featured 66% Stage -->
+      <div
+        class="theater-stage-col"
+        data-theater
+        data-format="mp4"
+        data-mp4={initial.mp4}
+        data-gif={initial.gif}
+        data-title={initial.title}
+        data-alt={initial.alt}
+      >
+        <div class="theater-frame">
+          <video
+            class="theater-video"
+            data-theater-video
+            src={initial.mp4}
+            poster={initial.poster}
+            muted
+            loop
+            playsinline
+            preload="metadata"
+            aria-label={initial.alt}
+          />
+          <img
+            class="theater-gif"
+            data-theater-gif
+            alt={initial.alt}
+            hidden
+          />
+          <div class="media-progress" aria-hidden="true">
+            <span data-theater-bar></span>
+          </div>
+          <div class="media-overlay-controls">
+            <button
+              type="button"
+              class="overlay-icon-btn"
+              data-theater-play
+              aria-label={c.videos.pause}
+              data-label-play={c.videos.play}
+              data-label-pause={c.videos.pause}
+              data-state="playing"
+            >
+              <span class="icon-swap" aria-hidden="true">
+                <Pause class="icon-a" size={14} />
+                <Play class="icon-b" size={14} />
+              </span>
+            </button>
+            <button
+              type="button"
+              class="overlay-icon-btn"
+              data-theater-expand
+              aria-label={c.videos.expand}
+            >
+              <Maximize2 size={14} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div class="theater-caption-row">
+          <div>
+            <h3 data-theater-title>{initial.title}</h3>
+            <p data-theater-desc>{initial.description}</p>
+          </div>
+          <div class="format-switch" role="group" aria-label="Format">
+            <button type="button" class="fmt-btn is-active" data-fmt="mp4" aria-pressed="true">
+              {c.videos.modeMp4}
+            </button>
+            <button type="button" class="fmt-btn" data-fmt="gif" aria-pressed="false">
+              {c.videos.modeGif}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hairline Playlist 34% -->
+      <div class="theater-playlist" role="listbox" aria-label={c.videos.heading}>
+        {c.videos.items.map((item) => {
+          const isCurrent = item.id === initial.id;
+          return (
+            <button
+              type="button"
+              role="option"
+              aria-selected={isCurrent ? "true" : "false"}
+              class:list={["playlist-row", isCurrent && "is-active"]}
+              data-playlist-item
+              data-id={item.id}
+              data-category={item.category}
+              data-title={item.title}
+              data-desc={item.description}
+              data-mp4={item.mp4}
+              data-gif={item.gif}
+              data-poster={item.poster}
+              data-alt={item.alt}
+            >
+              <strong>{item.title}</strong>
+              <span>{item.badge}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  </div>
+
+  <dialog class="media-dialog" data-media-dialog aria-label="Media preview">
+    <div class="media-dialog-head">
+      <strong data-dialog-title></strong>
+      <button
+        type="button"
+        class="overlay-icon-btn is-light"
+        data-dialog-close
+        aria-label={c.videos.closeDialog}
+      >
+        <X size={16} aria-hidden="true" />
+      </button>
+    </div>
+    <div class="media-dialog-stage">
+      <video data-dialog-video controls autoplay loop muted playsinline hidden></video>
+      <img data-dialog-img alt="" hidden />
+    </div>
+  </dialog>
+</section>

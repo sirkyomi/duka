@@ -27,7 +27,7 @@ export function resolveColor(color: string, tokens: DukaTokens): string {
   return resolveColorToken(color, tokens);
 }
 
-function normalizeCornerRadius(
+export function normalizeCornerRadius(
   radius: CornerRadius | undefined,
 ): [number, number, number, number] {
   if (radius === undefined) return [0, 0, 0, 0];
@@ -35,8 +35,9 @@ function normalizeCornerRadius(
   return radius;
 }
 
-function traceRoundedRect(
-  ctx: CanvasRenderingContext2D,
+type Outline = Pick<Path2D, "moveTo" | "lineTo" | "quadraticCurveTo" | "closePath"> & { beginPath?(): void };
+export function traceRoundedRect(
+  ctx: Outline,
   x: number,
   y: number,
   w: number,
@@ -45,7 +46,7 @@ function traceRoundedRect(
 ): void {
   const maxR = Math.min(w / 2, h / 2);
   const [tl, tr, br, bl] = radii.map((r) => Math.max(0, Math.min(r, maxR)));
-  ctx.beginPath();
+  ctx.beginPath?.();
   ctx.moveTo(x + tl, y);
   ctx.lineTo(x + w - tr, y);
   if (tr > 0) ctx.quadraticCurveTo(x + w, y, x + w, y + tr);
@@ -55,6 +56,23 @@ function traceRoundedRect(
   if (bl > 0) ctx.quadraticCurveTo(x, y + h, x, y + h - bl);
   ctx.lineTo(x, y + tl);
   if (tl > 0) ctx.quadraticCurveTo(x, y, x + tl, y);
+  ctx.closePath();
+}
+
+export function tracePolygon(ctx: Outline, bounds: Pick<WorldBounds, "x" | "y" | "width" | "height">, count: number) {
+  const cx = bounds.x + bounds.width / 2;
+  const cy = bounds.y + bounds.height / 2;
+  const rx = bounds.width / 2;
+  const ry = bounds.height / 2;
+  const sides = Math.max(3, count);
+  ctx.beginPath?.();
+  for (let i = 0; i < sides; i++) {
+    const angle = (i * 2 * Math.PI) / sides - Math.PI / 2;
+    const px = cx + rx * Math.cos(angle);
+    const py = cy + ry * Math.sin(angle);
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
   ctx.closePath();
 }
 
@@ -131,8 +149,14 @@ export function canvasTextFont(size: number, family: string, weight: number | st
   const available = bundled.weights.reduce((nearest, option) =>
     Math.abs(option - requested) < Math.abs(nearest - requested) ? option : nearest,
   );
-  // Each static face has its own alias. Registering them under one alias can
-  // make the canvas use the last registered face for all four CSS weights.
+  // Each static face has its own alias in @napi-rs/canvas. Registering them under
+  // one alias can make the canvas use the last registered face for all four CSS
+  // weights. In the browser, @fontsource CSS registers real font weights.
+  const isBrowser =
+    typeof window !== "undefined" && typeof document !== "undefined";
+  if (isBrowser) {
+    return `${available} ${size}px "${bundled.family}", Inter, sans-serif`;
+  }
   return `400 ${size}px "${bundledFontName(bundled.family, available)}", Inter, sans-serif`;
 }
 
@@ -370,6 +394,7 @@ function drawNode(
         ctx.globalAlpha *= stroke.opacity;
         ctx.strokeStyle = resolveColor(stroke.color, doc.tokens);
         ctx.lineWidth = stroke.width;
+        if (stroke.dashPattern) ctx.setLineDash(stroke.dashPattern);
         ctx.stroke();
         ctx.restore();
       }
@@ -377,20 +402,7 @@ function drawNode(
     }
 
     case "polygon": {
-      const cx = bounds.x + bounds.width / 2;
-      const cy = bounds.y + bounds.height / 2;
-      const rx = bounds.width / 2;
-      const ry = bounds.height / 2;
-      const sides = Math.max(3, node.sides);
-      ctx.beginPath();
-      for (let i = 0; i < sides; i++) {
-        const angle = (i * 2 * Math.PI) / sides - Math.PI / 2;
-        const px = cx + rx * Math.cos(angle);
-        const py = cy + ry * Math.sin(angle);
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
+      tracePolygon(ctx, bounds, node.sides);
       for (const fill of node.fills) {
         ctx.save();
         ctx.globalAlpha *= fill.opacity;
@@ -404,6 +416,7 @@ function drawNode(
         ctx.globalAlpha *= stroke.opacity;
         ctx.strokeStyle = resolveColor(stroke.color, doc.tokens);
         ctx.lineWidth = stroke.width;
+        if (stroke.dashPattern) ctx.setLineDash(stroke.dashPattern);
         ctx.stroke();
         ctx.restore();
       }
@@ -467,6 +480,7 @@ function drawNode(
           ctx.lineWidth = stroke.width;
           ctx.lineCap = stroke.cap;
           ctx.lineJoin = stroke.join;
+          if (stroke.dashPattern) ctx.setLineDash(stroke.dashPattern);
           ctx.stroke(p2d);
           ctx.restore();
         }

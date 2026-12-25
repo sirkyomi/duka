@@ -1,0 +1,128 @@
+---
+import {
+  Eye,
+  Monitor,
+  MousePointer2,
+  Pause,
+  Play,
+  Sparkles,
+  Terminal,
+} from "@lucide/astro";
+import type { SiteContent } from "../i18n/content";
+
+interface Props {
+  c: SiteContent;
+}
+const { c } = Astro.props;
+
+const modeMedia: Record<
+  "stream" | "select" | "compare" | "overview",
+  { mp4: string; poster: string }
+> = {
+  stream: {
+    mp4: `/media/${c.lang}/desktop-live-stream.mp4`,
+    poster: `/media/${c.lang}/desktop-live-stream-poster.webp`,
+  },
+  select: {
+    mp4: `/media/${c.lang}/desktop-inspect-compare.mp4`,
+    poster: `/media/${c.lang}/desktop-inspect-compare-poster.webp`,
+  },
+  compare: {
+    mp4: `/media/${c.lang}/cli-agent-workflow.mp4`,
+    poster: `/media/${c.lang}/cli-agent-workflow-poster.webp`,
+  },
+  overview: {
+    mp4: `/media/${c.lang}/offline-overview.mp4`,
+    poster: `/media/${c.lang}/offline-overview-poster.webp`,
+  },
+};
+---
+<section class="hero" id="top" data-hero>
+  <div class="shell hero-grid">
+    <div class="hero-copy">
+      <h1 class="hero-title reveal">
+        <span>{c.hero.titleStart}</span>
+        <span class="hero-select-line">
+          <span class="selection-frame">
+            <i class="sel-corner tl" aria-hidden="true"></i>
+            <i class="sel-corner tr" aria-hidden="true"></i>
+            <i class="sel-corner bl" aria-hidden="true"></i>
+            <i class="sel-corner br" aria-hidden="true"></i>
+            <span>{c.hero.titleSelection}</span>
+            <span class="selection-tag">{c.hero.titleTag}</span>
+          </span>
+          {c.hero.titleEnd && <span class="hero-end">{c.hero.titleEnd}</span>}
+        </span>
+      </h1>
+
+      <p class="hero-lead reveal" style="--stagger:80ms">{c.hero.subtitle}</p>
+
+      <div class="hero-actions reveal" style="--stagger:160ms">
+        <a href="#paths" data-open-path="desktop" class="btn btn-primary btn-lg">
+          <Monitor size={16} aria-hidden="true" />
+          <span>{c.hero.ctaDesktop}</span>
+        </a>
+        <a href="#paths" data-open-path="cli" class="btn btn-secondary btn-lg">
+          <Terminal size={16} aria-hidden="true" />
+          <span>{c.hero.ctaCli}</span>
+        </a>
+      </div>
+
+      <p class="hero-note reveal" style="--stagger:220ms">{c.hero.providersNote}</p>
+    </div>
+
+    <div class="hero-stage reveal" style="--stagger:120ms">
+      <div class="hero-frame">
+        {c.hero.dockModes.map((mode, idx) => (
+          <video
+            class:list={["hero-video", idx === 0 && "is-active"]}
+            data-hero-video={mode.id}
+            src={modeMedia[mode.id].mp4}
+            poster={modeMedia[mode.id].poster}
+            muted
+            loop
+            playsinline
+            preload={idx === 0 ? "metadata" : "none"}
+            aria-hidden={idx !== 0}
+          />
+        ))}
+      </div>
+
+      <div class="hero-dock-wrap">
+        <div class="studio-dock" role="tablist" aria-label={c.hero.dockLabel} data-indicator-group>
+          <span class="sliding-pill" data-indicator aria-hidden="true"></span>
+          {c.hero.dockModes.map((mode, idx) => (
+            <button
+              type="button"
+              role="tab"
+              class:list={["dock-tab", idx === 0 && "is-active"]}
+              aria-selected={idx === 0 ? "true" : "false"}
+              data-hero-mode={mode.id}
+            >
+              {mode.id === "stream" && <Sparkles size={14} aria-hidden="true" />}
+              {mode.id === "select" && <MousePointer2 size={14} aria-hidden="true" />}
+              {mode.id === "compare" && <Terminal size={14} aria-hidden="true" />}
+              {mode.id === "overview" && <Eye size={14} aria-hidden="true" />}
+              <span>{mode.label}</span>
+            </button>
+          ))}
+          <span class="dock-sep" aria-hidden="true"></span>
+          <button
+            type="button"
+            class="dock-play-btn"
+            data-hero-play-toggle
+            aria-label={c.hero.pauseLabel}
+            data-label-play={c.hero.playLabel}
+            data-label-pause={c.hero.pauseLabel}
+            data-state="playing"
+          >
+            <span class="icon-swap" aria-hidden="true">
+              <Pause class="icon-a" size={14} />
+              <Play class="icon-b" size={14} />
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
