@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/sirkyomi/duka/releases/latest"><strong>Download for Windows (v0.8.0)</strong></a> ·
-  <a href="https://duka.regbr.de/">Live Website (DE)</a> / <a href="https://duka.regbr.de/en/">EN</a> ·
+  <a href="https://duka.regbr.de/en/">Live Website</a> (<a href="https://duka.regbr.de/">DE</a>) ·
   <a href="#option-2--cli--agent-skill-no-app-required">Install CLI Skill</a> ·
   <a href="apps/desktop/README.md">Desktop Guide</a>
 </p>
@@ -45,7 +45,7 @@ Both designs below came from the same fleet dispatch brief — one generated dir
 </table>
 
 <p align="center">
-  <a href="https://duka.regbr.de/#compare"><strong>Try the interactive slider on duka.regbr.de →</strong></a>
+  <a href="https://duka.regbr.de/en/#compare"><strong>Try the interactive slider on duka.regbr.de →</strong></a>
 </p>
 
 ---
@@ -122,7 +122,7 @@ Then open your project and run:
 | [`skills/duka/SKILL.md`](skills/duka/SKILL.md) | Agent skill definition and v4 anti-slop craft workflow |
 | [`skills/duka/references/engine.md`](skills/duka/references/engine.md) | Engine CLI commands for editing, reviewing, approving, and exporting |
 | [`design-system/tokens.css`](design-system/tokens.css) | Shared design tokens unifying Desktop, website, and offline `overview.html` |
-| [`website/README.md`](website/README.md) | Static Astro site deployed to [duka.regbr.de](https://duka.regbr.de/) |
+| [`website/README.md`](website/README.md) | Static Astro site deployed to [duka.regbr.de/en/](https://duka.regbr.de/en/) |
 | [`docs/desktop-roadmap.md`](docs/desktop-roadmap.md) | Acceptance status, platform notes, and desktop roadmap |
 
 ---

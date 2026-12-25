@@ -1,8 +1,8 @@
 # Duka Studio Website
 
 <p>
-  <a href="https://duka.regbr.de/"><strong>duka.regbr.de (DE)</strong></a> ·
-  <a href="https://duka.regbr.de/en/"><strong>duka.regbr.de/en/ (EN)</strong></a>
+  <a href="https://duka.regbr.de/en/"><strong>duka.regbr.de/en/ (EN)</strong></a> ·
+  <a href="https://duka.regbr.de/"><strong>duka.regbr.de (DE)</strong></a>
 </p>
 
 <table>
