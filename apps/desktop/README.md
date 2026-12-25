@@ -1,4 +1,52 @@
-# Duka Desktop · developer preview
+<p align="center">
+  <img src="../../design-system/mark.svg" width="40" height="40" alt="Duka mark">
+</p>
+
+<h1 align="center">Duka Desktop</h1>
+
+<p align="center">
+  <strong>v0.8.0 · EN / DE UI · Windows, macOS &amp; Linux</strong><br>
+  Native Tauri desktop studio for local UI design with bundled engine, skill, and offline fonts.
+</p>
+
+<p align="center">
+  <a href="https://github.com/sirkyomi/duka/releases/latest"><strong>Download Windows Installer (v0.8.0)</strong></a> ·
+  <a href="https://duka.regbr.de/">Website</a> ·
+  <a href="../../docs/desktop-roadmap.md">Roadmap</a> ·
+  <a href="#development">Build from Source</a>
+</p>
+
+<table>
+  <tr>
+    <th align="center">Live Canvas Streaming</th>
+    <th align="center">Inspector, Slider Compare &amp; Export</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="../../website/public/media/en/desktop-live-stream-poster.webp">
+        <img src="../../website/public/media/en/desktop-live-stream.gif" width="430" alt="Live canvas streaming inside Duka Desktop">
+      </picture>
+    </td>
+    <td align="center">
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="../../website/public/media/en/desktop-inspect-compare-poster.webp">
+        <img src="../../website/public/media/en/desktop-inspect-compare.gif" width="430" alt="Inspector, version slider comparison, and export in Duka Desktop">
+      </picture>
+    </td>
+  </tr>
+</table>
+
+## Supported agents
+
+| Agent | Default mode (subscription) | Isolated API-key mode |
+| :--- | :--- | :--- |
+| **Codex** | Local `codex` CLI &amp; browser login (`codex login`) | Explicit key / `DUKA_CODEX` |
+| **Claude Code** | Local `claude` login (`--safe-mode`, zero tools) | `ANTHROPIC_API_KEY` (`--bare` disposable profile) |
+| **OpenCode** | Local OpenCode profile over ACP (deny-all tools) | `OPENCODE_API_KEY` or `DUKA_OPENCODE_ISOLATED=1` |
+| **Google Antigravity** | Local `agy` / `antigravity` ACP (`--sandbox`) | `GEMINI_API_KEY` (disposable `duka-google` profile) |
+
+## Workspace & Editing
 
 The desktop app opens local project folders. Use **Neues Projekt** to initialize a folder without a .duka directory. Use **Projekt öffnen** to choose the parent of an existing .duka directory. Select a screen by its title. Click the preview or choose a layer to reference it in the prompt. Click an inline reference to remove it. Enter sends, Shift+Enter adds a line. Each successful edit produces a new engine revision.
 
