@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod canvas_browser;
 mod recent;
 use serde_json::{json, Value};
 use std::{
@@ -155,7 +156,14 @@ fn run(
     } else {
         action.as_str()
     };
-    let request = json!({"action":host_action,"source":recovery.as_ref(),"exportPath":export_path,"data":data,"folder":selected,"shared":shared});
+    let browser_bridge = if action == "generate" {
+        canvas_browser::ensure_bridge_started(&app)
+            .ok()
+            .map(|(port, token)| json!({ "port": port, "token": token }))
+    } else {
+        None
+    };
+    let request = json!({"action":host_action,"source":recovery.as_ref(),"exportPath":export_path,"data":data,"folder":selected,"shared":shared,"browserBridge":browser_bridge});
     let mut slot = state.running.lock().unwrap();
     writeln!(input, "{request}").map_err(|e| e.to_string())?;
     *slot = Some(input);
@@ -258,11 +266,29 @@ fn main() {
             .expect("Duka self-test");
         std::process::exit(status.code().unwrap_or(1));
     }
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .manage(Workspace::default())
-        .invoke_handler(tauri::generate_handler![request, cancel, stamp])
-        .run(context)
+        .manage(canvas_browser::CanvasBrowserState::default())
+        .invoke_handler(tauri::generate_handler![
+            request,
+            cancel,
+            stamp,
+            canvas_browser::canvas_browser_subscribe,
+            canvas_browser::canvas_browser_create,
+            canvas_browser::canvas_browser_sync,
+            canvas_browser::canvas_browser_navigate,
+            canvas_browser::canvas_browser_nav_action,
+            canvas_browser::canvas_browser_capture,
+            canvas_browser::canvas_browser_close,
+            canvas_browser::canvas_browser_close_all
+        ])
+        .build(context)
         .expect("Duka konnte nicht starten");
+    app.run(|app_handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            canvas_browser::close_all_browsers(app_handle);
+        }
+    });
 }
 
 #[cfg(test)]

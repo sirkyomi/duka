@@ -10,13 +10,16 @@ type Props = {
   scale: number;
   offset?: { x: number; y: number };
   embedded?: boolean;
+  hideCaption?: boolean;
+  cursorColor?: string;
+  agentLabel?: string;
   provider: string;
   modelName?: string;
   phase: AgentPhase;
   statusLabel: string;
 };
 
-function shortAgentName(provider: string, modelName?: string): string {
+export function shortAgentName(provider: string, modelName?: string): string {
   if (provider === "Claude Code") return "Claude";
   if (provider === "Google") return "Gemini";
   if (provider === "Codex") return "Codex";
@@ -34,6 +37,9 @@ export function LiveCanvas({
   scale,
   offset = { x: 0, y: 0 },
   embedded = false,
+  hideCaption = false,
+  cursorColor = "#a73120",
+  agentLabel,
   provider,
   modelName,
   phase,
@@ -152,7 +158,7 @@ export function LiveCanvas({
       ? state.highlights[state.highlights.length - 1].key
       : -1;
 
-  const agentName = shortAgentName(provider, modelName);
+  const agentName = agentLabel ?? shortAgentName(provider, modelName);
   const cursorPaused = phase === "reviewing" || phase === "rendering";
 
   const artStyle = (
@@ -164,6 +170,7 @@ export function LiveCanvas({
           transformOrigin: "0 0",
           "--art-scale": String(scale),
           "--inv-scale": String(invScale),
+          "--cursor-color": cursorColor,
         }
       : {
           width,
@@ -171,32 +178,41 @@ export function LiveCanvas({
           transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
           "--art-scale": String(scale),
           "--inv-scale": String(invScale),
+          "--cursor-color": cursorColor,
         }
   ) as unknown as CSSProperties;
 
+  const fallbackSrc = state.committedFallback
+    ? state.committedFallback.svg
+      ? "data:image/svg+xml;base64," + state.committedFallback.svg
+      : "data:image/png;base64," + state.committedFallback.png
+    : null;
+
   const content = (
     <div className="art live-art" style={artStyle}>
-      <div className="caption live-caption">
-        <span className="live-caption-name">
-          <Monitor />
-          {state.screenName || t("live.defaultScreen")}
-        </span>
-        <span className="stream-live-pill">
-          <span className="agent-pulse" aria-hidden="true" />
-          <span>{pillLabel}</span>
-        </span>
-        <span>
-          {width} × {height}
-        </span>
-      </div>
+      {!hideCaption && (
+        <div className="caption live-caption">
+          <span className="live-caption-name">
+            <Monitor />
+            {state.screenName || t("live.defaultScreen")}
+          </span>
+          <span className="stream-live-pill">
+            <span className="agent-pulse" aria-hidden="true" />
+            <span>{pillLabel}</span>
+          </span>
+          <span>
+            {width} × {height}
+          </span>
+        </div>
+      )}
 
       {hasLiveFrame ? (
         <canvas ref={canvasRef} className="stream-canvas" />
       ) : (
-        state.committedFallback && (
+        fallbackSrc && (
           <img
             draggable={false}
-            src={"data:image/png;base64," + state.committedFallback.png}
+            src={fallbackSrc}
             alt={state.screenName || "Screen"}
           />
         )
@@ -248,7 +264,7 @@ export function LiveCanvas({
           >
             <path
               d="M3.2 2.2L16.8 9.2L10.2 11.1L7.8 17.6L3.2 2.2Z"
-              fill="#a73120"
+              fill={cursorColor}
               stroke="#ffffff"
               strokeWidth="1.5"
               strokeLinejoin="round"
@@ -257,6 +273,11 @@ export function LiveCanvas({
           <div
             className={`agent-cursor-tag${state.cursor.flipLeft ? " flip-left" : ""}`}
           >
+            <span
+              className="agent-cursor-dot"
+              style={{ background: cursorColor }}
+              aria-hidden="true"
+            />
             <strong>{agentName}</strong>
             {state.cursor.label && (
               <>

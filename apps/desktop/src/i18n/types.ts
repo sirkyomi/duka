@@ -118,6 +118,9 @@ export interface TranslationCatalog {
   "settings.general.languageAria": string;
   "settings.language.systemOption": string;
   "settings.general.export": string;
+  "settings.general.agent": string;
+  "settings.general.fullAccessTitle": string;
+  "settings.general.fullAccessDesc": string;
   "settings.general.adaptiveTitle": string;
   "settings.general.adaptiveDesc": string;
   "settings.general.shortcuts": string;
@@ -255,6 +258,7 @@ export interface TranslationCatalog {
   "chat.starter2": string;
   "chat.starter3": string;
   "chat.phase.preparing": string;
+  "chat.phase.browsing": string;
   "chat.phase.thinking": string;
   "chat.phase.generating": string;
   "chat.phase.rendering": string;
@@ -472,11 +476,73 @@ export interface TranslationCatalog {
   "busy.loadingProject": string;
   "busy.checkingImages": string;
   "busy.preparingExport": string;
+  "busy.applyingVariant": string;
   "toast.savedAs": string;
   "toast.systemReadyGlobal": string;
   "toast.systemReady": string;
   "toast.closeNotice": string;
   "toast.closeError": string;
+
+  // Variants
+  "variants.title": string;
+  "variants.triggerAria": string;
+  "variants.toggleAria": string;
+  "variants.countAria": string;
+  "variants.hintSingle": string;
+  "variants.hintMulti": string;
+  "variants.label": string;
+  "variants.shortLabel": string;
+  "variants.compareTitle": string;
+  "variants.generatingHeader": string;
+  "variants.readyCount": string;
+  "variants.readyPartial": string;
+  "variants.adopt": string;
+  "variants.adoptNumber": string;
+  "variants.adopting": string;
+  "variants.discard": string;
+  "variants.focusCanvas": string;
+  "variants.leftVariant": string;
+  "variants.rightVariant": string;
+  "variants.swapVariants": string;
+  "variants.hideVariant": string;
+  "variants.addVariant": string;
+  "variants.minTwoVariants": string;
+  "variants.failedBadge": string;
+  "variants.statusThinking": string;
+  "variants.statusGenerating": string;
+  "variants.statusRendering": string;
+  "variants.statusReviewing": string;
+  "variants.original": string;
+  "variants.keepOriginal": string;
+  "variants.keepOriginalLong": string;
+  "variants.hideOriginal": string;
+  "variants.addOriginal": string;
+
+  "browser.title": string;
+  "browser.agentActive": string;
+  "browser.addScreen": string;
+  "browser.closeScreen": string;
+  "browser.presetsAria": string;
+  "browser.focus100": string;
+  "browser.referencePrompt": string;
+  "browser.clickToInteract": string;
+  "browser.open": string;
+  "browser.close": string;
+  "browser.shutdown": string;
+  "browser.back": string;
+  "browser.forward": string;
+  "browser.reload": string;
+  "browser.urlPlaceholder": string;
+  "browser.emptyTitle": string;
+  "browser.emptyDesc": string;
+  "browser.unavailableTitle": string;
+  "browser.unavailableDesc": string;
+  "browser.assetsTitle": string;
+  "browser.assetsEmpty": string;
+  "browser.insertAssetTitle": string;
+  "browser.assetKindLogo": string;
+  "browser.assetKindIcon": string;
+  "browser.assetKindImage": string;
 
   // Host status translations
   "host.preparingContext": string;
@@ -485,6 +551,7 @@ export interface TranslationCatalog {
   "host.renderingDraft": string;
   "host.renderingVersion": string;
   "host.reviewingVersion": string;
+  "host.creatingVariants": string;
   "host.providerCreating": string;
   "host.providerThinking": string;
   "host.providerChecking": string;
@@ -493,6 +560,9 @@ export interface TranslationCatalog {
   "host.installingGlobalSkill": string;
   "host.downloadingCodex": string;
   "host.cancelled": string;
+  "host.browsing": string;
+  "host.browserSearching": string;
+  "host.browserOpening": string;
 }
 
 export type TranslationKey = keyof TranslationCatalog;

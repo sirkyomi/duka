@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  AlertTriangle,
   Check,
   ChevronDown,
   ChevronRight,
+  Columns2,
   Layers,
   Loader2,
   MessageSquare,
@@ -12,11 +14,17 @@ import {
   PictureInPicture2,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   X,
 } from "lucide-react";
 import type { Box } from "./Inspector";
+import {
+  VARIANT_AGENT_COLORS,
+  type VariantProgressItem,
+  type VariantSessionState,
+} from "./canvasLayout";
 import { useI18n, type TranslationKey } from "./i18n";
 import { ModelIcon, resolveProvider } from "./ProviderIcons";
 
@@ -34,6 +42,7 @@ export type HistoryEntry = {
 
 export type AgentPhase =
   | "preparing"
+  | "browsing"
   | "thinking"
   | "generating"
   | "rendering"
@@ -50,6 +59,8 @@ export type LiveTurn = {
   thinking: string;
   opsCount: number;
   version?: number;
+  variantCount?: number;
+  variantProgress?: VariantProgressItem[];
 };
 
 export type TurnDetail = {
@@ -104,6 +115,12 @@ type Props = {
   liveTurn: LiveTurn | null;
   failedTurn: FailedTurn | null;
   turnDetails: Map<number, TurnDetail>;
+  pendingVariants?: VariantSessionState | null;
+  applyingVariantId?: string | null;
+  onFocusVariants?: () => void;
+  onSetVariantCompareMode?: (mode: "side-by-side" | "slider") => void;
+  onAdoptVariant?: (variantId: string) => void;
+  onDiscardVariants?: () => void;
   busy: boolean;
   onClearHistory: () => void;
   onSelectScreen: (screenId: string) => void;
@@ -207,6 +224,7 @@ function saveChatRect(rect: ChatRect) {
 
 const phaseOrder: AgentPhase[] = [
   "preparing",
+  "browsing",
   "thinking",
   "generating",
   "rendering",
@@ -215,6 +233,7 @@ const phaseOrder: AgentPhase[] = [
 
 const phaseLabels: { key: AgentPhase; labelKey: TranslationKey }[] = [
   { key: "preparing", labelKey: "chat.phase.preparing" },
+  { key: "browsing", labelKey: "chat.phase.browsing" },
   { key: "thinking", labelKey: "chat.phase.thinking" },
   { key: "generating", labelKey: "chat.phase.generating" },
   { key: "rendering", labelKey: "chat.phase.rendering" },
@@ -340,6 +359,12 @@ export function ChatPanel({
   liveTurn,
   failedTurn,
   turnDetails,
+  pendingVariants,
+  applyingVariantId,
+  onFocusVariants,
+  onSetVariantCompareMode,
+  onAdoptVariant,
+  onDiscardVariants,
   busy,
   onClearHistory,
   onSelectScreen,
@@ -614,6 +639,9 @@ export function ChatPanel({
     liveTurn?.phase,
     liveTurn?.opsCount,
     liveTurn?.thinking.length,
+    liveTurn?.variantProgress,
+    pendingVariants?.batchId,
+    pendingVariants?.status,
     failedTurn,
   ]);
 
@@ -960,7 +988,10 @@ export function ChatPanel({
           </div>
         )}
 
-        {chronological.length === 0 && !liveTurn && !failedTurn && (
+        {chronological.length === 0 &&
+          !liveTurn &&
+          !failedTurn &&
+          !pendingVariants && (
           <div className="chat-empty">
             <Sparkles />
             <b>{t("chat.emptyTitle")}</b>
@@ -1062,6 +1093,140 @@ export function ChatPanel({
           );
         })}
 
+        {!liveTurn &&
+          pendingVariants?.status === "ready" &&
+          pendingVariants.variants.length > 0 && (
+            <article className="chat-turn variants-pending">
+              <div className="chat-msg user">
+                <div className="chat-bubble">
+                  {pendingVariants.images.length > 0 && (
+                    <div className="chat-thumbs">
+                      {pendingVariants.images.map((src, idx) => (
+                        <img
+                          key={idx}
+                          src={src}
+                          alt={t("chat.referenceAlt", { index: idx + 1 })}
+                        />
+                      ))}
+                    </div>
+                  )}
+                  {renderPrompt(pendingVariants.prompt)}
+                </div>
+              </div>
+              <div className="chat-msg assistant">
+                <div className="chat-meta">
+                  <ModelIcon
+                    provider={resolveProvider(pendingVariants.provider)}
+                    modelName={pendingVariants.modelName}
+                  />
+                  <b>{pendingVariants.provider}</b>
+                  {pendingVariants.modelName && (
+                    <span className="chat-model-tag">
+                      {pendingVariants.modelName.replace(/^OpenCode \/ /, "")}
+                    </span>
+                  )}
+                </div>
+                <div className="chat-variants-card">
+                  <div className="chat-variants-head">
+                    <Sparkles className="chat-variants-icon" />
+                    <span>
+                      {pendingVariants.failedCount > 0
+                        ? t("variants.readyPartial", {
+                            ready: pendingVariants.variants.length,
+                            total: pendingVariants.requestedCount,
+                          })
+                        : t("variants.readyCount", {
+                            count: pendingVariants.variants.length,
+                          })}
+                    </span>
+                    <div className="spacer" />
+                    {onDiscardVariants && (
+                      <button
+                        type="button"
+                        className="chat-variant-link-btn is-muted"
+                        disabled={Boolean(applyingVariantId)}
+                        onClick={onDiscardVariants}
+                      >
+                        {t("variants.discard")}
+                      </button>
+                    )}
+                  </div>
+                  <div className="chat-variants-controls">
+                    <div className="compare-mode-toggle" role="tablist">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={
+                          pendingVariants.compareMode === "side-by-side"
+                        }
+                        onClick={() =>
+                          onSetVariantCompareMode?.("side-by-side")
+                        }
+                      >
+                        <Columns2 />
+                        <span>{t("compare.sideBySideShort")}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={pendingVariants.compareMode === "slider"}
+                        disabled={
+                          (pendingVariants.originalPreview ? 1 : 0) +
+                            pendingVariants.variants.length <
+                          2
+                        }
+                        onClick={() => onSetVariantCompareMode?.("slider")}
+                      >
+                        <SlidersHorizontal />
+                        <span>{t("compare.sliderShort")}</span>
+                      </button>
+                    </div>
+                    <div className="spacer" />
+                    {onFocusVariants && (
+                      <button
+                        type="button"
+                        className="chat-variant-link-btn"
+                        onClick={onFocusVariants}
+                      >
+                        {t("variants.focusCanvas")}
+                      </button>
+                    )}
+                  </div>
+                  <ul className="chat-variants-list">
+                    {pendingVariants.variants.map((v) => {
+                      const isApplying = applyingVariantId === v.id;
+                      return (
+                        <li key={v.id} className="chat-variant-row">
+                          <div className="chat-variant-row-info">
+                            <b>{t("variants.label", { index: v.index })}</b>
+                            {v.note && <span>{v.note}</span>}
+                          </div>
+                          <button
+                            type="button"
+                            className="variant-adopt-btn"
+                            disabled={Boolean(applyingVariantId)}
+                            onClick={() => onAdoptVariant?.(v.id)}
+                          >
+                            {isApplying ? (
+                              <Loader2 className="spin" />
+                            ) : (
+                              <Check />
+                            )}
+                            <span>
+                              {isApplying
+                                ? t("variants.adopting")
+                                : t("variants.adopt")}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
+            </article>
+          )}
+
         {liveTurn && (
           <article className="chat-turn live">
             <div className="chat-msg user">
@@ -1102,53 +1267,115 @@ export function ChatPanel({
                   <span>{liveTurn.statusLabel}</span>
                 </div>
 
-                <ol className="agent-steps">
-                  {phaseLabels.map((step, idx) => {
-                    const state =
-                      idx < activePhaseIndex
-                        ? "done"
-                        : idx === activePhaseIndex
-                          ? "active"
-                          : "pending";
-                    return (
-                      <li key={step.key} className={`step-${state}`}>
-                        <span className="step-icon" aria-hidden="true">
-                          {state === "done" ? (
-                            <Check />
-                          ) : state === "active" ? (
-                            <Loader2 className="spin" />
-                          ) : (
-                            <span className="step-dot" />
-                          )}
-                        </span>
-                        <span>
-                          {t(step.labelKey)}
-                          {step.key === "generating" && liveTurn.opsCount > 0 && (
-                            <small>
-                              {" "}
-                              ·{" "}
-                              {liveTurn.opsCount === 1
-                                ? t("chat.changeOne")
-                                : t("chat.changeMany", {
-                                    count: liveTurn.opsCount,
-                                  })}
-                            </small>
-                          )}
-                          {step.key === "reviewing" &&
-                            liveTurn.version !== undefined && (
+                {liveTurn.variantProgress &&
+                liveTurn.variantProgress.length > 0 ? (
+                  <ol className="agent-steps variant-progress-list">
+                    {liveTurn.variantProgress.map((item) => {
+                      const state =
+                        item.phase === "done"
+                          ? "done"
+                          : item.phase === "error"
+                            ? "error"
+                            : "active";
+                      return (
+                        <li key={item.index} className="variant-progress-row">
+                          <span
+                            className="variant-color-dot"
+                            style={{
+                              background:
+                                VARIANT_AGENT_COLORS[
+                                  (item.index - 1) % VARIANT_AGENT_COLORS.length
+                                ],
+                            }}
+                            aria-hidden="true"
+                          />
+                          <b>{t("variants.label", { index: item.index })}</b>
+                          <span className="variant-progress-status">
+                            {item.phase === "done" ? (
+                              <span className="is-done">
+                                <Check />
+                                {t("common.ready")}
+                              </span>
+                            ) : item.phase === "error" ? (
+                              <span className="is-error">
+                                <AlertTriangle />
+                                {t("variants.failedBadge")}
+                              </span>
+                            ) : item.opsCount > 0 ? (
+                              <>
+                                <Loader2 className="spin" />
+                                {item.opsCount === 1
+                                  ? t("chat.changeOne")
+                                  : t("chat.changeMany", {
+                                      count: item.opsCount,
+                                    })}
+                              </>
+                            ) : (
+                              <>
+                                <Loader2 className="spin" />
+                                {item.phase === "rendering"
+                                  ? t("variants.statusRendering")
+                                  : item.phase === "reviewing"
+                                    ? t("variants.statusReviewing")
+                                    : item.phase === "generating"
+                                      ? t("variants.statusGenerating")
+                                      : t("variants.statusThinking")}
+                              </>
+                            )}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                ) : (
+                  <ol className="agent-steps">
+                    {phaseLabels.map((step, idx) => {
+                      const state =
+                        idx < activePhaseIndex
+                          ? "done"
+                          : idx === activePhaseIndex
+                            ? "active"
+                            : "pending";
+                      return (
+                        <li key={step.key} className={`step-${state}`}>
+                          <span className="step-icon" aria-hidden="true">
+                            {state === "done" ? (
+                              <Check />
+                            ) : state === "active" ? (
+                              <Loader2 className="spin" />
+                            ) : (
+                              <span className="step-dot" />
+                            )}
+                          </span>
+                          <span>
+                            {t(step.labelKey)}
+                            {step.key === "generating" && liveTurn.opsCount > 0 && (
                               <small>
                                 {" "}
                                 ·{" "}
-                                {t("common.version", {
-                                  version: liveTurn.version,
-                                })}
+                                {liveTurn.opsCount === 1
+                                  ? t("chat.changeOne")
+                                  : t("chat.changeMany", {
+                                      count: liveTurn.opsCount,
+                                    })}
                               </small>
                             )}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ol>
+                            {step.key === "reviewing" &&
+                              liveTurn.version !== undefined && (
+                                <small>
+                                  {" "}
+                                  ·{" "}
+                                  {t("common.version", {
+                                    version: liveTurn.version,
+                                  })}
+                                </small>
+                              )}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )}
 
                 {liveTurn.thinking && (
                   <ThoughtAccordion

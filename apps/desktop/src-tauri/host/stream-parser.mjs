@@ -6,12 +6,58 @@ export const ALLOWED_STREAM_OPS = new Set([
   "set_auto_layout",
 ]);
 
-const VALID_INTENTS = new Set(["edit", "new", "variant", "ask"]);
+const VALID_INTENTS = new Set(["edit", "new", "variant", "ask", "browse"]);
 
-export function isAllowedStreamOp(op) {
+export function extractJsonObject(raw) {
+  if (typeof raw !== "string") throw Error("Ungültige JSON-Antwort.");
+  const trimmed = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "");
+  try {
+    return JSON.parse(trimmed);
+  } catch {}
+  // Fallback: scan for the last balanced top-level JSON object in prose/tool commentary.
+  let inStr = false;
+  let esc = false;
+  let depth = 0;
+  let start = -1;
+  let lastValid = null;
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === "\\") esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') {
+      inStr = true;
+    } else if (ch === "{") {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (ch === "}" && depth > 0) {
+      depth--;
+      if (depth === 0 && start >= 0) {
+        const candidate = trimmed.slice(start, i + 1);
+        try {
+          const parsed = JSON.parse(candidate);
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            lastValid = parsed;
+          }
+        } catch {}
+        start = -1;
+      }
+    }
+  }
+  if (lastValid !== null) return lastValid;
+  throw Error("Ungültige JSON-Antwort.");
+}
+
+export function isAllowedStreamOp(op, { allowEmbedFile = false } = {}) {
   if (!op || typeof op !== "object" || Array.isArray(op)) return false;
   if (!ALLOWED_STREAM_OPS.has(op.op)) return false;
-  if ("embedFile" in op) return false;
+  if (!allowEmbedFile && "embedFile" in op) return false;
   if (op.op === "insert") {
     return (
       typeof op.parentId === "string" &&
@@ -38,6 +84,7 @@ export function createOperationStreamParser({
   onNote,
   onOperation,
   maxOps = 500,
+  allowEmbedFile = false,
 } = {}) {
   let started = false;
   let finished = false;
@@ -149,7 +196,7 @@ export function createOperationStreamParser({
             if (opCount < maxOps) {
               try {
                 const parsed = JSON.parse(rawObj);
-                if (isAllowedStreamOp(parsed)) {
+                if (isAllowedStreamOp(parsed, { allowEmbedFile })) {
                   opCount++;
                   onOperation?.(parsed, opCount);
                 }

@@ -857,3 +857,178 @@ test("skill version detection picks up newer global skill, avoids downgrades, an
   assert.equal(upgraded.skill.globalRelation, "current");
   assert.equal(upgraded.skill.globalUpToDate, true);
 });
+
+test("multi-variant generation isolates sandboxes, supports partial failure, applyVariant and discardVariants", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "duka variants "));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const folder = join(root, "project");
+  const shared = join(root, "shared");
+  mkdirSync(folder);
+  const controller = new AbortController();
+  const ask = (action, data = {}, generate, onProgress = () => {}) =>
+    dispatch(
+      { action, data, shared, folder },
+      seed,
+      onProgress,
+      controller.signal,
+      { generate },
+    );
+
+  const created = await ask("create");
+  await assert.rejects(
+    ask("generate", { id: created.id, revision: 0, prompt: "Test", variantCount: 0 }),
+    /1 und 5/,
+  );
+  await assert.rejects(
+    ask("generate", { id: created.id, revision: 0, prompt: "Test", variantCount: 6 }),
+    /1 und 5/,
+  );
+
+  // 3 variants on an empty project must leave .duka untouched until adopted.
+  const events = [];
+  const gen = await ask(
+    "generate",
+    { id: created.id, revision: 0, prompt: "Startseite", variantCount: 3, maxRounds: 1 },
+    async ({ prompt }) => {
+      const match = /candidate option (\d+) of 3/.exec(prompt);
+      const opt = Number(match?.[1] ?? 1);
+      const ops = sample.operations.map((op) =>
+        op.op === "update" || (op.op === "insert" && op.node?.id === "title")
+          ? {
+              ...op,
+              node: op.node ? { ...op.node, content: `Variante ${opt}` } : undefined,
+            }
+          : op,
+      );
+      return {
+        intent: "new",
+        note: `Entwurf Option ${opt}`,
+        operations: ops,
+      };
+    },
+    (msg) => events.push(msg),
+  );
+
+  const parsed = events
+    .filter((m) => typeof m === "string" && m.startsWith("\u001e"))
+    .map((m) => JSON.parse(m.slice(1)));
+  assert.ok(
+    parsed.some(
+      (e) =>
+        e.type === "variant_start" && e.count === 3 && e.document === null,
+    ),
+  );
+  assert.ok(
+    parsed.filter((e) => e.type === "variant_update" && e.phase === "done")
+      .length === 3,
+  );
+  assert.ok(gen.variantsResult);
+  assert.equal(gen.variantsResult.variants.length, 3);
+  assert.equal(gen.variantsResult.failedCount, 0);
+  for (const v of gen.variantsResult.variants) {
+    assert.match(v.png, /^iVBOR/);
+    assert.ok(v.svg && typeof v.svg === "string");
+  }
+
+  // Real project must still be empty at revision 0.
+  const beforeApply = await ask("open");
+  assert.equal(beforeApply.revision, 0);
+  assert.equal(beforeApply.screens.length, 0);
+
+  // Adopt variant 2 only.
+  const v2 = gen.variantsResult.variants.find((v) => v.index === 2);
+  const applied = await ask("applyVariant", {
+    id: created.id,
+    revision: 0,
+    batchId: gen.variantsResult.batchId,
+    variantId: v2.id,
+  });
+  assert.equal(applied.revision, 1);
+  assert.equal(applied.screens.length, 1);
+  assert.equal(applied.preview.version, 1);
+  assert.equal(applied.preview.png, v2.png);
+  assert.equal(applied.history.length, 1);
+  assert.equal(applied.history[0].note, "Entwurf Option 2");
+  // Staged batch file should be removed after applying.
+  assert.equal(
+    existsSync(join(shared, "variants", gen.variantsResult.batchId + ".json")),
+    false,
+  );
+
+  // Partial failure (2 variants, 1 fails, 1 succeeds) on existing screen.
+  // Also verifies clone document in variant_start and variant_stream_op forwarding.
+  const partialEvents = [];
+  const partial = await ask(
+    "generate",
+    {
+      id: applied.id,
+      revision: 1,
+      prompt: "Titel ändern",
+      variantCount: 2,
+      maxRounds: 1,
+    },
+    async ({ prompt }, onProgress) => {
+      const match = /candidate option (\d+) of 2/.exec(prompt);
+      const opt = Number(match?.[1] ?? 1);
+      if (opt === 1) throw Error("Simulierter Fehler");
+      const op = {
+        op: "update",
+        nodeId: "title",
+        patch: { content: "Neue Überschrift" },
+      };
+      onProgress("\u001e" + JSON.stringify({ type: "stream_op", op, count: 1 }));
+      return {
+        intent: "edit",
+        note: "Titel angepasst",
+        operations: [op],
+      };
+    },
+    (msg) => partialEvents.push(msg),
+  );
+  const partialParsed = partialEvents
+    .filter((m) => typeof m === "string" && m.startsWith("\u001e"))
+    .map((m) => JSON.parse(m.slice(1)));
+  assert.ok(
+    partialParsed.some(
+      (e) =>
+        e.type === "variant_start" &&
+        e.count === 2 &&
+        e.document !== null &&
+        typeof e.document === "object",
+    ),
+  );
+  assert.ok(
+    partialParsed.some(
+      (e) => e.type === "variant_stream_op" && e.index === 2 && e.op?.nodeId === "title",
+    ),
+  );
+  assert.equal(partial.variantsResult.variants.length, 1);
+  assert.equal(partial.variantsResult.failedCount, 1);
+  const partialBatchPath = join(
+    shared,
+    "variants",
+    partial.variantsResult.batchId + ".json",
+  );
+  assert.ok(existsSync(partialBatchPath));
+
+  // Stale revision rejection in applyVariant.
+  await assert.rejects(
+    ask("applyVariant", {
+      id: applied.id,
+      revision: 0,
+      batchId: partial.variantsResult.batchId,
+      variantId: partial.variantsResult.variants[0].id,
+    }),
+    /aktuell/,
+  );
+
+  // discardVariants deletes staged batch without modifying project.
+  assert.equal(
+    await ask("discardVariants", { batchId: partial.variantsResult.batchId }),
+    true,
+  );
+  assert.equal(existsSync(partialBatchPath), false);
+  const afterDiscard = await ask("open");
+  assert.equal(afterDiscard.revision, 1);
+  assert.equal(afterDiscard.preview.version, 1);
+});

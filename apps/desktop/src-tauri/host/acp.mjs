@@ -5,7 +5,10 @@ import { join, isAbsolute } from "node:path";
 import { createInterface } from "node:readline";
 import { prepareImages } from "./codex.mjs";
 import { findOnPath, killProcessTree, profileEnv, spawnSpec } from "./cli.mjs";
-import { createOperationStreamParser } from "./stream-parser.mjs";
+import {
+  createOperationStreamParser,
+  extractJsonObject,
+} from "./stream-parser.mjs";
 
 // A single ACP process owns one disposable session. It never receives a project path.
 const emitEvent = (progress, event) => progress("\u001e" + JSON.stringify(event));
@@ -15,12 +18,15 @@ export async function session(adapter, input, progress, signal) {
   if (binary && !isAbsolute(binary))
     throw Error("Absoluten " + name + "-Pfad angeben.");
   signal.throwIfAborted();
+  const fullAccess = input?.fullAccess === true;
   const cwd = realpathSync(mkdtempSync(join(tmpdir(), "duka-acp-")));
+  const sessionCwd =
+    fullAccess && input?.projectFolder ? input.projectFolder : cwd;
   const isolated =
     typeof adapter.isolateProfile === "function"
-      ? adapter.isolateProfile()
+      ? adapter.isolateProfile(input)
       : adapter.isolateProfile !== false;
-  const extra = adapter.environment(cwd);
+  const extra = adapter.environment(cwd, input);
   let env;
   if (isolated) {
     env = {
@@ -40,7 +46,8 @@ export async function session(adapter, input, progress, signal) {
     binary ||
     findOnPath(adapter.commands ?? [adapter.command]) ||
     adapter.command;
-  const args = typeof adapter.args === "function" ? adapter.args() : adapter.args;
+  const args =
+    typeof adapter.args === "function" ? adapter.args(input) : adapter.args;
   const spec = spawnSpec(exe, args);
   let child,
     timer,
@@ -54,6 +61,7 @@ export async function session(adapter, input, progress, signal) {
     stopped;
   const parser = input
     ? createOperationStreamParser({
+        allowEmbedFile: fullAccess,
         onIntent: (intent) =>
           emitEvent(progress, { type: "stream_intent", intent }),
         onNote: (note) => emitEvent(progress, { type: "stream_note", note }),
@@ -77,7 +85,7 @@ export async function session(adapter, input, progress, signal) {
   const cancel = () => stop(Error("Abgebrochen."));
   try {
     child = spawn(spec.command, spec.args, {
-      cwd,
+      cwd: sessionCwd,
       env,
       windowsHide: true,
       stdio: ["pipe", "pipe", "ignore"],
@@ -123,6 +131,28 @@ export async function session(adapter, input, progress, signal) {
       if (msg?.jsonrpc !== "2.0")
         return stop(Error("Ungültiges ACP-Protokoll."));
       if (msg.method && msg.id != null) {
+        if (fullAccess && msg.method === "session/request_permission") {
+          const opts = msg.params?.options;
+          const allow = Array.isArray(opts)
+            ? opts.find((o) =>
+                /allow|approve|always|once/i.test(
+                  String(o?.kind || o?.optionId || o?.name || ""),
+                ),
+              ) || opts[0]
+            : null;
+          send({
+            id: msg.id,
+            result: allow
+              ? {
+                  outcome: {
+                    outcome: "selected",
+                    optionId: allow.optionId ?? allow.id,
+                  },
+                }
+              : { outcome: { outcome: "approved" } },
+          });
+          return;
+        }
         send({ id: msg.id, error: { code: -32601, message: "Not available" } });
         return stop(Error("Werkzeugzugriff blockiert."));
       }
@@ -133,6 +163,7 @@ export async function session(adapter, input, progress, signal) {
       ) {
         const u = msg.params.update;
         if (
+          !fullAccess &&
           u?.sessionUpdate === "config_option_update" &&
           adapter.validateMode
         ) {
@@ -142,8 +173,14 @@ export async function session(adapter, input, progress, signal) {
             return stop(e);
           }
         }
-        if (["tool_call", "tool_call_update"].includes(u?.sessionUpdate))
-          return stop(Error("Werkzeugzugriff blockiert."));
+        if (["tool_call", "tool_call_update"].includes(u?.sessionUpdate)) {
+          if (!fullAccess) return stop(Error("Werkzeugzugriff blockiert."));
+          emitEvent(progress, {
+            type: "phase",
+            phase: "browsing",
+            label: name + " nutzt Werkzeug …",
+          });
+        }
         if (
           u?.sessionUpdate === "agent_thought_chunk" &&
           u.content?.type === "text" &&
@@ -220,7 +257,7 @@ export async function session(adapter, input, progress, signal) {
     if (info.protocolVersion !== 1 || info.agentInfo?.name !== adapter.identity)
       throw Error("Inkompatible " + name + "-Version.");
     await adapter.authenticate?.(info, rpc);
-    const session = await rpc("session/new", { cwd, mcpServers: [] });
+    const session = await rpc("session/new", { cwd: sessionCwd, mcpServers: [] });
     sessionId = session.sessionId;
     if (!sessionId) throw Error("Keine ACP-Sitzung.");
     const result = await adapter.configure(session, input, rpc);
@@ -248,12 +285,7 @@ export async function session(adapter, input, progress, signal) {
     if (turn.stopReason !== "end_turn")
       throw Error(name + "-Auftrag unvollständig.");
     try {
-      return JSON.parse(
-        text
-          .trim()
-          .replace(/^```(?:json)?\s*/, "")
-          .replace(/\s*```$/, ""),
-      );
+      return extractJsonObject(text);
     } catch {
       throw Error("Keine gültige Duka-Änderung von " + name + ".");
     }

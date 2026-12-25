@@ -106,4 +106,12 @@ test("formatMessage and localizeHostStatus interpolate and localize properly", a
     localizeHostStatus("Abgebrochen.", "en"),
     "Cancelled.",
   );
+  assert.equal(
+    localizeHostStatus("Erstelle 3 Varianten …", "en"),
+    "Creating 3 variants…",
+  );
+  assert.equal(
+    localizeHostStatus("Erstelle 3 Varianten …", "de"),
+    "Erstelle 3 Varianten …",
+  );
 });

@@ -17,11 +17,11 @@ import {
   X,
 } from "lucide-react";
 import {
-  LOCALE_REGISTRY,
   useI18n,
   type LanguagePreference,
   type TranslationKey,
 } from "./i18n";
+import { LanguageDropdown } from "./LanguageDropdown";
 import {
   ProviderIcon,
   providerMeta,
@@ -56,6 +56,8 @@ type Props = {
   installingSystem: boolean;
   adaptiveExportDefault: boolean;
   onAdaptiveExportDefaultChange: (value: boolean) => void;
+  fullAgentAccess: boolean;
+  onFullAgentAccessChange: (value: boolean) => void;
   busy: boolean;
   isDesktop: boolean;
   onToggleProvider: (provider: Provider, enabled: boolean) => void;
@@ -126,6 +128,8 @@ export function SettingsDialog({
   installingSystem,
   adaptiveExportDefault,
   onAdaptiveExportDefaultChange,
+  fullAgentAccess,
+  onFullAgentAccessChange,
   busy,
   isDesktop,
   onToggleProvider,
@@ -627,30 +631,39 @@ export function SettingsDialog({
                 <Globe />
                 <span>{t("settings.general.language")}</span>
               </h3>
-              <label className="settings-select-row">
+              <div className="settings-select-row">
                 <div>
                   <b>{t("settings.general.languageTitle")}</b>
                   <span>{t("settings.general.languageDesc")}</span>
                 </div>
-                <select
-                  className="settings-select"
-                  aria-label={t("settings.general.languageAria")}
+                <LanguageDropdown
                   value={preference}
-                  onChange={(e) =>
-                    setPreference(e.target.value as LanguagePreference)
-                  }
-                >
-                  <option value="system">
-                    {t("settings.language.systemOption", {
-                      language: LOCALE_REGISTRY[systemLocale].meta.nativeName,
-                    })}
-                  </option>
-                  {availableLocales.map((entry) => (
-                    <option key={entry.code} value={entry.code}>
-                      {entry.nativeName}
-                    </option>
-                  ))}
-                </select>
+                  systemLocale={systemLocale}
+                  availableLocales={availableLocales}
+                  ariaLabel={t("settings.general.languageAria")}
+                  onChange={(next: LanguagePreference) => setPreference(next)}
+                />
+              </div>
+            </div>
+
+            <div className="settings-group">
+              <h3>{t("settings.general.agent")}</h3>
+              <label className="settings-toggle-row">
+                <div>
+                  <b>{t("settings.general.fullAccessTitle")}</b>
+                  <span>{t("settings.general.fullAccessDesc")}</span>
+                </div>
+                <span className="switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={fullAgentAccess}
+                    onChange={(e) =>
+                      onFullAgentAccessChange(e.target.checked)
+                    }
+                  />
+                  <span />
+                </span>
               </label>
             </div>
 

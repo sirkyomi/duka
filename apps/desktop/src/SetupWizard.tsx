@@ -19,11 +19,11 @@ import {
 } from "lucide-react";
 import mark from "../mark.svg";
 import {
-  LOCALE_REGISTRY,
   useI18n,
   type LanguagePreference,
   type TranslationKey,
 } from "./i18n";
+import { LanguageDropdown } from "./LanguageDropdown";
 import {
   ProviderIcon,
   providerMeta,
@@ -228,26 +228,14 @@ export function SetupWizard({
           })}
         </ol>
         <div className="wizard-top-actions">
-          <select
-            className="wizard-lang-select"
-            aria-label={t("settings.general.languageAria")}
+          <LanguageDropdown
             value={preference}
+            systemLocale={systemLocale}
+            availableLocales={availableLocales}
             disabled={installingSystem}
-            onChange={(e) =>
-              setPreference(e.target.value as LanguagePreference)
-            }
-          >
-            <option value="system">
-              {t("settings.language.systemOption", {
-                language: LOCALE_REGISTRY[systemLocale].meta.nativeName,
-              })}
-            </option>
-            {availableLocales.map((entry) => (
-              <option key={entry.code} value={entry.code}>
-                {entry.nativeName}
-              </option>
-            ))}
-          </select>
+            ariaLabel={t("settings.general.languageAria")}
+            onChange={(next: LanguagePreference) => setPreference(next)}
+          />
           <button
             type="button"
             className="wizard-close-btn"

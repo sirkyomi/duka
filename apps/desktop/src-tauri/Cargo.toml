@@ -6,9 +6,14 @@ description = "Duka Desktop for local UI design with Codex, OpenCode and Claude 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["unstable"] }
 rfd = "0.15"
 serde_json = "1"
+url = "2"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

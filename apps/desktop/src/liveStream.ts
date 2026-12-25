@@ -47,6 +47,7 @@ export type CommittedRoundPreview = {
   width: number;
   height: number;
   png: string;
+  svg?: string;
   version: number;
   screenId: string;
 };

@@ -4,7 +4,10 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { killProcessTree, resolveCodexBinary, spawnSpec } from "./cli.mjs";
-import { createOperationStreamParser } from "./stream-parser.mjs";
+import {
+  createOperationStreamParser,
+  extractJsonObject,
+} from "./stream-parser.mjs";
 
 let modelsCache = null;
 
@@ -73,7 +76,15 @@ export function prepareImages(images, dir, validateImage) {
   });
 }
 export async function generate(
-  { prompt, model, effort, images = [], validateImage },
+  {
+    prompt,
+    model,
+    effort,
+    images = [],
+    validateImage,
+    fullAccess = false,
+    projectFolder,
+  },
   progress,
   signal,
 ) {
@@ -85,45 +96,63 @@ export async function generate(
   if (!selected || !selected.efforts.includes(effort))
     throw Error("Modell oder Denkaufwand nicht verfügbar.");
   const cwd = mkdtempSync(join(tmpdir(), "duka-agent-"));
+  const runCwd = fullAccess && projectFolder ? projectFolder : cwd;
   const output = join(cwd, "response.json");
   try {
     signal.throwIfAborted();
-    const args = [
-      "exec",
-      "--ignore-user-config",
-      "--ignore-rules",
-      "--ephemeral",
-      "--skip-git-repo-check",
-      "--sandbox",
-      "read-only",
-      ...[
-        "shell_tool",
-        "unified_exec",
-        "plugins",
-        "apps",
-        "multi_agent",
-        "goals",
-        "view_image",
-        "image_generation",
-      ].flatMap((f) => ["--disable", f]),
-      "-c",
-      'web_search="disabled"',
-      "-m",
-      model,
-      "-c",
-      "model_reasoning_effort=" + JSON.stringify(effort),
-      ...prepareImages(images, cwd, validateImage).flatMap((name) => [
-        "--image",
-        name,
-      ]),
-      "--json",
-      "-o",
-      output,
-      "-",
-    ];
+    const imagePaths = prepareImages(images, cwd, validateImage).map((name) =>
+      fullAccess ? join(cwd, name) : name,
+    );
+    const args = fullAccess
+      ? [
+          "exec",
+          "--ephemeral",
+          "--skip-git-repo-check",
+          "--sandbox",
+          "workspace-write",
+          "-m",
+          model,
+          "-c",
+          "model_reasoning_effort=" + JSON.stringify(effort),
+          ...imagePaths.flatMap((name) => ["--image", name]),
+          "--json",
+          "-o",
+          output,
+          "-",
+        ]
+      : [
+          "exec",
+          "--ignore-user-config",
+          "--ignore-rules",
+          "--ephemeral",
+          "--skip-git-repo-check",
+          "--sandbox",
+          "read-only",
+          ...[
+            "shell_tool",
+            "unified_exec",
+            "plugins",
+            "apps",
+            "multi_agent",
+            "goals",
+            "view_image",
+            "image_generation",
+          ].flatMap((f) => ["--disable", f]),
+          "-c",
+          'web_search="disabled"',
+          "-m",
+          model,
+          "-c",
+          "model_reasoning_effort=" + JSON.stringify(effort),
+          ...imagePaths.flatMap((name) => ["--image", name]),
+          "--json",
+          "-o",
+          output,
+          "-",
+        ];
     const execSpec = spawnSpec(command, [...prefix, ...args]);
     const child = spawn(execSpec.command, execSpec.args, {
-      cwd,
+      cwd: runCwd,
       windowsHide: true,
       stdio: ["pipe", "pipe", "ignore"],
       ...execSpec.options,
@@ -143,6 +172,7 @@ export async function generate(
       let streamedLen = 0;
       let generating = false;
       const parser = createOperationStreamParser({
+        allowEmbedFile: fullAccess,
         onIntent: (intent) => emitEvent({ type: "stream_intent", intent }),
         onNote: (note) => emitEvent({ type: "stream_note", note }),
         onOperation: (op, count) => {
@@ -229,7 +259,7 @@ export async function generate(
         parser.feed(raw);
       }
       try {
-        return JSON.parse(raw);
+        return extractJsonObject(raw);
       } catch {
         throw Error("Codex hat keine gültige Duka-Änderung geliefert.");
       }

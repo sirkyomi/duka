@@ -15,10 +15,10 @@ const adapter = {
   get binary() {
     return process.env.DUKA_OPENCODE;
   },
-  environment: () => {
+  environment: (_cwd, input) => {
     const env = {
       OPENCODE_CONFIG_CONTENT: JSON.stringify({
-        permission: { "*": "deny" },
+        permission: { "*": input?.fullAccess === true ? "allow" : "deny" },
         share: "disabled",
         // Disposable turns have no title to display. Avoid a second model request.
         agents: { title: { disabled: true } },

@@ -86,6 +86,7 @@ const EXACT_HOST_STATUS_KEYS: Record<string, TranslationKey> = {
   "Duka-Skill wird global installiert …": "host.installingGlobalSkill",
   "Codex wird von npm geladen …": "host.downloadingCodex",
   "Abgebrochen.": "host.cancelled",
+  "Agent recherchiert im Browser …": "host.browsing",
 };
 
 const PATTERN_HOST_STATUS: Array<{
@@ -93,6 +94,21 @@ const PATTERN_HOST_STATUS: Array<{
   key: TranslationKey;
   map: (match: RegExpMatchArray) => TranslationParams;
 }> = [
+  {
+    regex: /^Sucht: (.+)$/,
+    key: "host.browserSearching",
+    map: (m) => ({ query: m[1] }),
+  },
+  {
+    regex: /^Öffnet (.+)$/,
+    key: "host.browserOpening",
+    map: (m) => ({ url: m[1] }),
+  },
+  {
+    regex: /^Erstelle (\d+) Varianten …$/,
+    key: "host.creatingVariants",
+    map: (m) => ({ count: m[1] }),
+  },
   {
     regex: /^Version (\d+) wird gerendert …$/,
     key: "host.renderingVersion",

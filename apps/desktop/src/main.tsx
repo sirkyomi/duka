@@ -14,11 +14,13 @@ import {
   Columns2,
   Crop,
   FolderOpen,
+  Globe,
   Download,
   Hand,
   ImagePlus,
   Info,
   Layers,
+  LayoutGrid,
   Loader2,
   Maximize2,
   Minus,
@@ -79,10 +81,19 @@ import {
   type StreamHighlight,
 } from "./liveStream";
 import {
+  BROWSER_PRESET_SIZES,
   COMPARE_CARD_GAP,
   computeCanvasSlots,
+  ORIGINAL_VARIANT_ID,
+  type BrowserAsset,
+  type BrowserViewportPreset,
+  type CanvasBrowserScreen,
+  type OriginalPreview,
   type ScreenCompareState,
   type ScreenPreview,
+  type VariantCandidate,
+  type VariantProgressItem,
+  type VariantSessionState,
   type VersionPreviewData,
 } from "./canvasLayout";
 import {
@@ -90,6 +101,11 @@ import {
   SliderCompareArt,
   VersionPopover,
 } from "./ScreenCompare";
+import {
+  VariantGeneratingStage,
+  VariantSideBySideArt,
+  VariantSliderArt,
+} from "./VariantCompare";
 import {
   ChatPanel,
   type AgentPhase,
@@ -107,6 +123,7 @@ import {
 import { ModelPicker } from "./ModelPicker";
 import { SettingsDialog, type ProviderState } from "./SettingsDialog";
 import { SetupWizard } from "./SetupWizard";
+import { CanvasBrowserCard } from "./CanvasBrowserCard";
 import type { SettingsTab, SystemStatus, ToastMessage } from "./types";
 type Intent = "auto" | "edit" | "new" | "variant";
 type Project = {
@@ -135,7 +152,96 @@ const ENABLED_PROVIDERS_KEY = "duka.enabledProviders.v1";
 const SELECTED_MODEL_KEY = "duka.selectedModel.v1";
 const SETUP_DONE_KEY = "duka.setupCompleted.v1";
 const ADAPTIVE_EXPORT_KEY = "duka.adaptiveExport.v1";
+const FULL_AGENT_ACCESS_KEY = "duka.fullAgentAccess.v1";
 const PANEL_COLLAPSED_KEY = "duka.panelCollapsed.v1";
+const VARIANTS_ENABLED_KEY = "duka.variantsEnabled.v1";
+const VARIANT_COUNT_KEY = "duka.variantCount.v1";
+const CANVAS_BROWSERS_PREFIX = "duka.canvasBrowsers.v1:";
+
+type SavedCanvasBrowser = {
+  id: string;
+  url: string;
+  title: string;
+  width: number;
+  height: number;
+  preset: BrowserViewportPreset;
+};
+
+function loadSavedBrowserScreens(projectKey: string): CanvasBrowserScreen[] {
+  if (!projectKey) return [];
+  try {
+    const raw = localStorage.getItem(CANVAS_BROWSERS_PREFIX + projectKey);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((x) => x && typeof x.id === "string" && typeof x.url === "string")
+      .slice(0, 8)
+      .map((x: SavedCanvasBrowser) => ({
+        id: x.id,
+        url: x.url,
+        title: typeof x.title === "string" ? x.title : x.url,
+        width: Number.isFinite(x.width) ? Math.max(320, Math.min(2200, x.width)) : 1280,
+        height: Number.isFinite(x.height) ? Math.max(320, Math.min(1600, x.height)) : 800,
+        preset:
+          x.preset === "desktop" ||
+          x.preset === "tablet" ||
+          x.preset === "mobile" ||
+          x.preset === "custom"
+            ? x.preset
+            : "desktop",
+        loading: false,
+        canGoBack: false,
+        canGoForward: false,
+        snapshot: null,
+        assets: [],
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function saveSavedBrowserScreens(
+  projectKey: string,
+  list: CanvasBrowserScreen[],
+) {
+  if (!projectKey) return;
+  try {
+    const slim: SavedCanvasBrowser[] = list.slice(0, 8).map((s) => ({
+      id: s.id,
+      url: s.url,
+      title: s.title,
+      width: s.width,
+      height: s.height,
+      preset: s.preset,
+    }));
+    if (slim.length === 0) {
+      localStorage.removeItem(CANVAS_BROWSERS_PREFIX + projectKey);
+    } else {
+      localStorage.setItem(
+        CANVAS_BROWSERS_PREFIX + projectKey,
+        JSON.stringify(slim),
+      );
+    }
+  } catch {}
+}
+
+function loadVariantCount(): number {
+  try {
+    const raw = Number(localStorage.getItem(VARIANT_COUNT_KEY));
+    if (Number.isInteger(raw) && raw >= 1 && raw <= 5) return raw;
+  } catch {}
+  return 3;
+}
+
+function saveVariantCount(count: number) {
+  try {
+    localStorage.setItem(
+      VARIANT_COUNT_KEY,
+      String(Math.max(1, Math.min(5, Math.round(count)))),
+    );
+  } catch {}
+}
 
 function loadSetupDone(): boolean {
   try {
@@ -232,7 +338,7 @@ function createInitialProviderStates(): Record<Provider, ProviderState> {
   };
 }
 
-type Menu = "models" | "project" | "context" | "export" | "screens" | null;
+type Menu = "models" | "project" | "context" | "export" | "screens" | "variants" | null;
 const effortLabelKeys: Record<string, TranslationKey> = {
   auto: "effort.auto",
   minimal: "effort.minimal",
@@ -305,6 +411,145 @@ function App() {
   const [adaptive, setAdaptive] = useState<boolean>(() =>
     loadBoolPref(ADAPTIVE_EXPORT_KEY, false),
   );
+  const [fullAgentAccess, setFullAgentAccess] = useState<boolean>(() =>
+    loadBoolPref(FULL_AGENT_ACCESS_KEY, false),
+  );
+  const [browserScreens, setBrowserScreens] = useState<CanvasBrowserScreen[]>([]);
+  const browserScreensRef = useRef<CanvasBrowserScreen[]>(browserScreens);
+  browserScreensRef.current = browserScreens;
+  const [liveBrowserIds, setLiveBrowserIds] = useState<Set<string>>(() => new Set());
+  const [browserAssetsPopoverId, setBrowserAssetsPopoverId] = useState<string | null>(null);
+  const [browserSyncTick, setBrowserSyncTick] = useState(0);
+  const [isPanning, setIsPanning] = useState(false);
+  const [isResizingBrowser, setIsResizingBrowser] = useState(false);
+  const [anyDialogOpen, setAnyDialogOpen] = useState(false);
+  const browserViewportRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const pendingFocusBrowserIdRef = useRef<string | null>(null);
+  const loadedBrowserProjectKeyRef = useRef<string>("");
+
+  useEffect(() => {
+    const update = () =>
+      setAnyDialogOpen(Boolean(document.querySelector("dialog[open]")));
+    update();
+    const mo = new MutationObserver(update);
+    mo.observe(document.body, {
+      attributes: true,
+      attributeFilter: ["open"],
+      subtree: true,
+    });
+    return () => mo.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    const ch = new Channel<Record<string, unknown>>();
+    ch.onmessage = (msg) => {
+      const ev = msg?.event;
+      if (ev === "browser_created" && msg.screen && typeof msg.screen === "object") {
+        const s = msg.screen as Record<string, unknown>;
+        const id = typeof s.id === "string" ? s.id : "";
+        if (!id) return;
+        const next: CanvasBrowserScreen = {
+          id,
+          url: typeof s.url === "string" ? s.url : "",
+          title: typeof s.title === "string" ? s.title : "Browser",
+          width: typeof s.width === "number" ? s.width : 1280,
+          height: typeof s.height === "number" ? s.height : 800,
+          preset:
+            s.preset === "tablet" || s.preset === "mobile" || s.preset === "custom"
+              ? s.preset
+              : "desktop",
+          loading: Boolean(s.loading),
+          canGoBack: Boolean(s.canGoBack),
+          canGoForward: Boolean(s.canGoForward),
+          agentOwned: Boolean(s.agentOwned),
+          agentControlled: Boolean(s.agentControlled),
+          actionLabel: typeof s.actionLabel === "string" ? s.actionLabel : "",
+          snapshot: null,
+          assets: Array.isArray(s.assets) ? (s.assets as BrowserAsset[]) : [],
+        };
+        pendingFocusBrowserIdRef.current = id;
+        setBrowserScreens((prev) =>
+          prev.some((item) => item.id === id)
+            ? prev.map((item) => (item.id === id ? { ...item, ...next } : item))
+            : [...prev, next],
+        );
+      } else if (ev === "browser_state" && typeof msg.id === "string") {
+        const id = msg.id;
+        setBrowserScreens((prev) =>
+          prev.map((item) =>
+            item.id === id
+              ? {
+                  ...item,
+                  url: typeof msg.url === "string" && msg.url ? msg.url : item.url,
+                  title:
+                    typeof msg.title === "string" && msg.title
+                      ? msg.title
+                      : item.title,
+                  loading:
+                    typeof msg.loading === "boolean" ? msg.loading : item.loading,
+                  canGoBack:
+                    typeof msg.canGoBack === "boolean"
+                      ? msg.canGoBack
+                      : item.canGoBack,
+                  canGoForward:
+                    typeof msg.canGoForward === "boolean"
+                      ? msg.canGoForward
+                      : item.canGoForward,
+                  agentControlled:
+                    typeof msg.agentControlled === "boolean"
+                      ? msg.agentControlled
+                      : item.agentControlled,
+                  actionLabel:
+                    typeof msg.actionLabel === "string"
+                      ? msg.actionLabel
+                      : item.actionLabel,
+                }
+              : item,
+          ),
+        );
+      } else if (
+        ev === "browser_snapshot" &&
+        typeof msg.id === "string" &&
+        typeof msg.screenshot === "string"
+      ) {
+        const id = msg.id;
+        const shot = msg.screenshot;
+        setBrowserScreens((prev) =>
+          prev.map((item) =>
+            item.id === id
+              ? {
+                  ...item,
+                  snapshot: shot,
+                  url:
+                    typeof msg.url === "string" && msg.url ? msg.url : item.url,
+                  title:
+                    typeof msg.title === "string" && msg.title
+                      ? msg.title
+                      : item.title,
+                }
+              : item,
+          ),
+        );
+      } else if (
+        ev === "browser_assets" &&
+        typeof msg.id === "string" &&
+        Array.isArray(msg.assets)
+      ) {
+        const id = msg.id;
+        const assets = msg.assets as BrowserAsset[];
+        setBrowserScreens((prev) =>
+          prev.map((item) => (item.id === id ? { ...item, assets } : item)),
+        );
+      } else if (ev === "browser_ready" && typeof msg.id === "string") {
+        setBrowserSyncTick((n) => n + 1);
+      } else if (ev === "browser_closed" && typeof msg.id === "string") {
+        const id = msg.id;
+        setBrowserScreens((prev) => prev.filter((item) => item.id !== id));
+      }
+    };
+    void invoke("canvas_browser_subscribe", { events: ch }).catch(() => {});
+  }, []);
   const [exportTarget, setExportTarget] = useState<"current" | "approved">(
     "current",
   );
@@ -356,6 +601,10 @@ function App() {
   const updateAdaptiveDefault = (value: boolean) => {
     setAdaptive(value);
     saveBoolPref(ADAPTIVE_EXPORT_KEY, value);
+  };
+  const updateFullAgentAccess = (value: boolean) => {
+    setFullAgentAccess(value);
+    saveBoolPref(FULL_AGENT_ACCESS_KEY, value);
   };
   const toggleSidebarCollapsed = () => {
     setSidebarCollapsed((prev) => {
@@ -470,6 +719,20 @@ function App() {
   const [spacePan, setSpacePan] = useState(false);
   const clarify = useRef<HTMLDialogElement>(null);
   const [newScreen, setNewScreen] = useState(false);
+  const [variantsEnabled, setVariantsEnabled] = useState<boolean>(() =>
+    loadBoolPref(VARIANTS_ENABLED_KEY, false),
+  );
+  const [variantCount, setVariantCount] = useState<number>(() =>
+    loadVariantCount(),
+  );
+  const effectiveVariantCount = variantsEnabled ? variantCount : 1;
+  const [variantSession, setVariantSession] =
+    useState<VariantSessionState | null>(null);
+  const variantSessionRef = useRef<VariantSessionState | null>(null);
+  variantSessionRef.current = variantSession;
+  const [applyingVariantId, setApplyingVariantId] = useState<string | null>(
+    null,
+  );
   const [working, setWorking] = useState(false);
   const [liveTurn, setLiveTurn] = useState<LiveTurn | null>(null);
   const [liveStream, setLiveStream] = useState<LiveStreamState | null>(null);
@@ -500,6 +763,155 @@ function App() {
   const highlightTimersRef = useRef<Map<number, number>>(new Map());
   const activeHighlightsRef = useRef<StreamHighlight[]>([]);
   const flushingRef = useRef(false);
+  type VariantStreamRuntime = {
+    index: number;
+    round: number;
+    screenId: string;
+    screenName: string;
+    intent: string;
+    opCount: number;
+    doc: DukaDocument | null;
+    tokens: Partial<DukaTokens> | null;
+    committedFallback: CommittedRoundPreview | null;
+    opQueue: DukaOperation[];
+    highlights: StreamHighlight[];
+    cursor: LiveStreamState["cursor"];
+    renderTick: number;
+    pulseKey: number;
+  };
+  const variantStreamsRef = useRef<Map<number, VariantStreamRuntime>>(new Map());
+  const variantRafIdRef = useRef<number | null>(null);
+  const variantHighlightTimersRef = useRef<Map<string, number>>(new Map());
+  const clearVariantStreams = () => {
+    if (variantRafIdRef.current !== null) {
+      window.cancelAnimationFrame(variantRafIdRef.current);
+      variantRafIdRef.current = null;
+    }
+    for (const timer of variantHighlightTimersRef.current.values()) {
+      window.clearTimeout(timer);
+    }
+    variantHighlightTimersRef.current.clear();
+    variantStreamsRef.current.clear();
+  };
+  const buildVariantLiveState = (rt: VariantStreamRuntime): LiveStreamState => {
+    const frame = rt.doc ? computeFrameLayout(rt.doc) : null;
+    return {
+      active: true,
+      round: rt.round,
+      screenId: rt.screenId,
+      screenName: frame?.name ?? rt.screenName,
+      intent: rt.intent,
+      opCount: rt.opCount,
+      doc: rt.doc,
+      frameId: frame?.frameId ?? null,
+      frameWidth: frame?.width ?? (rt.committedFallback?.width ?? 0),
+      frameHeight: frame?.height ?? (rt.committedFallback?.height ?? 0),
+      frameOffsetX: frame?.frameBox.x ?? 0,
+      frameOffsetY: frame?.frameBox.y ?? 0,
+      layout: frame?.layout ?? null,
+      committedFallback: rt.committedFallback,
+      cursor: rt.cursor,
+      highlights: rt.highlights,
+      renderTick: rt.renderTick,
+    };
+  };
+  const applyVariantStreamBatch = (rt: VariantStreamRuntime, drainAll: boolean) => {
+    if (rt.opQueue.length === 0) return false;
+    const batchSize = drainAll
+      ? rt.opQueue.length
+      : computeBatchDrainSize(rt.opQueue.length, false);
+    const batch = rt.opQueue.splice(0, batchSize);
+    const baseDoc =
+      rt.doc ?? createLiveBaseDoc(rt.screenId || "screen", rt.tokens, null);
+    const res = applyLiveStreamOpsBatch(baseDoc, batch, rt.tokens);
+    rt.doc = res.doc;
+    if (res.appliedCount <= 0) return false;
+    rt.opCount += res.appliedCount;
+    if (res.didResetForNewScreen) {
+      rt.committedFallback = null;
+    }
+    const frame = res.frame ?? computeFrameLayout(res.doc);
+    if (frame) rt.screenName = frame.name;
+    for (const target of res.targets) {
+      const key = ++highlightSeqRef.current;
+      const timerKey = `${rt.index}:${key}`;
+      const hl: StreamHighlight = { ...target, key, createdAt: Date.now() };
+      rt.highlights = [...rt.highlights, hl].slice(-4);
+      const timer = window.setTimeout(() => {
+        variantHighlightTimersRef.current.delete(timerKey);
+        const curRt = variantStreamsRef.current.get(rt.index);
+        if (!curRt) return;
+        curRt.highlights = curRt.highlights.filter((item) => item.key !== key);
+        const snap = buildVariantLiveState(curRt);
+        setVariantSession((prev) =>
+          prev
+            ? {
+                ...prev,
+                progress: prev.progress.map((p) =>
+                  p.index === rt.index ? { ...p, liveStream: snap } : p,
+                ),
+              }
+            : prev,
+        );
+      }, 550);
+      variantHighlightTimersRef.current.set(timerKey, timer);
+    }
+    const lastTarget =
+      res.targets.length > 0 ? res.targets[res.targets.length - 1] : null;
+    rt.renderTick += 1;
+    if (res.cursorAnchor && lastTarget) {
+      rt.pulseKey += 1;
+      rt.cursor = {
+        x: res.cursorAnchor.x,
+        y: res.cursorAnchor.y,
+        label: lastTarget.name,
+        action: lastTarget.action,
+        visible: true,
+        pulseKey: rt.pulseKey,
+        flipLeft: res.cursorAnchor.flipLeft,
+      };
+    }
+    return true;
+  };
+  const drainVariantStreamsFrame = (drainAll = false) => {
+    const updated = new Map<number, LiveStreamState>();
+    let hasMore = false;
+    for (const rt of variantStreamsRef.current.values()) {
+      if (applyVariantStreamBatch(rt, drainAll)) {
+        updated.set(rt.index, buildVariantLiveState(rt));
+      }
+      if (rt.opQueue.length > 0) hasMore = true;
+    }
+    if (updated.size > 0) {
+      setVariantSession((prev) =>
+        prev
+          ? {
+              ...prev,
+              progress: prev.progress.map((p) => {
+                const nextLive = updated.get(p.index);
+                return nextLive
+                  ? {
+                      ...p,
+                      liveStream: nextLive,
+                      opsCount: Math.max(p.opsCount, nextLive.opCount),
+                    }
+                  : p;
+              }),
+            }
+          : prev,
+      );
+    }
+    if (hasMore && !drainAll) {
+      scheduleVariantDrain();
+    }
+  };
+  const scheduleVariantDrain = () => {
+    if (variantRafIdRef.current !== null) return;
+    variantRafIdRef.current = window.requestAnimationFrame(() => {
+      variantRafIdRef.current = null;
+      drainVariantStreamsFrame(false);
+    });
+  };
   const clearLiveStream = () => {
     if (rafIdRef.current !== null) {
       window.cancelAnimationFrame(rafIdRef.current);
@@ -653,6 +1065,7 @@ function App() {
         window.clearTimeout(timer);
       }
       highlightTimersRef.current.clear();
+      clearVariantStreams();
     };
   }, []);
   const [failedTurn, setFailedTurn] = useState<FailedTurn | null>(null);
@@ -758,19 +1171,22 @@ function App() {
     screenPreviews,
     compareByScreen,
     liveStream,
+    variantSession,
+    browserScreens,
   );
+  const firstBrowser = browserScreens[0];
   const activeArtWidth =
     liveStream?.active && liveStream.frameWidth > 0
       ? liveStream.frameWidth
       : liveStream?.active && liveStream.committedFallback
         ? liveStream.committedFallback.width
-        : (view?.width ?? 0);
+        : (view?.width ?? variantSession?.baseWidth ?? firstBrowser?.width ?? 0);
   const activeArtHeight =
     liveStream?.active && liveStream.frameHeight > 0
       ? liveStream.frameHeight
       : liveStream?.active && liveStream.committedFallback
         ? liveStream.committedFallback.height
-        : (view?.height ?? 0);
+        : (view?.height ?? variantSession?.baseHeight ?? firstBrowser?.height ?? 0);
   const fit =
     activeArtWidth > 0 && activeArtHeight > 0
       ? Math.min(
@@ -821,6 +1237,226 @@ function App() {
     setZoom(nextZoom);
     glideCameraTo({ x: bounds.centerX, y: bounds.centerY }, true);
   };
+  const activateBrowserScreen = (id: string) => {
+    setMenu(null);
+    setInspecting(false);
+    setVersionPopoverScreenId(null);
+    setBrowserAssetsPopoverId(null);
+    setIsPanning(false);
+    setIsResizingBrowser(false);
+    const slot = canvasLayout.byId.get(id);
+    if (!slot) {
+      setBrowserSyncTick((n) => n + 1);
+      return;
+    }
+    const chromePx = 86;
+    const availW = Math.max(240, canvasW - 88);
+    const availH = Math.max(200, canvasH - 120 - chromePx);
+    const targetScale = Math.min(1, availW / slot.width, availH / slot.height);
+    const nextZoom = Math.max(0.25, Math.min(12, targetScale / Math.max(fit, 0.01)));
+    setZoom(nextZoom);
+    glideCameraTo(
+      {
+        x: slot.centerX,
+        y: slot.centerY + chromePx / (2 * Math.max(targetScale, 0.25)),
+      },
+      true,
+    );
+    window.setTimeout(() => setBrowserSyncTick((n) => n + 1), 380);
+  };
+  const focusBrowser100 = (id: string) => {
+    const slot = canvasLayout.byId.get(id);
+    if (!slot) return;
+    setZoom(1 / Math.max(fit, 0.01));
+    glideCameraTo({ x: slot.centerX, y: slot.centerY }, true);
+  };
+  const addBrowserScreen = (initialUrl = "https://duckduckgo.com") => {
+    const id =
+      "browser-" +
+      Date.now().toString(36) +
+      "-" +
+      Math.random().toString(36).slice(2, 5);
+    const dims = BROWSER_PRESET_SIZES.desktop;
+    const screen: CanvasBrowserScreen = {
+      id,
+      url: initialUrl,
+      title: "Browser",
+      width: dims.width,
+      height: dims.height,
+      preset: "desktop",
+      loading: true,
+      canGoBack: false,
+      canGoForward: false,
+      snapshot: null,
+      assets: [],
+    };
+    pendingFocusBrowserIdRef.current = id;
+    triggerLayoutAnimation();
+    setBrowserScreens((prev) => [...prev, screen]);
+    if (isTauri()) {
+      void invoke("canvas_browser_create", {
+        id,
+        url: initialUrl,
+        x: 420,
+        y: 120,
+        width: dims.width,
+        height: dims.height,
+        zoom: 1,
+        visible: false,
+        preset: "desktop",
+        agentOwned: false,
+      })
+        .then(() => setBrowserSyncTick((n) => n + 1))
+        .catch((err) => setError(String(err)));
+    }
+  };
+  const closeBrowserScreen = (id: string) => {
+    setBrowserScreens((prev) => prev.filter((item) => item.id !== id));
+    setBrowserAssetsPopoverId((prev) => (prev === id ? null : prev));
+    browserViewportRefs.current.delete(id);
+    if (isTauri()) {
+      void invoke("canvas_browser_close", { id }).catch(() => {});
+    }
+  };
+  const projectBrowserKey = project ? openedPath.current || project.name : "";
+  useEffect(() => {
+    if (loadedBrowserProjectKeyRef.current === projectBrowserKey) return;
+    loadedBrowserProjectKeyRef.current = projectBrowserKey;
+    setBrowserAssetsPopoverId(null);
+    if (isTauri()) {
+      void invoke("canvas_browser_close_all").catch(() => {});
+    }
+    if (!projectBrowserKey) {
+      setBrowserScreens([]);
+      return;
+    }
+    const restored = loadSavedBrowserScreens(projectBrowserKey);
+    setBrowserScreens(restored);
+    if (isTauri()) {
+      for (const s of restored) {
+        void invoke("canvas_browser_create", {
+          id: s.id,
+          url: s.url,
+          x: 420,
+          y: 120,
+          width: s.width,
+          height: s.height,
+          zoom: 1,
+          visible: false,
+          preset: s.preset,
+          agentOwned: false,
+        })
+          .then(() => setBrowserSyncTick((n) => n + 1))
+          .catch(() => {});
+      }
+    }
+  }, [projectBrowserKey]);
+  useEffect(() => {
+    if (!projectBrowserKey || loadedBrowserProjectKeyRef.current !== projectBrowserKey) return;
+    saveSavedBrowserScreens(projectBrowserKey, browserScreens);
+  }, [projectBrowserKey, browserScreens]);
+  useEffect(() => {
+    const targetId = pendingFocusBrowserIdRef.current;
+    if (!targetId) return;
+    const slot = canvasLayout.byId.get(targetId);
+    if (!slot) return;
+    pendingFocusBrowserIdRef.current = null;
+    activateBrowserScreen(targetId);
+  }, [canvasLayout]);
+  useEffect(() => {
+    const resetDrag = () => {
+      dragging.current = null;
+      setIsPanning(false);
+      setIsResizingBrowser(false);
+    };
+    window.addEventListener("pointerup", resetDrag);
+    window.addEventListener("blur", resetDrag);
+    return () => {
+      window.removeEventListener("pointerup", resetDrag);
+      window.removeEventListener("blur", resetDrag);
+    };
+  }, []);
+  const browserGloballyParked = Boolean(
+    menu ||
+      (wizardOpen && wizardMode === "modal") ||
+      (inspecting && selection && view) ||
+      versionPopoverScreenId ||
+      isPanning ||
+      isResizingBrowser ||
+      isCameraGliding ||
+      isLayoutAnimating ||
+      browserAssetsPopoverId ||
+      anyDialogOpen,
+  );
+  useEffect(() => {
+    if (!isCameraGliding && !isLayoutAnimating && browserScreens.length > 0) {
+      const t = window.setTimeout(() => setBrowserSyncTick((n) => n + 1), 60);
+      return () => window.clearTimeout(t);
+    }
+  }, [isCameraGliding, isLayoutAnimating, browserScreens.length]);
+  useEffect(() => {
+    if (!isTauri() || browserScreens.length === 0) {
+      setLiveBrowserIds((prev) => (prev.size > 0 ? new Set() : prev));
+      return;
+    }
+    const raf = window.requestAnimationFrame(() => {
+      const areaEl = canvasAreaRef.current;
+      if (!areaEl) return;
+      const areaRect = areaEl.getBoundingClientRect();
+      const nextLive = new Set<string>();
+      for (const bs of browserScreensRef.current) {
+        const vpEl = browserViewportRefs.current.get(bs.id);
+        if (!vpEl) {
+          void invoke("canvas_browser_sync", {
+            id: bs.id,
+            x: 420,
+            y: 120,
+            width: bs.width,
+            height: bs.height,
+            zoom: viewScale,
+            visible: false,
+          }).catch(() => {});
+          continue;
+        }
+        const r = vpEl.getBoundingClientRect();
+        const topLeftInside =
+          r.left >= areaRect.left - 8 && r.top >= areaRect.top - 8;
+        const clippedW = Math.min(r.right, areaRect.right) - r.left;
+        const clippedH = Math.min(r.bottom, areaRect.bottom) - r.top;
+        const fits =
+          topLeftInside &&
+          clippedW >= 80 &&
+          clippedH >= 80 &&
+          viewScale >= 0.2;
+        const shouldLive = !browserGloballyParked && fits;
+        if (shouldLive) nextLive.add(bs.id);
+        void invoke("canvas_browser_sync", {
+          id: bs.id,
+          x: Math.max(areaRect.left, r.left),
+          y: Math.max(areaRect.top, r.top),
+          width: Math.max(60, clippedW),
+          height: Math.max(60, clippedH),
+          zoom: viewScale,
+          visible: shouldLive,
+        }).catch(() => {});
+      }
+      setLiveBrowserIds((prev) => {
+        if (prev.size === nextLive.size && [...prev].every((k) => nextLive.has(k))) {
+          return prev;
+        }
+        return nextLive;
+      });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [
+    browserScreens,
+    camera,
+    viewScale,
+    canvasDims,
+    browserGloballyParked,
+    sidebarCollapsed,
+    browserSyncTick,
+  ]);
   useEffect(() => {
     const el = canvasAreaRef.current;
     if (!el) return;
@@ -1648,59 +2284,183 @@ function App() {
     }
     setWorking(action === "generate");
     const isGenerate = action === "generate";
+    const isMultiVariant = isGenerate && effectiveVariantCount > 1;
+    const prevBatchId = isGenerate ? variantSessionRef.current?.batchId : null;
     if (isGenerate) {
       clearLiveStream();
-      const effectiveNew =
-        newScreen || intent === "new" || intent === "variant";
-      const fallback =
-        view && !effectiveNew
-          ? {
-              width: view.width,
-              height: view.height,
-              png: view.png,
-              version: view.version,
-              screenId: project?.id ?? "",
-            }
-          : null;
-      liveMetaRef.current = {
-        round: 1,
-        screenId: id ?? "",
-        screenName: current?.name ?? "",
-        intent: newScreen ? "new" : intent,
-        opCount: 0,
-        committedFallback: fallback,
-        renderTick: 0,
-        pulseKey: 0,
-      };
-      setLiveStream({
-        active: true,
-        round: 1,
-        screenId: id ?? "",
-        screenName: current?.name ?? "",
-        intent: newScreen ? "new" : intent,
-        opCount: 0,
-        doc: null,
-        frameId: null,
-        frameWidth: fallback?.width ?? 0,
-        frameHeight: fallback?.height ?? 0,
-        frameOffsetX: 0,
-        frameOffsetY: 0,
-        layout: null,
-        committedFallback: fallback,
-        cursor: null,
-        highlights: [],
-        renderTick: 0,
-      });
-      if (effectiveNew) {
-        const lastSlot = canvasLayout.slots[canvasLayout.slots.length - 1];
-        if (lastSlot) {
-          glideCameraTo(
-            {
-              x: lastSlot.x + lastSlot.width + 80 + 210,
-              y: lastSlot.centerY,
-            },
-            true,
+      if (prevBatchId) {
+        setVariantSession(null);
+      }
+      if (isMultiVariant) {
+        clearVariantStreams();
+        const baseW = view?.width ?? 900;
+        const baseH = view?.height ?? 600;
+        const isNewVar =
+          !view || newScreen || intent === "new" || intent === "variant";
+        const initialFallback: CommittedRoundPreview | null =
+          !isNewVar && view
+            ? {
+                width: view.width,
+                height: view.height,
+                png: view.png,
+                svg: view.svg,
+                version: view.version,
+                screenId: project?.id ?? "",
+              }
+            : null;
+        const origPrev: OriginalPreview | null =
+          !isNewVar && view
+            ? {
+                screenName: current?.name ?? "",
+                version: view.version,
+                width: view.width,
+                height: view.height,
+                png: view.png,
+                svg: view.svg,
+              }
+            : null;
+        const initialProgress: VariantProgressItem[] = Array.from(
+          { length: effectiveVariantCount },
+          (_, idx) => {
+            const vIdx = idx + 1;
+            const rt: VariantStreamRuntime = {
+              index: vIdx,
+              round: 1,
+              screenId: id ?? "startseite",
+              screenName: current?.name ?? "",
+              intent: newScreen ? "new" : intent,
+              opCount: 0,
+              doc: null,
+              tokens: null,
+              committedFallback: initialFallback,
+              opQueue: [],
+              highlights: [],
+              cursor: null,
+              renderTick: 0,
+              pulseKey: 0,
+            };
+            variantStreamsRef.current.set(vIdx, rt);
+            return {
+              index: vIdx,
+              phase: "preparing",
+              statusLabel: t("busy.startingProvider", { provider }),
+              opsCount: 0,
+              liveStream: initialFallback ? buildVariantLiveState(rt) : null,
+            };
+          },
+        );
+        const nextSession: VariantSessionState = {
+          status: "generating",
+          batchId: null,
+          baseRevision: project?.revision ?? 0,
+          prompt,
+          images,
+          provider,
+          modelName: model?.name,
+          startedAt: Date.now(),
+          requestedCount: effectiveVariantCount,
+          failedCount: 0,
+          targetScreenId: id ?? "startseite",
+          isNewScreen: isNewVar,
+          baseWidth: baseW,
+          baseHeight: baseH,
+          originalPreview: origPrev,
+          progress: initialProgress,
+          variants: [],
+          compareMode: "side-by-side",
+          visibleVariantIds: [],
+          sliderLeftId: "",
+          sliderRightId: "",
+          sliderPos: 50,
+        };
+        triggerLayoutAnimation();
+        setVariantSession(nextSession);
+        setLiveTurn((prev) =>
+          prev
+            ? {
+                ...prev,
+                variantCount: effectiveVariantCount,
+                variantProgress: initialProgress,
+              }
+            : prev,
+        );
+        const nextLayout = computeCanvasSlots(
+          project?.screens ?? [],
+          screenPreviews,
+          compareByScreen,
+          null,
+          nextSession,
+        );
+        const slot = nextLayout.slots[nextLayout.slots.length - 1];
+        if (slot && nextLayout.bounds.width > 0) {
+          const availW = Math.max(240, canvasW - 140);
+          const availH = Math.max(200, canvasH - 140);
+          const targetScale = Math.min(
+            1,
+            availW / slot.width,
+            availH / slot.height,
           );
+          const nextZoom = Math.max(
+            0.05,
+            Math.min(12, targetScale / Math.max(fit || 1, 0.01)),
+          );
+          setZoom(nextZoom);
+          glideCameraTo({ x: slot.centerX, y: slot.centerY }, true);
+        }
+      } else {
+        setVariantSession(null);
+        const effectiveNew =
+          newScreen || intent === "new" || intent === "variant";
+        const fallback =
+          view && !effectiveNew
+            ? {
+                width: view.width,
+                height: view.height,
+                png: view.png,
+                version: view.version,
+                screenId: project?.id ?? "",
+              }
+            : null;
+        liveMetaRef.current = {
+          round: 1,
+          screenId: id ?? "",
+          screenName: current?.name ?? "",
+          intent: newScreen ? "new" : intent,
+          opCount: 0,
+          committedFallback: fallback,
+          renderTick: 0,
+          pulseKey: 0,
+        };
+        setLiveStream({
+          active: true,
+          round: 1,
+          screenId: id ?? "",
+          screenName: current?.name ?? "",
+          intent: newScreen ? "new" : intent,
+          opCount: 0,
+          doc: null,
+          frameId: null,
+          frameWidth: fallback?.width ?? 0,
+          frameHeight: fallback?.height ?? 0,
+          frameOffsetX: 0,
+          frameOffsetY: 0,
+          layout: null,
+          committedFallback: fallback,
+          cursor: null,
+          highlights: [],
+          renderTick: 0,
+        });
+        if (effectiveNew) {
+          const lastSlot = canvasLayout.slots[canvasLayout.slots.length - 1];
+          if (lastSlot) {
+            glideCameraTo(
+              {
+                x: lastSlot.x + lastSlot.width + 80 + 210,
+                y: lastSlot.centerY,
+              },
+              true,
+            );
+          }
         }
       }
     }
@@ -1712,7 +2472,241 @@ function App() {
       if (raw.startsWith("\u001e")) {
         try {
           const ev = JSON.parse(raw.slice(1));
-          if (ev?.type === "phase" && ev.phase) {
+          if (ev?.type === "variant_start" && Number.isFinite(ev.count)) {
+            const count = ev.count as number;
+            const isNewVar = Boolean(ev.isNewScreen);
+            const fallback: CommittedRoundPreview | null =
+              !isNewVar && view
+                ? {
+                    width: view.width,
+                    height: view.height,
+                    png: view.png,
+                    svg: view.svg,
+                    version: view.version,
+                    screenId: project?.id ?? "",
+                  }
+                : null;
+            const tokens = (ev.tokens ?? null) as Partial<DukaTokens> | null;
+            const baseDoc = (ev.document ?? null) as DukaDocument | null;
+            const targetId =
+              typeof ev.targetScreenId === "string"
+                ? ev.targetScreenId
+                : (id ?? "startseite");
+            const nextProgress: VariantProgressItem[] = Array.from(
+              { length: count },
+              (_, idx) => {
+                const vIdx = idx + 1;
+                const doc = baseDoc
+                  ? createLiveBaseDoc(targetId, tokens, baseDoc)
+                  : null;
+                const frame = doc ? computeFrameLayout(doc) : null;
+                const rt: VariantStreamRuntime = {
+                  index: vIdx,
+                  round: 1,
+                  screenId: targetId,
+                  screenName: frame?.name ?? current?.name ?? "",
+                  intent: isNewVar ? "new" : intent,
+                  opCount: 0,
+                  doc,
+                  tokens,
+                  committedFallback: fallback,
+                  opQueue: [],
+                  highlights: [],
+                  cursor: null,
+                  renderTick: doc ? 1 : 0,
+                  pulseKey: 0,
+                };
+                variantStreamsRef.current.set(vIdx, rt);
+                return {
+                  index: vIdx,
+                  phase: "preparing",
+                  statusLabel: t("busy.startingProvider", { provider }),
+                  opsCount: 0,
+                  liveStream:
+                    doc || fallback ? buildVariantLiveState(rt) : null,
+                };
+              },
+            );
+            setVariantSession((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    requestedCount: count,
+                    targetScreenId: targetId,
+                    isNewScreen: isNewVar,
+                    baseWidth: Number.isFinite(ev.baseWidth)
+                      ? ev.baseWidth
+                      : prev.baseWidth,
+                    baseHeight: Number.isFinite(ev.baseHeight)
+                      ? ev.baseHeight
+                      : prev.baseHeight,
+                    progress: nextProgress,
+                  }
+                : prev,
+            );
+            setLiveTurn((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    variantCount: count,
+                    variantProgress: nextProgress,
+                  }
+                : prev,
+            );
+          } else if (
+            ev?.type === "variant_stream_init" &&
+            Number.isFinite(ev.index)
+          ) {
+            const vIndex = ev.index as number;
+            const rt = variantStreamsRef.current.get(vIndex);
+            if (rt) {
+              rt.opQueue = [];
+              rt.round = Number.isFinite(ev.round) ? ev.round : rt.round + 1;
+              rt.tokens = (ev.tokens ?? rt.tokens) as Partial<DukaTokens> | null;
+              rt.screenId =
+                typeof ev.screenId === "string" ? ev.screenId : rt.screenId;
+              rt.intent =
+                typeof ev.requestedIntent === "string"
+                  ? ev.requestedIntent
+                  : rt.intent;
+              rt.doc = createLiveBaseDoc(
+                rt.screenId,
+                rt.tokens,
+                (ev.document ?? null) as DukaDocument | null,
+              );
+              rt.renderTick += 1;
+              const snap = buildVariantLiveState(rt);
+              setVariantSession((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      progress: prev.progress.map((p) =>
+                        p.index === vIndex ? { ...p, liveStream: snap } : p,
+                      ),
+                    }
+                  : prev,
+              );
+            }
+          } else if (
+            ev?.type === "variant_stream_intent" &&
+            Number.isFinite(ev.index) &&
+            typeof ev.intent === "string"
+          ) {
+            const vIndex = ev.index as number;
+            const rt = variantStreamsRef.current.get(vIndex);
+            if (rt) {
+              rt.intent = ev.intent;
+              if (
+                (ev.intent === "new" || ev.intent === "variant") &&
+                rt.opCount === 0
+              ) {
+                rt.doc = createLiveBaseDoc(rt.screenId, rt.tokens, null);
+                rt.committedFallback = null;
+                rt.renderTick += 1;
+                const snap = buildVariantLiveState(rt);
+                setVariantSession((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        progress: prev.progress.map((p) =>
+                          p.index === vIndex ? { ...p, liveStream: snap } : p,
+                        ),
+                      }
+                    : prev,
+                );
+              }
+            }
+          } else if (
+            ev?.type === "variant_stream_op" &&
+            Number.isFinite(ev.index) &&
+            ev.op
+          ) {
+            const vIndex = ev.index as number;
+            const rt = variantStreamsRef.current.get(vIndex);
+            if (rt) {
+              rt.opQueue.push(ev.op as DukaOperation);
+              scheduleVariantDrain();
+            }
+          } else if (
+            ev?.type === "variant_round_commit" &&
+            Number.isFinite(ev.index) &&
+            typeof ev.png === "string"
+          ) {
+            const vIndex = ev.index as number;
+            const rt = variantStreamsRef.current.get(vIndex);
+            if (rt) {
+              if (rt.opQueue.length > 0) {
+                applyVariantStreamBatch(rt, true);
+              }
+              rt.committedFallback = {
+                width: ev.width,
+                height: ev.height,
+                png: ev.png,
+                svg: typeof ev.svg === "string" ? ev.svg : undefined,
+                version: ev.version,
+                screenId: ev.screenId,
+              };
+              const snap = buildVariantLiveState(rt);
+              setVariantSession((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      progress: prev.progress.map((p) =>
+                        p.index === vIndex ? { ...p, liveStream: snap } : p,
+                      ),
+                    }
+                  : prev,
+              );
+            }
+          } else if (
+            ev?.type === "variant_update" &&
+            Number.isFinite(ev.index)
+          ) {
+            const vIndex = ev.index as number;
+            const rt = variantStreamsRef.current.get(vIndex);
+            if (rt && ev.phase === "done" && rt.opQueue.length > 0) {
+              applyVariantStreamBatch(rt, true);
+            }
+            const nextLiveSnap = rt ? buildVariantLiveState(rt) : undefined;
+            const patchItem = (
+              list: VariantProgressItem[],
+            ): VariantProgressItem[] =>
+              list.map((item) => {
+                if (item.index !== vIndex) return item;
+                return {
+                  ...item,
+                  phase: ev.phase ?? item.phase,
+                  statusLabel:
+                    typeof ev.statusLabel === "string"
+                      ? localizeStatus(ev.statusLabel)
+                      : item.statusLabel,
+                  opsCount: Number.isFinite(ev.opsCount)
+                    ? ev.opsCount
+                    : item.opsCount,
+                  screenName:
+                    typeof ev.screenName === "string"
+                      ? ev.screenName
+                      : item.screenName,
+                  note:
+                    typeof ev.note === "string" ? ev.note : item.note,
+                  error:
+                    typeof ev.error === "string" ? ev.error : item.error,
+                  preview: ev.preview ?? item.preview,
+                  ...(nextLiveSnap ? { liveStream: nextLiveSnap } : {}),
+                };
+              });
+            setVariantSession((prev) =>
+              prev ? { ...prev, progress: patchItem(prev.progress) } : prev,
+            );
+            setLiveTurn((prev) =>
+              prev && prev.variantProgress
+                ? {
+                    ...prev,
+                    variantProgress: patchItem(prev.variantProgress),
+                  }
+                : prev,
+            );
+          } else if (ev?.type === "phase" && ev.phase) {
             setLiveTurn((prev) =>
               prev
                 ? {
@@ -1861,7 +2855,23 @@ function App() {
       setLiveTurn((prev) => (prev ? { ...prev, statusLabel: raw } : prev));
     };
     try {
-      const next = await request<Project | { clarify: true } | null>(
+      const next = await request<
+        | Project
+        | { clarify: true }
+        | {
+            variantsResult: {
+              batchId: string;
+              baseRevision: number;
+              sourceScreenId: string;
+              targetScreenId: string;
+              isNewScreen: boolean;
+              requestedCount: number;
+              failedCount: number;
+              variants: VariantCandidate[];
+            };
+          }
+        | null
+      >(
         action,
         {
           id:
@@ -1884,21 +2894,114 @@ function App() {
           intent: newScreen ? "new" : intent,
           provider,
           sharePreview: true,
-          maxRounds: 4,
+          fullAccess: fullAgentAccess,
+          maxRounds: isMultiVariant ? 2 : 4,
+          ...(isMultiVariant ? { variantCount: effectiveVariantCount } : {}),
           model: model?.id,
           effort,
         },
         handleProgress,
       );
       if (!next) {
-        if (isGenerate) clearLiveStream();
+        if (isGenerate) {
+          clearLiveStream();
+          clearVariantStreams();
+          setVariantSession(null);
+        }
         return;
       }
       if ("clarify" in next) {
         clearLiveStream();
+        clearVariantStreams();
+        setVariantSession(null);
         setLiveTurn(null);
         clarify.current?.showModal();
         return;
+      }
+      if ("variantsResult" in next) {
+        clearVariantStreams();
+        const vr = next.variantsResult;
+        const durationMs = Math.max(
+          0,
+          Date.now() - liveSnapshot.current.startedAt,
+        );
+        const origPrev: OriginalPreview | null =
+          !vr.isNewScreen && view
+            ? {
+                screenName: current?.name ?? "",
+                version: view.version,
+                width: view.width,
+                height: view.height,
+                png: view.png,
+                svg: view.svg,
+              }
+            : null;
+        const readySession: VariantSessionState = {
+          status: "ready",
+          batchId: vr.batchId,
+          baseRevision: vr.baseRevision,
+          prompt,
+          images,
+          provider,
+          modelName: model?.name,
+          startedAt: liveSnapshot.current.startedAt,
+          durationMs,
+          requestedCount: vr.requestedCount,
+          failedCount: vr.failedCount,
+          targetScreenId: vr.targetScreenId,
+          isNewScreen: vr.isNewScreen,
+          baseWidth: vr.variants[0]?.width ?? view?.width ?? 900,
+          baseHeight: vr.variants[0]?.height ?? view?.height ?? 600,
+          originalPreview: origPrev,
+          progress: [],
+          variants: vr.variants,
+          compareMode: "side-by-side",
+          visibleVariantIds: origPrev
+            ? [ORIGINAL_VARIANT_ID, ...vr.variants.map((v) => v.id)]
+            : vr.variants.map((v) => v.id),
+          sliderLeftId: origPrev
+            ? ORIGINAL_VARIANT_ID
+            : (vr.variants[0]?.id ?? ""),
+          sliderRightId: origPrev
+            ? (vr.variants[0]?.id ?? ORIGINAL_VARIANT_ID)
+            : (vr.variants[1]?.id ?? vr.variants[0]?.id ?? ""),
+          sliderPos: 50,
+        };
+        triggerLayoutAnimation();
+        setVariantSession(readySession);
+        setLiveTurn(null);
+        setFailedTurn(null);
+        pendingSubmission.current = null;
+        setNewScreen(false);
+        clearContext();
+        const nextLayout = computeCanvasSlots(
+          project?.screens ?? [],
+          screenPreviews,
+          compareByScreen,
+          null,
+          readySession,
+        );
+        const slot = nextLayout.slots.find(
+          (s) =>
+            s.isVirtualVariants ||
+            (!vr.isNewScreen && s.id === vr.targetScreenId),
+        );
+        if (slot) {
+          const availW = Math.max(240, canvasW - 140);
+          const availH = Math.max(200, canvasH - 140);
+          const targetScale = Math.min(
+            1,
+            availW / slot.width,
+            availH / slot.height,
+          );
+          const nextZoom = Math.max(
+            0.05,
+            Math.min(12, targetScale / Math.max(fit || 1, 0.01)),
+          );
+          setZoom(nextZoom);
+          glideCameraTo({ x: slot.centerX, y: slot.centerY }, true);
+        }
+        return true;
       }
       if (
         background &&
@@ -1926,7 +3029,15 @@ function App() {
         setInspectedVersionByScreen({});
         setVersionPopoverScreenId(null);
         setVersionCache({});
+        setVariantSession(null);
         cameraInitializedRef.current = false;
+      }
+      if (
+        action === "refresh" &&
+        variantSessionRef.current?.status === "ready" &&
+        next.revision !== variantSessionRef.current.baseRevision
+      ) {
+        setVariantSession(null);
       }
       if (isGenerate) {
         if (opQueueRef.current.length > 0) {
@@ -1973,6 +3084,10 @@ function App() {
       if (action === "recover") setRescueError(String(e));
       else if (isGenerate) {
         clearLiveStream();
+        clearVariantStreams();
+        setVariantSession((prev) =>
+          prev?.status === "generating" ? null : prev,
+        );
         setLiveTurn(null);
         setFailedTurn({
           prompt,
@@ -2285,6 +3400,127 @@ function App() {
     token.title = t("canvas.removeContextTitle");
     insertTokenNode(token);
   }
+  async function adoptVariant(variantId: string) {
+    const vs = variantSessionRef.current;
+    if (!project || !vs || !vs.batchId || active.current) return;
+    active.current = true;
+    setApplyingVariantId(variantId);
+    setBusy(t("busy.applyingVariant"));
+    setError("");
+    try {
+      const next = await request<Project>("applyVariant", {
+        id: project.id,
+        revision: project.revision,
+        batchId: vs.batchId,
+        variantId,
+      });
+      const chosen = vs.variants.find((v) => v.id === variantId);
+      setTurnDetails((prev) => {
+        const copy = new Map(prev);
+        copy.set(next.revision, {
+          thinking: "",
+          durationMs: vs.durationMs ?? 0,
+          opsCount: chosen?.opsCount ?? 0,
+          modelName: vs.modelName,
+        });
+        return copy;
+      });
+      triggerLayoutAnimation();
+      setVariantSession(null);
+      setSelection(undefined);
+      clearContext();
+      setZoom(1);
+      setProject(next);
+      const nextPreviews: Record<string, ScreenPreview | undefined> =
+        next.previews ?? (next.preview ? { [next.id]: next.preview } : {});
+      const nextLayout = computeCanvasSlots(
+        next.screens,
+        nextPreviews,
+        {},
+        null,
+        null,
+      );
+      const slot = nextLayout.byId.get(next.id);
+      if (slot) {
+        glideCameraTo({ x: slot.centerX, y: slot.centerY }, true);
+      }
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      active.current = false;
+      setApplyingVariantId(null);
+      setBusy("");
+    }
+  }
+  function discardVariants() {
+    const vs = variantSessionRef.current;
+    if (!vs) return;
+    triggerLayoutAnimation();
+    setVariantSession(null);
+    if (vs.batchId && project && !active.current) {
+      void request("discardVariants", { batchId: vs.batchId }).catch(() => {});
+    }
+  }
+  function setVariantCompareMode(mode: "side-by-side" | "slider") {
+    const prev = variantSessionRef.current;
+    if (!prev || prev.status !== "ready") return;
+    const defaultLeft = prev.originalPreview
+      ? ORIGINAL_VARIANT_ID
+      : (prev.variants[0]?.id ?? "");
+    const defaultRight = prev.originalPreview
+      ? (prev.variants[0]?.id ?? ORIGINAL_VARIANT_ID)
+      : (prev.variants[1]?.id ?? prev.variants[0]?.id ?? "");
+    const nextSession: VariantSessionState = {
+      ...prev,
+      compareMode: mode,
+      sliderLeftId: prev.sliderLeftId || defaultLeft,
+      sliderRightId: prev.sliderRightId || defaultRight,
+    };
+    triggerLayoutAnimation();
+    setVariantSession(nextSession);
+    const nextLayout = computeCanvasSlots(
+      project?.screens ?? [],
+      screenPreviews,
+      compareByScreen,
+      null,
+      nextSession,
+    );
+    const slot = nextLayout.slots.find(
+      (s) =>
+        s.isVirtualVariants ||
+        (!nextSession.isNewScreen && s.id === nextSession.targetScreenId),
+    );
+    if (slot) {
+      const availW = Math.max(240, canvasW - 140);
+      const availH = Math.max(200, canvasH - 160);
+      const targetScale = Math.min(1, availW / slot.width, availH / slot.height);
+      const nextZoom = Math.max(
+        0.05,
+        Math.min(12, targetScale / Math.max(fit || 1, 0.01)),
+      );
+      setZoom(nextZoom);
+      glideCameraTo({ x: slot.centerX, y: slot.centerY }, true);
+    }
+  }
+  function focusVariantsSlot() {
+    const slot = canvasLayout.slots.find(
+      (s) =>
+        s.isVirtualVariants ||
+        (variantSession &&
+          !variantSession.isNewScreen &&
+          s.id === variantSession.targetScreenId),
+    );
+    if (!slot) return;
+    const availW = Math.max(240, canvasW - 140);
+    const availH = Math.max(200, canvasH - 140);
+    const targetScale = Math.min(1, availW / slot.width, availH / slot.height);
+    const nextZoom = Math.max(
+      0.05,
+      Math.min(12, targetScale / Math.max(fit || 1, 0.01)),
+    );
+    setZoom(nextZoom);
+    glideCameraTo({ x: slot.centerX, y: slot.centerY }, true);
+  }
   function dispatchGeneration(
     prompt: string,
     images: string[],
@@ -2555,6 +3791,23 @@ function App() {
         >
           <ImagePlus />
         </button>
+        <button
+          type="button"
+          className={
+            "trigger variants-trigger" +
+            (effectiveVariantCount > 1 ? " is-active" : "")
+          }
+          title={t("variants.title")}
+          aria-label={t("variants.triggerAria")}
+          aria-expanded={menu === "variants"}
+          disabled={!!busy}
+          onClick={() => toggle("variants")}
+        >
+          <LayoutGrid />
+          {effectiveVariantCount > 1 && (
+            <span className="variants-badge">{effectiveVariantCount}×</span>
+          )}
+        </button>
         <i />
       <button
         type="button"
@@ -2614,6 +3867,73 @@ function App() {
           {layers || <p>{t("composer.noElements")}</p>}
         </section>
       )}
+      {menu === "variants" && (
+        <section
+          className="popup variants-popover"
+          aria-label={t("variants.title")}
+        >
+          <div className="variants-popover-head">
+            <b>{t("variants.title")}</b>
+            <label className="switch">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label={t("variants.toggleAria")}
+                checked={variantsEnabled}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setVariantsEnabled(checked);
+                  saveBoolPref(VARIANTS_ENABLED_KEY, checked);
+                  if (checked && variantCount < 2) {
+                    setVariantCount(3);
+                    saveVariantCount(3);
+                  }
+                }}
+              />
+              <span />
+            </label>
+          </div>
+          <div
+            className="variants-count-grid"
+            role="group"
+            aria-label={t("variants.countAria")}
+          >
+            {[1, 2, 3, 4, 5].map((n) => {
+              const isSelected = effectiveVariantCount === n;
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  className={
+                    "variants-count-btn" + (isSelected ? " is-selected" : "")
+                  }
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    if (n === 1) {
+                      setVariantsEnabled(false);
+                      saveBoolPref(VARIANTS_ENABLED_KEY, false);
+                      setVariantCount(1);
+                      saveVariantCount(1);
+                    } else {
+                      setVariantsEnabled(true);
+                      saveBoolPref(VARIANTS_ENABLED_KEY, true);
+                      setVariantCount(n);
+                      saveVariantCount(n);
+                    }
+                  }}
+                >
+                  {n}
+                </button>
+              );
+            })}
+          </div>
+          <p className="variants-popover-hint">
+            {effectiveVariantCount > 1
+              ? t("variants.hintMulti", { count: effectiveVariantCount })
+              : t("variants.hintSingle")}
+          </p>
+        </section>
+      )}
       {menu === "models" && (
         <ModelPicker
           providerStates={providerStates}
@@ -2646,11 +3966,18 @@ function App() {
     setSelection(undefined);
     setInspecting(false);
     setVersionPopoverScreenId(null);
+    setBrowserAssetsPopoverId(null);
+    setBrowserScreens([]);
+    if (isTauri()) {
+      void invoke("canvas_browser_close_all").catch(() => {});
+    }
     setCompareByScreen({});
     setInspectedVersionByScreen({});
+    setVariantSession(null);
     setNewScreen(false);
     clearContext();
     clearLiveStream();
+    clearVariantStreams();
   };
 
   return (
@@ -2673,6 +4000,7 @@ function App() {
         if (!(e.target as Element).closest(".popup,.trigger")) {
           setMenu(null);
           setVersionPopoverScreenId(null);
+          setBrowserAssetsPopoverId(null);
         }
       }}
     >
@@ -2923,6 +4251,21 @@ function App() {
           )}
         </button>
 
+        {project && (
+          <button
+            type="button"
+            className={`header-pill header-add-browser-btn${
+              browserScreens.some((b) => b.agentControlled) ? " is-agent-active" : ""
+            }`}
+            title={t("browser.addScreen")}
+            onClick={() => addBrowserScreen()}
+          >
+            <Globe className="header-pill-icon" />
+            <Plus className="header-add-plus" />
+            <span>{t("browser.title")}</span>
+          </button>
+        )}
+
         <button
           type="button"
           className="header-icon-btn"
@@ -3095,6 +4438,12 @@ function App() {
             liveTurn={liveTurn}
             failedTurn={failedTurn}
             turnDetails={turnDetails}
+            pendingVariants={variantSession}
+            applyingVariantId={applyingVariantId}
+            onFocusVariants={focusVariantsSlot}
+            onSetVariantCompareMode={setVariantCompareMode}
+            onAdoptVariant={(vid) => void adoptVariant(vid)}
+            onDiscardVariants={discardVariants}
             busy={!!busy}
             onClearHistory={() => clearDialog.current?.showModal()}
             onSelectScreen={(screenId) => {
@@ -3159,6 +4508,7 @@ function App() {
               className="stage"
               onPointerDown={(e) => {
                 if (pan || spacePan || e.button === 1) {
+                  setIsPanning(true);
                   dragging.current = {
                     startX: e.clientX,
                     startY: e.clientY,
@@ -3178,10 +4528,16 @@ function App() {
                   });
                 }
               }}
-              onPointerUp={() => (dragging.current = null)}
-              onPointerCancel={() => (dragging.current = null)}
+              onPointerUp={() => {
+                dragging.current = null;
+                setIsPanning(false);
+              }}
+              onPointerCancel={() => {
+                dragging.current = null;
+                setIsPanning(false);
+              }}
               onWheel={(e) => {
-                if ((e.target as Element).closest(".popup")) return;
+                if ((e.target as Element).closest(".popup,.canvas-browser-chrome")) return;
                 setZoom((z) =>
                   Math.max(0.05, Math.min(12, z * Math.exp(-e.deltaY * 0.001))),
                 );
@@ -3191,7 +4547,15 @@ function App() {
               {canvasLayout.slots.length === 0 ? (
                 <div className="blank">
                   <h2>{t("canvas.emptyTitle")}</h2>
-                  {t("canvas.emptyDesc")}
+                  <p>{t("canvas.emptyDesc")}</p>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm blank-browser-btn"
+                    onClick={() => addBrowserScreen()}
+                  >
+                    <Globe />
+                    <span>{t("browser.addScreen")}</span>
+                  </button>
                 </div>
               ) : (
                 <div
@@ -3207,6 +4571,180 @@ function App() {
                     const slotStyle = {
                       transform: `translate3d(${tx}px, ${ty}px, 0)`,
                     };
+
+                    if (slot.isBrowserScreen) {
+                      const bs = browserScreens.find((b) => b.id === slot.id);
+                      if (!bs) return null;
+                      return (
+                        <div
+                          key={slot.id}
+                          className="screen-slot is-browser-screen"
+                          style={slotStyle}
+                        >
+                          <CanvasBrowserCard
+                            screen={bs}
+                            viewScale={viewScale}
+                            isLive={liveBrowserIds.has(bs.id)}
+                            assetsPopoverOpen={browserAssetsPopoverId === bs.id}
+                            onToggleAssetsPopover={() =>
+                              setBrowserAssetsPopoverId((prev) =>
+                                prev === bs.id ? null : bs.id,
+                              )
+                            }
+                            onRegisterViewportEl={(id, el) => {
+                              if (el) browserViewportRefs.current.set(id, el);
+                              else browserViewportRefs.current.delete(id);
+                            }}
+                            onNavigate={(url) => {
+                              if (isTauri()) {
+                                void invoke("canvas_browser_navigate", {
+                                  id: bs.id,
+                                  url,
+                                }).catch((err) => setError(String(err)));
+                              }
+                            }}
+                            onBack={() => {
+                              if (isTauri()) {
+                                void invoke("canvas_browser_nav_action", {
+                                  id: bs.id,
+                                  action: "back",
+                                }).catch(() => {});
+                              }
+                            }}
+                            onForward={() => {
+                              if (isTauri()) {
+                                void invoke("canvas_browser_nav_action", {
+                                  id: bs.id,
+                                  action: "forward",
+                                }).catch(() => {});
+                              }
+                            }}
+                            onReload={() => {
+                              if (isTauri()) {
+                                void invoke("canvas_browser_nav_action", {
+                                  id: bs.id,
+                                  action: "reload",
+                                }).catch(() => {});
+                              }
+                            }}
+                            onSetPreset={(preset) => {
+                              const dims = BROWSER_PRESET_SIZES[preset];
+                              triggerLayoutAnimation();
+                              setBrowserScreens((prev) =>
+                                prev.map((item) =>
+                                  item.id === bs.id
+                                    ? {
+                                        ...item,
+                                        width: dims.width,
+                                        height: dims.height,
+                                        preset,
+                                      }
+                                    : item,
+                                ),
+                              );
+                            }}
+                            onResize={(width, height) => {
+                              setBrowserScreens((prev) =>
+                                prev.map((item) =>
+                                  item.id === bs.id
+                                    ? { ...item, width, height, preset: "custom" }
+                                    : item,
+                                ),
+                              );
+                            }}
+                            onResizeStateChange={(resizing) =>
+                              setIsResizingBrowser(resizing)
+                            }
+                            onFocus100={() => focusBrowser100(bs.id)}
+                            onActivate={() => activateBrowserScreen(bs.id)}
+                            onInsertScreenRef={() => {
+                              const el = editor.current;
+                              const label = bs.title || bs.url;
+                              const token = ` [Browser: ${label} (${bs.url})] `;
+                              if (el) {
+                                el.focus();
+                                document.execCommand("insertText", false, token);
+                              }
+                            }}
+                            onInsertAssetRef={(asset) => {
+                              const el = editor.current;
+                              const kindLabel =
+                                asset.kind === "logo"
+                                  ? "Logo"
+                                  : asset.kind === "icon"
+                                    ? "Icon"
+                                    : "Bild";
+                              const token = ` [${kindLabel}: ${asset.label} -> $asset:${asset.id}] `;
+                              if (el) {
+                                el.focus();
+                                document.execCommand("insertText", false, token);
+                              }
+                            }}
+                            onRefreshAssets={() => {
+                              if (!isTauri()) return;
+                              void invoke<{
+                                screenshotBase64?: string;
+                                rawAssets?: Array<{
+                                  kind?: "logo" | "icon" | "image";
+                                  label?: string;
+                                  width?: number;
+                                  height?: number;
+                                  sourceUrl?: string;
+                                  dataUrl?: string;
+                                }>;
+                              }>("canvas_browser_capture", { id: bs.id })
+                                .then((res) => {
+                                  if (!res) return;
+                                  const extracted: BrowserAsset[] = (
+                                    res.rawAssets ?? []
+                                  )
+                                    .filter(
+                                      (a) =>
+                                        typeof a.dataUrl === "string" &&
+                                        a.dataUrl.startsWith("data:image/"),
+                                    )
+                                    .map((a, idx) => {
+                                      const w = Math.max(1, Math.round(a.width || 64));
+                                      const h = Math.max(1, Math.round(a.height || 64));
+                                      const kind =
+                                        a.kind === "logo" || a.kind === "icon"
+                                          ? a.kind
+                                          : "image";
+                                      return {
+                                        id: `asset_${kind}_${idx + 1}`,
+                                        kind,
+                                        label: (a.label || "Asset").slice(0, 60),
+                                        width: w,
+                                        height: h,
+                                        aspectRatio: Number((w / h).toFixed(3)),
+                                        sourceUrl: a.sourceUrl || bs.url,
+                                        mimeType: "image/png",
+                                        dataUrl: a.dataUrl!,
+                                      };
+                                    });
+                                  setBrowserScreens((prev) =>
+                                    prev.map((item) =>
+                                      item.id === bs.id
+                                        ? {
+                                            ...item,
+                                            snapshot:
+                                              res.screenshotBase64 ?? item.snapshot,
+                                            assets:
+                                              extracted.length > 0
+                                                ? extracted
+                                                : item.assets,
+                                          }
+                                        : item,
+                                    ),
+                                  );
+                                })
+                                .catch(() => {});
+                            }}
+                            onClose={() => closeBrowserScreen(bs.id)}
+                          />
+                        </div>
+                      );
+                    }
 
                     if (slot.isVirtualLive && liveStream) {
                       return (
@@ -3234,10 +4772,176 @@ function App() {
                       );
                     }
 
+                    if (slot.isVirtualVariants && variantSession) {
+                      const gapPx = Math.max(
+                        8,
+                        Math.round(COMPARE_CARD_GAP * viewScale),
+                      );
+                      return (
+                        <div
+                          key={slot.id}
+                          className="screen-slot is-comparing is-variants"
+                          style={slotStyle}
+                        >
+                          {variantSession.status === "generating" ? (
+                            <VariantGeneratingStage
+                              session={variantSession}
+                              viewScale={viewScale}
+                              gapPx={gapPx}
+                            />
+                          ) : variantSession.compareMode === "slider" &&
+                            (variantSession.originalPreview ? 1 : 0) +
+                              variantSession.variants.length >=
+                              2 ? (
+                            <VariantSliderArt
+                              session={variantSession}
+                              viewScale={viewScale}
+                              applyingVariantId={applyingVariantId}
+                              onChangeSliderPos={(pos) =>
+                                setVariantSession((prev) =>
+                                  prev ? { ...prev, sliderPos: pos } : prev,
+                                )
+                              }
+                              onChangePair={(leftId, rightId) =>
+                                setVariantSession((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        sliderLeftId: leftId,
+                                        sliderRightId: rightId,
+                                      }
+                                    : prev,
+                                )
+                              }
+                              onSwitchToSideBySide={() =>
+                                setVariantCompareMode("side-by-side")
+                              }
+                              onAdopt={(vid) => void adoptVariant(vid)}
+                              onDiscard={discardVariants}
+                            />
+                          ) : (
+                            <VariantSideBySideArt
+                              session={variantSession}
+                              viewScale={viewScale}
+                              gapPx={gapPx}
+                              applyingVariantId={applyingVariantId}
+                              onToggleVariant={(vid) => {
+                                setVariantSession((prev) => {
+                                  if (!prev) return prev;
+                                  const cur = prev.visibleVariantIds;
+                                  const nextIds = cur.includes(vid)
+                                    ? cur.length > 2
+                                      ? cur.filter((x) => x !== vid)
+                                      : cur
+                                    : [...cur, vid];
+                                  if (nextIds.length === cur.length) return prev;
+                                  triggerLayoutAnimation();
+                                  return {
+                                    ...prev,
+                                    visibleVariantIds: nextIds,
+                                  };
+                                });
+                              }}
+                              onSwitchToSlider={() =>
+                                setVariantCompareMode("slider")
+                              }
+                              onAdopt={(vid) => void adoptVariant(vid)}
+                              onDiscard={discardVariants}
+                            />
+                          )}
+                        </div>
+                      );
+                    }
+
                     const screen = project.screens.find(
                       (s) => s.id === slot.id,
                     );
                     if (!screen) return null;
+
+                    if (
+                      variantSession &&
+                      !variantSession.isNewScreen &&
+                      variantSession.targetScreenId === screen.id
+                    ) {
+                      const gapPx = Math.max(
+                        8,
+                        Math.round(COMPARE_CARD_GAP * viewScale),
+                      );
+                      return (
+                        <div
+                          key={slot.id}
+                          className="screen-slot is-comparing is-variants"
+                          style={slotStyle}
+                        >
+                          {variantSession.status === "generating" ? (
+                            <VariantGeneratingStage
+                              session={variantSession}
+                              viewScale={viewScale}
+                              gapPx={gapPx}
+                            />
+                          ) : variantSession.compareMode === "slider" &&
+                            (variantSession.originalPreview ? 1 : 0) +
+                              variantSession.variants.length >=
+                              2 ? (
+                            <VariantSliderArt
+                              session={variantSession}
+                              viewScale={viewScale}
+                              applyingVariantId={applyingVariantId}
+                              onChangeSliderPos={(pos) =>
+                                setVariantSession((prev) =>
+                                  prev ? { ...prev, sliderPos: pos } : prev,
+                                )
+                              }
+                              onChangePair={(leftId, rightId) =>
+                                setVariantSession((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        sliderLeftId: leftId,
+                                        sliderRightId: rightId,
+                                      }
+                                    : prev,
+                                )
+                              }
+                              onSwitchToSideBySide={() =>
+                                setVariantCompareMode("side-by-side")
+                              }
+                              onAdopt={(vid) => void adoptVariant(vid)}
+                              onDiscard={discardVariants}
+                            />
+                          ) : (
+                            <VariantSideBySideArt
+                              session={variantSession}
+                              viewScale={viewScale}
+                              gapPx={gapPx}
+                              applyingVariantId={applyingVariantId}
+                              onToggleVariant={(vid) => {
+                                setVariantSession((prev) => {
+                                  if (!prev) return prev;
+                                  const cur = prev.visibleVariantIds;
+                                  const nextIds = cur.includes(vid)
+                                    ? cur.length > 2
+                                      ? cur.filter((x) => x !== vid)
+                                      : cur
+                                    : [...cur, vid];
+                                  if (nextIds.length === cur.length) return prev;
+                                  triggerLayoutAnimation();
+                                  return {
+                                    ...prev,
+                                    visibleVariantIds: nextIds,
+                                  };
+                                });
+                              }}
+                              onSwitchToSlider={() =>
+                                setVariantCompareMode("slider")
+                              }
+                              onAdopt={(vid) => void adoptVariant(vid)}
+                              onDiscard={discardVariants}
+                            />
+                          )}
+                        </div>
+                      );
+                    }
 
                     const isEditingThisLive = Boolean(
                       liveStream?.active &&
@@ -4073,7 +5777,10 @@ function App() {
                 </div>
               )}
             </div>
-          {(project.screens.length > 0 || liveStream?.active) && (
+          {(project.screens.length > 0 ||
+            browserScreens.length > 0 ||
+            liveStream?.active ||
+            variantSession) && (
             <nav aria-label={t("canvas.toolsAria")}>
               <button
                 title={t("canvas.select")}
@@ -4136,6 +5843,14 @@ function App() {
                 onClick={fitAllScreens}
               >
                 <Maximize2 />
+              </button>
+              <hr />
+              <button
+                title={t("browser.addScreen")}
+                aria-label={t("browser.addScreen")}
+                onClick={() => addBrowserScreen()}
+              >
+                <Globe />
               </button>
             </nav>
           )}
@@ -4392,6 +6107,8 @@ function App() {
         installingSystem={installingSystem}
         adaptiveExportDefault={adaptive}
         onAdaptiveExportDefaultChange={updateAdaptiveDefault}
+        fullAgentAccess={fullAgentAccess}
+        onFullAgentAccessChange={updateFullAgentAccess}
         busy={!!busy}
         isDesktop={isTauri()}
         onToggleProvider={toggleProvider}

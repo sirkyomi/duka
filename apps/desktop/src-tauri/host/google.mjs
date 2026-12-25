@@ -18,10 +18,12 @@ const adapter = {
   commands: ["agy", "antigravity"],
   commandLabel: "Antigravity (agy / antigravity)",
   isolateProfile: () => hasApiKey(),
-  args: () =>
-    hasApiKey()
-      ? ["acp", "--disable-telemetry", "--sandbox", "--app-data-dir", "duka-google"]
-      : ["acp", "--disable-telemetry", "--sandbox"],
+  args: (input) => {
+    const base = ["acp", "--disable-telemetry"];
+    if (input?.fullAccess !== true) base.push("--sandbox");
+    if (hasApiKey()) base.push("--app-data-dir", "duka-google");
+    return base;
+  },
   get binary() {
     return process.env.DUKA_ANTIGRAVITY;
   },
@@ -43,7 +45,7 @@ const adapter = {
     await rpc("authenticate", { methodId: "gemini-api-key" });
   },
   async configure({ sessionId, configOptions, models }, input, rpc) {
-    safeMode(configOptions);
+    if (input?.fullAccess !== true) safeMode(configOptions);
     const option = configOptions.find((o) => o.category === "model");
     const thought = configOptions.find((o) => o.category === "thought_level");
     const choices = (option?.options ?? []).flatMap(({ value: id, name }) => {
@@ -81,7 +83,7 @@ const adapter = {
         configId,
         value,
       });
-      safeMode(next);
+      if (input?.fullAccess !== true) safeMode(next);
       if (
         !next.some((o) => o.id === configId && o.currentValue === value) ||
         !next.some((o) => o.id === option.id && o.currentValue === input.model)

@@ -5,7 +5,10 @@ import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { prepareImages } from "./codex.mjs";
 import { findOnPath, killProcessTree, profileEnv, spawnSpec } from "./cli.mjs";
-import { createOperationStreamParser } from "./stream-parser.mjs";
+import {
+  createOperationStreamParser,
+  extractJsonObject,
+} from "./stream-parser.mjs";
 
 const hasApiKey = () => Boolean(process.env.ANTHROPIC_API_KEY?.trim());
 
@@ -88,6 +91,7 @@ function inspect({ fresh = false } = {}) {
     const hasSafeMode = help.includes("--safe-mode");
     const hasSettingSources = help.includes("--setting-sources");
     const hasDisableSlash = help.includes("--disable-slash-commands");
+    const hasPermissionMode = help.includes("--permission-mode");
     if (apiKeyMode) {
       if (!help.includes("--bare"))
         throw Error(
@@ -122,7 +126,7 @@ function inspect({ fresh = false } = {}) {
           "Bitte zuerst mit claude auth login anmelden (Claude-Abo) oder ANTHROPIC_API_KEY setzen.",
         );
     }
-    const result = { apiKeyMode, hasSafeMode, hasDisableSlash };
+    const result = { apiKeyMode, hasSafeMode, hasDisableSlash, hasPermissionMode };
     inspectCache = { key: cacheKey, value: result };
     return result;
   } finally {
@@ -142,7 +146,15 @@ export function models() {
 }
 
 export async function generate(
-  { model, effort, prompt, images = [], validateImage },
+  {
+    model,
+    effort,
+    prompt,
+    images = [],
+    validateImage,
+    fullAccess = false,
+    projectFolder,
+  },
   progress,
   signal,
 ) {
@@ -151,6 +163,7 @@ export async function generate(
   if (!["sonnet", "opus"].includes(model) || !["low", "medium", "high"].includes(effort))
     throw Error("Claude-Modell oder Denkaufwand ungültig.");
   const cwd = realpathSync(mkdtempSync(join(tmpdir(), "duka-claude-")));
+  const runCwd = fullAccess && projectFolder ? projectFolder : cwd;
   try {
     prepareImages(images, cwd, validateImage);
     const content = [
@@ -164,34 +177,52 @@ export async function generate(
         },
       })),
     ];
-    const args = [
-      ...(config.apiKeyMode
-        ? ["--bare"]
-        : [
-            ...(config.hasSafeMode
-              ? ["--safe-mode"]
-              : ["--setting-sources", ""]),
-            ...(config.hasDisableSlash ? ["--disable-slash-commands"] : []),
-          ]),
-      "-p",
-      "--verbose",
-      "--tools",
-      "",
-      "--strict-mcp-config",
-      "--no-session-persistence",
-      "--model",
-      model,
-      "--effort",
-      effort,
-      "--input-format",
-      "stream-json",
-      "--output-format",
-      "stream-json",
-      "--include-partial-messages",
-    ];
+    const args = fullAccess
+      ? [
+          ...(config.hasPermissionMode
+            ? ["--permission-mode", "bypassPermissions"]
+            : []),
+          "-p",
+          "--verbose",
+          "--no-session-persistence",
+          "--model",
+          model,
+          "--effort",
+          effort,
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--include-partial-messages",
+        ]
+      : [
+          ...(config.apiKeyMode
+            ? ["--bare"]
+            : [
+                ...(config.hasSafeMode
+                  ? ["--safe-mode"]
+                  : ["--setting-sources", ""]),
+                ...(config.hasDisableSlash ? ["--disable-slash-commands"] : []),
+              ]),
+          "-p",
+          "--verbose",
+          "--tools",
+          "",
+          "--strict-mcp-config",
+          "--no-session-persistence",
+          "--model",
+          model,
+          "--effort",
+          effort,
+          "--input-format",
+          "stream-json",
+          "--output-format",
+          "stream-json",
+          "--include-partial-messages",
+        ];
     const spec = spawnSpec(binary(), args);
     const child = spawn(spec.command, spec.args, {
-      cwd,
+      cwd: runCwd,
       env: environment(cwd, config.apiKeyMode),
       windowsHide: true,
       stdio: ["pipe", "pipe", "ignore"],
@@ -205,6 +236,7 @@ export async function generate(
       size = 0;
     const emitEvent = (event) => progress("\u001e" + JSON.stringify(event));
     const parser = createOperationStreamParser({
+      allowEmbedFile: fullAccess,
       onIntent: (intent) =>
         emitEvent({ type: "stream_intent", intent }),
       onNote: (note) => emitEvent({ type: "stream_note", note }),
@@ -245,18 +277,28 @@ export async function generate(
         try {
           const m = JSON.parse(line);
           if (
+            !fullAccess &&
             m.type === "system" &&
             m.subtype === "init" &&
             (m.tools?.length || m.mcp_servers?.length)
           )
             return stop("Claude-Werkzeuge sind aktiv.");
           if (
-            (m.type === "assistant" &&
+            !fullAccess &&
+            ((m.type === "assistant" &&
               m.message.content.some((b) => b.type.includes("tool"))) ||
-            m.event?.content_block?.type?.includes("tool") ||
-            m.type === "control_request"
+              m.event?.content_block?.type?.includes("tool") ||
+              m.type === "control_request")
           )
             return stop("Werkzeugzugriff blockiert.");
+          if (fullAccess && m.event?.content_block?.type === "tool_use") {
+            const toolName = m.event.content_block.name || "Werkzeug";
+            emitEvent({
+              type: "phase",
+              phase: "browsing",
+              label: `Claude Code nutzt ${toolName} …`,
+            });
+          }
           if (
             m.event?.delta?.type === "thinking_delta" &&
             typeof m.event.delta.thinking === "string" &&
@@ -308,12 +350,7 @@ export async function generate(
           "Claude-Auftrag fehlgeschlagen. Anmeldung, Modell und Nutzungslimit prüfen.",
         );
       try {
-        return JSON.parse(
-          raw
-            .trim()
-            .replace(/^\x60\x60\x60(?:json)?\s*/, "")
-            .replace(/\s*\x60\x60\x60$/, ""),
-        );
+        return extractJsonObject(raw);
       } catch {
         throw Error("Ungültige Duka-Antwort von Claude Code.");
       }
