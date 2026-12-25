@@ -1381,6 +1381,14 @@ test("preview returns matching pixels and geometry for a pinned screen", (t) => 
   assert.equal(editable.boxes[0].style.geometry, undefined);
   assert.deepEqual(Buffer.from(first.png, "base64"),
     readFileSync(join(dir, "history", sample.id, "1", "preview.png")));
+  const previewSvgPath = join(dir, "history", sample.id, "1", "preview.svg");
+  assert.ok(first.svg && typeof first.svg === "string");
+  const decodedSvg = Buffer.from(first.svg, "base64").toString("utf8");
+  assert.match(decodedSvg, /<svg\b[^>]*viewBox="0 0 900 /);
+  assert.deepEqual(Buffer.from(first.svg, "base64"), readFileSync(previewSvgPath));
+  unlinkSync(previewSvgPath);
+  const regenerated = run("preview", { id: sample.id, version: 1 });
+  assert.equal(regenerated.svg, first.svg);
   assert.equal(run("preview", { id: sample.id }).version, 2);
 });
 

@@ -109,9 +109,9 @@ function StyleForm({
   const different = hex.toLowerCase() !== initial.toLowerCase();
   const [content, setContent] = useState(s.content);
   const textChanged = content !== s.content;
-  const valid =
-    (!textChanged || !!content?.trim()) &&
-    (!different || /^#[0-9a-f]{6}$/i.test(hex));
+  const textValid = !textChanged || Boolean(content?.trim());
+  const hexValid = !different || /^#[0-9a-f]{6}$/i.test(hex);
+  const valid = textValid && hexValid;
   const dirty = textChanged || different || Object.keys(changes).length > 0;
   return (
     <form
@@ -138,8 +138,13 @@ function StyleForm({
             rows={3}
             disabled={busy}
             onChange={(event) => setContent(event.target.value)}
-            aria-invalid={textChanged && !content.trim()}
+            aria-invalid={!textValid}
           />
+          {!textValid && (
+            <small className="field-error" role="alert">
+              Text darf nicht leer sein.
+            </small>
+          )}
         </label>
       )}
       {fields.map(([key, label, value, min, max, unit]) => {
@@ -170,20 +175,29 @@ function StyleForm({
       })}
       {color && (
         <>
-          <label>
+          <label className="color-edit-row">
             Füllung
             <input
               type="text"
               spellCheck={false}
-              aria-invalid={!valid}
+              aria-invalid={!hexValid}
               value={hex}
               disabled={busy}
               onChange={(e) => setHex(e.target.value)}
             />
-            <span style={{ backgroundColor: valid ? hex : "transparent" }} />
+            <input
+              type="color"
+              className="color-picker-swatch"
+              aria-label="Füllfarbe wählen"
+              disabled={busy}
+              value={/^#[0-9a-f]{6}$/i.test(hex) ? hex : "#000000"}
+              onChange={(e) => setHex(e.target.value)}
+            />
           </label>
-          {!valid ? (
-            <small>Farbwert als #RRGGBB eingeben.</small>
+          {!hexValid ? (
+            <small className="field-error" role="alert">
+              Farbwert als #RRGGBB eingeben.
+            </small>
           ) : (
             color.token && (
               <small>
@@ -230,14 +244,21 @@ export function Inspector({
         <b title={box.name}>{box.name}</b>
         {s?.editable && !editing && (
           <button
+            type="button"
             title="Eigenschaften bearbeiten"
+            aria-label="Eigenschaften bearbeiten"
             disabled={busy}
             onClick={() => setEditing(true)}
           >
             <Pencil />
           </button>
         )}
-        <button title="Eigenschaften ausblenden" onClick={close}>
+        <button
+          type="button"
+          title="Eigenschaften ausblenden"
+          aria-label="Eigenschaften ausblenden"
+          onClick={close}
+        >
           <X />
         </button>
       </div>

@@ -38,11 +38,11 @@ test("isolated runtime creates, edits, refreshes and refuses stale writes", asyn
   mkdirSync(folder);
   const shared = join(root, "shared");
   const controller = new AbortController();
-  const ask = (action, data = {}, generate) =>
+  const ask = (action, data = {}, generate, onProgress = () => {}) =>
     dispatch(
       { action, data, shared, folder },
       seed,
-      () => {},
+      onProgress,
       controller.signal,
       { generate },
     );
@@ -62,11 +62,25 @@ test("isolated runtime creates, edits, refreshes and refuses stale writes", asyn
   rmSync(pending, { recursive: true });
   await assert.rejects(ask("create"));
   const data = { id: project.id, revision: 0, prompt: "Startseite" };
-  const first = await ask("generate", data, async ({ prompt }) => {
-    assert.match(prompt, /root_main/);
-    assert.ok(!prompt.includes(folder));
-    return sample;
-  });
+  const firstEvents = [];
+  const first = await ask(
+    "generate",
+    data,
+    async ({ prompt }) => {
+      assert.match(prompt, /root_main/);
+      assert.ok(!prompt.includes(folder));
+      return sample;
+    },
+    (msg) => firstEvents.push(msg),
+  );
+  const firstParsed = firstEvents
+    .filter((m) => m.startsWith("\u001e"))
+    .map((m) => JSON.parse(m.slice(1)));
+  assert.ok(
+    firstParsed.some(
+      (e) => e.type === "stream_init" && e.round === 1 && e.document === null,
+    ),
+  );
   assert.equal(first.history[0].prompt, data.prompt);
   assert.equal(first.preview.version, 1);
   assert.equal(first.preview.width, 900);
@@ -75,29 +89,63 @@ test("isolated runtime creates, edits, refreshes and refuses stale writes", asyn
     46,
   );
   assert.match(first.preview.png, /^iVBOR/);
+  assert.ok(first.preview.svg && typeof first.preview.svg === "string");
+  assert.match(
+    Buffer.from(first.preview.svg, "base64").toString("utf8"),
+    /<svg\b[^>]*viewBox=/,
+  );
   await assert.rejects(
     ask("generate", data, () => assert.fail()),
     /aktuell/,
   );
+  const secondEvents = [];
+  let secondTurnCall = 0;
   const second = await ask(
     "generate",
-    { ...data, revision: 1, includeHistory: true },
+    { ...data, revision: 1, includeHistory: true, maxRounds: 2 },
     async ({ prompt }) => {
-      assert.ok(prompt.includes("Your projects"));
-      assert.deepEqual(JSON.parse(prompt.split("\n").at(-1)).previousTurns, [
-        { request: data.prompt, summary: first.history[0].note },
-      ]);
-      return {
-        intent: "edit",
-        operations: [
-          {
-            op: "update",
-            nodeId: "title",
-            patch: { content: "Andere Projekte" },
-          },
-        ],
-      };
+      secondTurnCall++;
+      if (secondTurnCall === 1) {
+        assert.ok(prompt.includes("Your projects"));
+        assert.deepEqual(JSON.parse(prompt.split("\n").at(-1)).previousTurns, [
+          { request: data.prompt, summary: first.history[0].note },
+        ]);
+        return {
+          intent: "edit",
+          operations: [
+            {
+              op: "update",
+              nodeId: "title",
+              patch: { content: "Andere Projekte" },
+            },
+          ],
+        };
+      }
+      return { done: true, note: "Sieht sauber aus.", operations: [] };
     },
+    (msg) => secondEvents.push(msg),
+  );
+  const secondParsed = secondEvents
+    .filter((m) => m.startsWith("\u001e"))
+    .map((m) => JSON.parse(m.slice(1)));
+  assert.ok(
+    secondParsed.some(
+      (e) => e.type === "stream_init" && e.round === 1 && e.document !== null,
+    ),
+  );
+  assert.ok(
+    secondParsed.some(
+      (e) =>
+        e.type === "round_commit" &&
+        e.round === 1 &&
+        typeof e.png === "string" &&
+        e.png.length > 0,
+    ),
+  );
+  assert.ok(
+    secondParsed.some(
+      (e) => e.type === "stream_init" && e.round === 2 && e.document !== null,
+    ),
   );
   assert.equal(second.preview.version, 2);
   assert.notEqual(first.preview.png, second.preview.png);
@@ -105,6 +153,7 @@ test("isolated runtime creates, edits, refreshes and refuses stale writes", asyn
   assert.deepEqual(await ask("versionPreview", older), {
     version: 1,
     png: first.preview.png,
+    svg: first.preview.svg,
     sha256: first.screens[0].sha256,
   });
   for (const patch of [
@@ -596,4 +645,114 @@ test("partial runtime copies are preserved and replaced alongside the old instal
     process.platform === "win32" ? "duka.cmd" : "duka",
   );
   assert.match(readFileSync(launcher, "utf8"), /-repair-1/);
+});
+
+test("multi-round visual review refines draft and stops when done", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "duka review loop "));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const folder = join(root, "Project");
+  const shared = join(root, "shared");
+  mkdirSync(folder);
+  const controller = new AbortController();
+  const ask = (action, data = {}, generate, onProgress = () => {}) =>
+    dispatch(
+      { action, data, shared, folder },
+      seed,
+      onProgress,
+      controller.signal,
+      { generate },
+    );
+  const project = await ask("create");
+  let call = 0;
+  const result = await ask(
+    "generate",
+    {
+      id: project.id,
+      revision: 0,
+      prompt: "Dashboard entwerfen",
+      maxRounds: 3,
+    },
+    async ({ prompt, images }) => {
+      call++;
+      if (call === 1) {
+        return sample;
+      }
+      assert.equal(images.length, 1);
+      assert.match(images[0], /^data:image\/png;base64,iVBOR/);
+      assert.ok(prompt.includes('"audit"'));
+      if (call === 2) {
+        return {
+          done: false,
+          note: "Titel angepasst",
+          operations: [
+            {
+              op: "update",
+              nodeId: "title",
+              patch: { content: "Verfeinerte Projekte" },
+            },
+          ],
+        };
+      }
+      return {
+        done: true,
+        note: "Alles sauber gerendert.",
+        operations: [],
+      };
+    },
+  );
+  assert.equal(call, 3);
+  assert.equal(result.preview.version, 2);
+  assert.equal(result.revision, 2);
+  assert.equal(result.history[0].note, "Alles sauber gerendert.");
+});
+
+test("systemStatus inspects engine, skill, CLI and providers; installSystem installs components and global skill", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "duka system setup "));
+  const prevGlobalSkill = process.env.DUKA_GLOBAL_SKILL_DIR;
+  const globalSkillDir = join(root, "global-skills", "duka");
+  process.env.DUKA_GLOBAL_SKILL_DIR = globalSkillDir;
+  t.after(() => {
+    if (prevGlobalSkill === undefined) delete process.env.DUKA_GLOBAL_SKILL_DIR;
+    else process.env.DUKA_GLOBAL_SKILL_DIR = prevGlobalSkill;
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  const shared = join(root, "shared");
+  const controller = new AbortController();
+  const ask = (action, data = {}) =>
+    dispatch({ action, data, shared }, seed, () => {}, controller.signal);
+
+  const before = await ask("systemStatus");
+  assert.equal(before.allCoreReady, false);
+  assert.equal(before.engine.installedInShared, false);
+  assert.equal(before.engine.ready, true);
+  assert.equal(before.skill.bundledReady, true);
+  assert.ok(before.skill.referenceCount > 0);
+  assert.equal(before.skill.globalInstalled, false);
+  assert.equal(before.skill.globalUpToDate, false);
+  assert.equal(before.cli.installed, false);
+  for (const key of ["Codex", "Claude Code", "Google", "OpenCode"]) {
+    assert.ok(key in before.providers);
+    assert.equal(typeof before.providers[key].cliInstalled, "boolean");
+    assert.equal(typeof before.providers[key].installHint, "string");
+  }
+
+  const after = await ask("installSystem", { installGlobalSkill: true });
+  assert.equal(after.allCoreReady, true);
+  assert.equal(after.engine.installedInShared, true);
+  assert.equal(after.engine.ready, true);
+  assert.equal(after.cli.installed, true);
+  assert.equal(after.skill.globalInstalled, true);
+  assert.equal(after.skill.globalUpToDate, true);
+  assert.ok(existsSync(join(globalSkillDir, "SKILL.md")));
+  assert.ok(existsSync(join(globalSkillDir, "references")));
+
+  // Tamper with global SKILL.md and confirm outdated detection + repair.
+  writeFileSync(join(globalSkillDir, "SKILL.md"), "# outdated\n", "utf8");
+  const outdated = await ask("systemStatus");
+  assert.equal(outdated.skill.globalInstalled, true);
+  assert.equal(outdated.skill.globalUpToDate, false);
+
+  const repaired = await ask("installSystem", { installGlobalSkill: true });
+  assert.equal(repaired.skill.globalUpToDate, true);
 });

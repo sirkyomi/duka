@@ -3,19 +3,31 @@ const adapter = {
   name: "OpenCode",
   identity: "OpenCode",
   command: "opencode",
+  commands: ["opencode"],
   args: ["acp"],
+  isolateProfile: () =>
+    Boolean(
+      process.env.OPENCODE_API_KEY?.trim() ||
+        process.env.DUKA_OPENCODE_ISOLATED === "1",
+    ),
+  authError:
+    "Bitte zuerst bei OpenCode anmelden (opencode auth login) oder OPENCODE_API_KEY setzen.",
   get binary() {
     return process.env.DUKA_OPENCODE;
   },
-  environment: () => ({
-    OPENCODE_API_KEY: process.env.OPENCODE_API_KEY,
-    OPENCODE_CONFIG_CONTENT: JSON.stringify({
-      permission: { "*": "deny" },
-      share: "disabled",
-      // Disposable turns have no title to display. Avoid a second model request.
-      agents: { title: { disabled: true } },
-    }),
-  }),
+  environment: () => {
+    const env = {
+      OPENCODE_CONFIG_CONTENT: JSON.stringify({
+        permission: { "*": "deny" },
+        share: "disabled",
+        // Disposable turns have no title to display. Avoid a second model request.
+        agents: { title: { disabled: true } },
+      }),
+    };
+    if (process.env.OPENCODE_API_KEY)
+      env.OPENCODE_API_KEY = process.env.OPENCODE_API_KEY;
+    return env;
+  },
   async configure(session, input, rpc) {
     const { sessionId } = session;
     const option = session.configOptions?.find(

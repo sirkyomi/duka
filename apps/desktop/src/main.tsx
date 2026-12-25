@@ -2,26 +2,36 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import {
+  AlertTriangle,
+  ArchiveRestore,
   ArrowUp,
   Undo2,
-  LayoutGrid,
   Redo2,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Columns2,
+  Crop,
   FolderOpen,
   Download,
   Hand,
-  History,
   ImagePlus,
+  Info,
   Layers,
+  Loader2,
+  Maximize2,
   Minus,
   MousePointer2,
+  PanelLeftOpen,
   Plus,
-  Scan,
+  RotateCcw,
+  SlidersHorizontal,
   Square,
   Monitor,
   RefreshCw,
+  Settings,
+  Wand2,
   X,
   Focus,
 } from "lucide-react";
@@ -29,10 +39,70 @@ import "@fontsource/ibm-plex-sans/latin-400.css";
 import "@fontsource/ibm-plex-sans/latin-500.css";
 import "@fontsource/ibm-plex-sans/latin-600.css";
 import "@fontsource/ibm-plex-sans/latin-700.css";
+import "@fontsource/ibm-plex-mono/latin-400.css";
+import "@fontsource/ibm-plex-mono/latin-500.css";
+import "@fontsource/ibm-plex-mono/latin-600.css";
+import "@fontsource/ibm-plex-mono/latin-700.css";
+import "@fontsource/instrument-serif/latin-400.css";
+import "@fontsource/plus-jakarta-sans/latin-400.css";
+import "@fontsource/plus-jakarta-sans/latin-500.css";
+import "@fontsource/plus-jakarta-sans/latin-600.css";
+import "@fontsource/plus-jakarta-sans/latin-700.css";
+import type { DukaDocument, DukaOperation, DukaTokens } from "@duka/schema";
 import mark from "../mark.svg";
 import "./style.css";
 
 import { Inspector, type Box } from "./Inspector";
+import { LiveCanvas, StreamDraftPlaceholder } from "./LiveCanvas";
+import {
+  captureRegionCrop,
+  findOverlappingBoxes,
+  formatRegionPromptToken,
+  layoutBadgePositions,
+  nextRegionNumber,
+  type ArtRegion,
+  type CanvasContextItem,
+  type RegionContextItem,
+} from "./canvasContext";
+import {
+  applyLiveStreamOpsBatch,
+  computeBatchDrainSize,
+  computeFrameLayout,
+  createLiveBaseDoc,
+  type CommittedRoundPreview,
+  type LiveStreamState,
+  type StreamHighlight,
+} from "./liveStream";
+import {
+  COMPARE_CARD_GAP,
+  computeCanvasSlots,
+  type ScreenCompareState,
+  type ScreenPreview,
+  type VersionPreviewData,
+} from "./canvasLayout";
+import {
+  SideBySideCompareArt,
+  SliderCompareArt,
+  VersionPopover,
+} from "./ScreenCompare";
+import {
+  ChatPanel,
+  type AgentPhase,
+  type FailedTurn,
+  type HistoryEntry,
+  type LiveTurn,
+  type TurnDetail,
+} from "./ChatPanel";
+import {
+  ModelIcon,
+  providers,
+  type Model,
+  type Provider,
+} from "./ProviderIcons";
+import { ModelPicker } from "./ModelPicker";
+import { SettingsDialog, type ProviderState } from "./SettingsDialog";
+import { SetupWizard } from "./SetupWizard";
+import type { SettingsTab, SystemStatus, ToastMessage } from "./types";
 type Intent = "auto" | "edit" | "new" | "variant";
 type Project = {
   componentWarning?: string;
@@ -51,33 +121,113 @@ type Project = {
     sha256: string;
   }[];
   revision: number;
-  preview: null | {
-    width: number;
-    height: number;
-    boxes: Box[];
-    png: string;
-    version: number;
-  };
-  history: {
-    provider?: string;
-    prompt: string;
-    note: string;
-    screen: string;
-    revision: number;
-  }[];
+  preview: null | ScreenPreview;
+  previews?: Record<string, ScreenPreview>;
+  history: HistoryEntry[];
   historyError?: string;
 };
-const providers = ["Codex", "OpenCode", "Claude Code", "Google"] as const;
-type Provider = (typeof providers)[number];
-type Model = {
-  preferred?: boolean;
-  id: string;
-  name: string;
-  efforts: string[];
-  standard: string;
-};
-type Menu =
-  "models" | "project" | "layers" | "history" | "screens" | "context" | null;
+const ENABLED_PROVIDERS_KEY = "duka.enabledProviders.v1";
+const SELECTED_MODEL_KEY = "duka.selectedModel.v1";
+const SETUP_DONE_KEY = "duka.setupCompleted.v1";
+const ADAPTIVE_EXPORT_KEY = "duka.adaptiveExport.v1";
+const PANEL_COLLAPSED_KEY = "duka.panelCollapsed.v1";
+
+function loadSetupDone(): boolean {
+  try {
+    return localStorage.getItem(SETUP_DONE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function saveSetupDone(done: boolean) {
+  try {
+    if (done) localStorage.setItem(SETUP_DONE_KEY, "1");
+    else localStorage.removeItem(SETUP_DONE_KEY);
+  } catch {}
+}
+
+function loadBoolPref(key: string, fallback = false): boolean {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === "1") return true;
+    if (raw === "0") return false;
+  } catch {}
+  return fallback;
+}
+
+function saveBoolPref(key: string, value: boolean) {
+  try {
+    localStorage.setItem(key, value ? "1" : "0");
+  } catch {}
+}
+
+function loadEnabledProviders(): Provider[] {
+  try {
+    const raw = localStorage.getItem(ENABLED_PROVIDERS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((p): p is Provider =>
+      (providers as readonly string[]).includes(p),
+    );
+  } catch {
+    return [];
+  }
+}
+
+function saveEnabledProviders(list: Provider[]) {
+  try {
+    localStorage.setItem(ENABLED_PROVIDERS_KEY, JSON.stringify(list));
+  } catch {}
+}
+
+type SavedModel = { provider: Provider; modelId: string; effort: string };
+
+function loadSavedModel(): SavedModel | null {
+  try {
+    const raw = localStorage.getItem(SELECTED_MODEL_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      (providers as readonly string[]).includes(parsed.provider) &&
+      typeof parsed.modelId === "string"
+    ) {
+      return {
+        provider: parsed.provider,
+        modelId: parsed.modelId,
+        effort: typeof parsed.effort === "string" ? parsed.effort : "",
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function saveSelectedModel(value: SavedModel | null) {
+  try {
+    if (value) localStorage.setItem(SELECTED_MODEL_KEY, JSON.stringify(value));
+    else localStorage.removeItem(SELECTED_MODEL_KEY);
+  } catch {}
+}
+
+function createInitialProviderStates(): Record<Provider, ProviderState> {
+  const enabled = new Set(loadEnabledProviders());
+  return {
+    Codex: { enabled: enabled.has("Codex"), status: "idle", models: [] },
+    OpenCode: { enabled: enabled.has("OpenCode"), status: "idle", models: [] },
+    "Claude Code": {
+      enabled: enabled.has("Claude Code"),
+      status: "idle",
+      models: [],
+    },
+    Google: { enabled: enabled.has("Google"), status: "idle", models: [] },
+  };
+}
+
+type Menu = "models" | "project" | "context" | "export" | "screens" | null;
 const labels: Record<string, string> = {
   auto: "Auto",
   minimal: "Minimal",
@@ -129,13 +279,86 @@ function containsPoint(b: Box, x: number, y: number) {
     return x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;
   return b.polygon.every(([a, c], i, points) => {
     const [u, v] = points[(i + 1) % points.length];
-    return (u - a) * (y - c) - (v - c) * (x - a) >= -0.01;
+  return (u - a) * (y - c) - (v - c) * (x - a) >= -0.01;
   });
 }
 function App() {
   const [project, setProject] = useState<Project>();
-  const [adaptive, setAdaptive] = useState(false);
+  const [adaptive, setAdaptive] = useState<boolean>(() =>
+    loadBoolPref(ADAPTIVE_EXPORT_KEY, false),
+  );
+  const [exportTarget, setExportTarget] = useState<"current" | "approved">(
+    "current",
+  );
   const [menu, setMenu] = useState<Menu>(null);
+  const [systemStatus, setSystemStatus] = useState<SystemStatus | null>(null);
+  const [systemLoading, setSystemLoading] = useState(false);
+  const [installingSystem, setInstallingSystem] = useState(false);
+  const [systemError, setSystemError] = useState("");
+  const [wizardOpen, setWizardOpen] = useState<boolean>(() => !loadSetupDone());
+  const [wizardMode, setWizardMode] = useState<"page" | "modal">("page");
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("providers");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
+    loadBoolPref(PANEL_COLLAPSED_KEY, false),
+  );
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const toastSeqRef = useRef(0);
+  const toastTimerRef = useRef<number | null>(null);
+  const canvasAreaRef = useRef<HTMLDivElement>(null);
+  const [canvasDims, setCanvasDims] = useState({
+    width: Math.max(320, innerWidth - 392),
+    height: Math.max(240, innerHeight - 56),
+  });
+  const showToast = (kind: ToastMessage["kind"], message: string) => {
+    if (!message) return;
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    const id = ++toastSeqRef.current;
+    setToast({ id, kind, message });
+    if (kind === "success") {
+      toastTimerRef.current = window.setTimeout(() => {
+        toastTimerRef.current = null;
+        setToast((prev) => (prev?.id === id ? null : prev));
+      }, 4500);
+    }
+  };
+  const clearToast = () => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast(null);
+  };
+  const setError = (msg: string) => {
+    if (!msg) clearToast();
+    else showToast("error", msg);
+  };
+  const updateAdaptiveDefault = (value: boolean) => {
+    setAdaptive(value);
+    saveBoolPref(ADAPTIVE_EXPORT_KEY, value);
+  };
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      saveBoolPref(PANEL_COLLAPSED_KEY, next);
+      return next;
+    });
+  };
+  const openSettings = (tab: SettingsTab = "providers") => {
+    setMenu(null);
+    setSettingsTab(tab);
+    settingsDialog.current?.showModal();
+  };
+  const launchWizard = () => {
+    setMenu(null);
+    setWizardMode(project ? "modal" : "page");
+    setWizardOpen(true);
+    if (isTauri() && !systemStatus && !systemLoading) {
+      void refreshSystemStatus();
+    }
+  };
   const rescueDialog = useRef<HTMLDialogElement>(null);
   const [backup, setBackup] = useState<{
     name: string;
@@ -165,57 +388,267 @@ function App() {
     }
   }
   const setup = useRef<HTMLDialogElement>(null);
+  const settingsDialog = useRef<HTMLDialogElement>(null);
   const [installAgent, setInstallAgent] = useState(false);
+  const [loginTarget, setLoginTarget] = useState<Provider | null>(null);
+  const [providerStates, setProviderStates] = useState<
+    Record<Provider, ProviderState>
+  >(() => createInitialProviderStates());
+  const providerStatesRef = useRef(providerStates);
+  providerStatesRef.current = providerStates;
+  const [refreshingProviders, setRefreshingProviders] = useState(false);
   const [provider, setProvider] = useState<Provider>("Codex");
-  const [models, setModels] = useState<Model[]>([]);
   const [model, setModel] = useState<Model>();
+  const modelRef = useRef<Model | undefined>(model);
+  modelRef.current = model;
   const [effort, setEffort] = useState("");
   const [busy, setBusy] = useState("");
   const approval = useRef<HTMLDialogElement>(null);
   const [approving, setApproving] = useState(false);
   const restoreDialog = useRef<HTMLDialogElement>(null);
   const [restoring, setRestoring] = useState(false);
-  const versions = useRef<HTMLDialogElement>(null);
-  const [snapshot, setSnapshot] = useState<{
-    otherId?: string;
+  const [panelTab, setPanelTab] = useState<"chat" | "layers">("chat");
+  const [camera, setCamera] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const cameraInitializedRef = useRef(false);
+  const [isLayoutAnimating, setIsLayoutAnimating] = useState(false);
+  const layoutAnimTimerRef = useRef<number | null>(null);
+  const [isCameraGliding, setIsCameraGliding] = useState(false);
+  const cameraGlideTimerRef = useRef<number | null>(null);
+  const [compareByScreen, setCompareByScreen] = useState<
+    Record<string, ScreenCompareState>
+  >({});
+  const [inspectedVersionByScreen, setInspectedVersionByScreen] = useState<
+    Record<string, number>
+  >({});
+  const [versionPopoverScreenId, setVersionPopoverScreenId] = useState<
+    string | null
+  >(null);
+  const [versionCache, setVersionCache] = useState<
+    Record<string, VersionPreviewData>
+  >({});
+  const versionCacheRef = useRef(versionCache);
+  versionCacheRef.current = versionCache;
+  const [loadingVersions, setLoadingVersions] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const versionFetchQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const [versionActionTarget, setVersionActionTarget] = useState<{
+    screenId: string;
     version: number;
-    png: string;
     sha256: string;
-  }>();
-  const otherScreen = project?.screens.find(
-    (screen) => screen.id === snapshot?.otherId,
+  } | null>(null);
+  const actionScreen = project?.screens.find(
+    (s) => s.id === versionActionTarget?.screenId,
   );
-  const [loadingVersion, setLoadingVersion] = useState(false);
-  const [versionError, setVersionError] = useState("");
-  const [compare, setCompare] = useState(false);
+  const [spacePan, setSpacePan] = useState(false);
   const clarify = useRef<HTMLDialogElement>(null);
-  const consent = useRef<HTMLDialogElement>(null);
-  const consented = useRef(false);
   const [newScreen, setNewScreen] = useState(false);
-  const [includeHistory, setIncludeHistory] = useState(false);
-  const historyChoice = (
-    <label className="history-choice">
-      <input
-        type="checkbox"
-        checked={includeHistory}
-        disabled={!!busy}
-        onChange={(event) => setIncludeHistory(event.target.checked)}
-      />
-      <span>
-        Bis zu 5 frühere Aufträge und Antworten zum aktuellen Screen als Text an
-        {provider} senden
-      </span>
-    </label>
-  );
   const [working, setWorking] = useState(false);
-  const [error, setError] = useState("");
+  const [liveTurn, setLiveTurn] = useState<LiveTurn | null>(null);
+  const [liveStream, setLiveStream] = useState<LiveStreamState | null>(null);
+  const liveDocRef = useRef<DukaDocument | null>(null);
+  const liveTokensRef = useRef<Partial<DukaTokens> | null>(null);
+  const liveMetaRef = useRef<{
+    round: number;
+    screenId: string;
+    screenName: string;
+    intent: string;
+    opCount: number;
+    committedFallback: CommittedRoundPreview | null;
+    renderTick: number;
+    pulseKey: number;
+  }>({
+    round: 1,
+    screenId: "",
+    screenName: "",
+    intent: "auto",
+    opCount: 0,
+    committedFallback: null,
+    renderTick: 0,
+    pulseKey: 0,
+  });
+  const opQueueRef = useRef<DukaOperation[]>([]);
+  const rafIdRef = useRef<number | null>(null);
+  const highlightSeqRef = useRef(0);
+  const highlightTimersRef = useRef<Map<number, number>>(new Map());
+  const activeHighlightsRef = useRef<StreamHighlight[]>([]);
+  const flushingRef = useRef(false);
+  const clearLiveStream = () => {
+    if (rafIdRef.current !== null) {
+      window.cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    for (const timer of highlightTimersRef.current.values()) {
+      window.clearTimeout(timer);
+    }
+    highlightTimersRef.current.clear();
+    activeHighlightsRef.current = [];
+    opQueueRef.current = [];
+    flushingRef.current = false;
+    liveDocRef.current = null;
+    liveTokensRef.current = null;
+    liveMetaRef.current = {
+      round: 1,
+      screenId: "",
+      screenName: "",
+      intent: "auto",
+      opCount: 0,
+      committedFallback: null,
+      renderTick: 0,
+      pulseKey: 0,
+    };
+    setLiveStream(null);
+  };
+  const drainQueuedOpsFrame = (drainAll = false) => {
+    if (opQueueRef.current.length === 0) return;
+    const batchSize = drainAll
+      ? opQueueRef.current.length
+      : computeBatchDrainSize(opQueueRef.current.length, flushingRef.current);
+    const batch = opQueueRef.current.splice(0, batchSize);
+    const baseDoc =
+      liveDocRef.current ??
+      createLiveBaseDoc(
+        liveMetaRef.current.screenId || "screen",
+        liveTokensRef.current,
+        null,
+      );
+    const res = applyLiveStreamOpsBatch(baseDoc, batch, liveTokensRef.current);
+    liveDocRef.current = res.doc;
+
+    if (res.appliedCount > 0) {
+      liveMetaRef.current.opCount += res.appliedCount;
+      if (res.didResetForNewScreen) {
+        liveMetaRef.current.committedFallback = null;
+      }
+      if (res.frame) {
+        liveMetaRef.current.screenName = res.frame.name;
+      }
+      for (const target of res.targets) {
+        const key = ++highlightSeqRef.current;
+        const hl: StreamHighlight = {
+          ...target,
+          key,
+          createdAt: Date.now(),
+        };
+        activeHighlightsRef.current = [
+          ...activeHighlightsRef.current,
+          hl,
+        ].slice(-5);
+        const timer = window.setTimeout(() => {
+          highlightTimersRef.current.delete(key);
+          activeHighlightsRef.current = activeHighlightsRef.current.filter(
+            (item) => item.key !== key,
+          );
+          setLiveStream((prev) =>
+            prev ? { ...prev, highlights: activeHighlightsRef.current } : prev,
+          );
+        }, 550);
+        highlightTimersRef.current.set(key, timer);
+      }
+      const lastTarget =
+        res.targets.length > 0 ? res.targets[res.targets.length - 1] : null;
+      const frame = res.frame ?? computeFrameLayout(res.doc);
+      liveMetaRef.current.renderTick += 1;
+      if (res.cursorAnchor && lastTarget) {
+        liveMetaRef.current.pulseKey += 1;
+      }
+      const meta = liveMetaRef.current;
+      setLiveStream((prev) => ({
+        active: true,
+        round: meta.round,
+        screenId: meta.screenId,
+        screenName: frame?.name ?? meta.screenName,
+        intent: meta.intent,
+        opCount: meta.opCount,
+        doc: res.doc,
+        frameId: frame?.frameId ?? null,
+        frameWidth: frame?.width ?? (meta.committedFallback?.width ?? 0),
+        frameHeight: frame?.height ?? (meta.committedFallback?.height ?? 0),
+        frameOffsetX: frame?.frameBox.x ?? 0,
+        frameOffsetY: frame?.frameBox.y ?? 0,
+        layout: frame?.layout ?? null,
+        committedFallback: meta.committedFallback,
+        cursor:
+          res.cursorAnchor && lastTarget
+            ? {
+                x: res.cursorAnchor.x,
+                y: res.cursorAnchor.y,
+                label: lastTarget.name,
+                action: lastTarget.action,
+                visible: true,
+                pulseKey: meta.pulseKey,
+                flipLeft: res.cursorAnchor.flipLeft,
+              }
+            : (prev?.cursor ?? null),
+        highlights: activeHighlightsRef.current,
+        renderTick: meta.renderTick,
+      }));
+    }
+
+    if (opQueueRef.current.length > 0) {
+      scheduleDrain();
+    }
+  };
+  const scheduleDrain = () => {
+    if (rafIdRef.current !== null || opQueueRef.current.length === 0) return;
+    rafIdRef.current = window.requestAnimationFrame(() => {
+      rafIdRef.current = null;
+      drainQueuedOpsFrame(false);
+    });
+  };
+  const flushQueuedOps = () => {
+    if (rafIdRef.current !== null) {
+      window.cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    if (opQueueRef.current.length > 0) {
+      flushingRef.current = true;
+      drainQueuedOpsFrame(true);
+      flushingRef.current = false;
+    }
+    return Promise.resolve();
+  };
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current);
+      }
+      if (layoutAnimTimerRef.current !== null) {
+        window.clearTimeout(layoutAnimTimerRef.current);
+      }
+      if (cameraGlideTimerRef.current !== null) {
+        window.clearTimeout(cameraGlideTimerRef.current);
+      }
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      for (const timer of highlightTimersRef.current.values()) {
+        window.clearTimeout(timer);
+      }
+      highlightTimersRef.current.clear();
+    };
+  }, []);
+  const [failedTurn, setFailedTurn] = useState<FailedTurn | null>(null);
+  const [turnDetails, setTurnDetails] = useState<Map<number, TurnDetail>>(
+    () => new Map(),
+  );
+  const liveSnapshot = useRef<{
+    startedAt: number;
+    thinking: string;
+    opsCount: number;
+    modelName?: string;
+  }>({ startedAt: 0, thinking: "", opsCount: 0 });
+  const pendingSubmission = useRef<{ prompt: string; images: string[] } | null>(
+    null,
+  );
   const clearDialog = useRef<HTMLDialogElement>(null);
   async function clearHistory() {
     if (active.current) return;
     active.current = true;
     try {
       await request("clearHistory");
-      setIncludeHistory(false);
+      setTurnDetails(new Map());
+      setFailedTurn(null);
       setProject(
         (old) => old && { ...old, history: [], historyError: undefined },
       );
@@ -229,23 +662,42 @@ function App() {
   }
   const [inspecting, setInspecting] = useState(false);
   const [selection, setSelection] = useState<Box>();
-  const [overview, setOverview] = useState<{
-    page: number;
-    items: { id: string; version: number; png: string }[];
-  }>();
+  const [contextItems, setContextItems] = useState<CanvasContextItem[]>([]);
+  const contextItemsRef = useRef<CanvasContextItem[]>(contextItems);
+  contextItemsRef.current = contextItems;
+  const [hoveredBox, setHoveredBox] = useState<Box | null>(null);
+  const [draftRegion, setDraftRegion] = useState<ArtRegion | null>(null);
+  const artRef = useRef<HTMLDivElement>(null);
+  const artImgRef = useRef<HTMLImageElement>(null);
+  const regionSeqRef = useRef(0);
+  const regionDragRef = useRef<{
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    startX: number;
+    startY: number;
+    active: boolean;
+  } | null>(null);
+  const projectRef = useRef<Project | undefined>(project);
+  projectRef.current = project;
   const [pan, setPan] = useState(false);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
-  const [size, setSize] = useState([innerWidth, innerHeight]);
   const picker = useRef<HTMLInputElement>(null);
   const [dropping, setDropping] = useState(false);
   const editor = useRef<HTMLDivElement>(null);
-  const dragging = useRef<{ x: number; y: number } | null>(null);
+  const dragging = useRef<{
+    startX: number;
+    startY: number;
+    origCamX: number;
+    origCamY: number;
+    scale: number;
+  } | null>(null);
   const active = useRef(false);
   const [recent, setRecent] = useState<string[]>([]);
   const openedPath = useRef("");
   const recentChanged = useRef(false);
   useEffect(() => {
+    if (!isTauri()) return;
     request<string[]>("recent")
       .then((paths) => {
         if (!recentChanged.current && Array.isArray(paths)) setRecent(paths);
@@ -268,44 +720,342 @@ function App() {
   }
   const stamp = useRef("");
   const view = project?.preview;
+  const screenPreviews: Record<string, ScreenPreview | undefined> =
+    project?.previews ??
+    (project && view ? { [project.id]: view } : {});
   const current = project?.screens.find((s) => s.id === project.id);
-  const fit = view
-    ? Math.min(1, (size[0] - 200) / view.width, (size[1] - 360) / view.height)
-    : 1;
-  async function showScreens(page: number) {
-    if (!project || active.current) return;
-    active.current = true;
-    setMenu(null);
-    setBusy("Screens werden geladen …");
-    setError("");
-    try {
-      const items = await request<
-        { id: string; version: number; png: string }[]
-      >("thumbnails", { page, revision: project.revision });
-      setOverview({ page, items });
-      setPan(false);
-      setOffset({ x: 0, y: 0 });
-      setZoom(1);
-    } catch (error) {
-      setError(String(error));
-    } finally {
-      active.current = false;
-      setBusy("");
+  const canvasW = Math.max(320, canvasDims.width);
+  const canvasH = Math.max(240, canvasDims.height);
+  const canvasLayout = computeCanvasSlots(
+    project?.screens ?? [],
+    screenPreviews,
+    compareByScreen,
+    liveStream,
+  );
+  const activeArtWidth =
+    liveStream?.active && liveStream.frameWidth > 0
+      ? liveStream.frameWidth
+      : liveStream?.active && liveStream.committedFallback
+        ? liveStream.committedFallback.width
+        : (view?.width ?? 0);
+  const activeArtHeight =
+    liveStream?.active && liveStream.frameHeight > 0
+      ? liveStream.frameHeight
+      : liveStream?.active && liveStream.committedFallback
+        ? liveStream.committedFallback.height
+        : (view?.height ?? 0);
+  const fit =
+    activeArtWidth > 0 && activeArtHeight > 0
+      ? Math.min(
+          1,
+          (canvasW - 140) / activeArtWidth,
+          (canvasH - 140) / activeArtHeight,
+        )
+      : 1;
+  const viewScale = fit * zoom;
+  const triggerLayoutAnimation = () => {
+    setIsLayoutAnimating(true);
+    if (layoutAnimTimerRef.current !== null) {
+      window.clearTimeout(layoutAnimTimerRef.current);
     }
-  }
+    layoutAnimTimerRef.current = window.setTimeout(() => {
+      layoutAnimTimerRef.current = null;
+      setIsLayoutAnimating(false);
+    }, 420);
+  };
+  const glideCameraTo = (target: { x: number; y: number }, animate = true) => {
+    if (animate) {
+      setIsCameraGliding(true);
+      if (cameraGlideTimerRef.current !== null) {
+        window.clearTimeout(cameraGlideTimerRef.current);
+      }
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      cameraGlideTimerRef.current = window.setTimeout(() => {
+        cameraGlideTimerRef.current = null;
+        setIsCameraGliding(false);
+      }, 320);
+    }
+    setCamera(target);
+  };
+  const focusScreen = (screenId: string, animate = true) => {
+    const slot = canvasLayout.byId.get(screenId);
+    if (!slot) return;
+    glideCameraTo({ x: slot.centerX, y: slot.centerY }, animate);
+  };
+  const fitAllScreens = () => {
+    const { bounds } = canvasLayout;
+    if (bounds.width <= 0 || bounds.height <= 0) return;
+    const availW = Math.max(240, canvasW - 140);
+    const availH = Math.max(200, canvasH - 140);
+    const targetScale = Math.min(1, availW / bounds.width, availH / bounds.height);
+    const nextZoom = Math.max(0.05, Math.min(12, targetScale / Math.max(fit, 0.01)));
+    setZoom(nextZoom);
+    glideCameraTo({ x: bounds.centerX, y: bounds.centerY }, true);
+  };
+  useEffect(() => {
+    const el = canvasAreaRef.current;
+    if (!el) return;
+    const update = () => {
+      if (el.clientWidth > 0 && el.clientHeight > 0) {
+        setCanvasDims({ width: el.clientWidth, height: el.clientHeight });
+      }
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [Boolean(project), sidebarCollapsed]);
+  useEffect(() => {
+    if (!project || cameraInitializedRef.current) return;
+    const slot =
+      canvasLayout.byId.get(project.id) ?? canvasLayout.slots[0];
+    if (slot) {
+      cameraInitializedRef.current = true;
+      setCamera({ x: slot.centerX, y: slot.centerY });
+    }
+  }, [project, canvasLayout.slots.length]);
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (
+        e.code === "Space" &&
+        !e.repeat &&
+        !document.querySelector("dialog[open]") &&
+        !(
+          e.target instanceof Element &&
+          e.target.closest("input,textarea,select,[contenteditable]")
+        )
+      ) {
+        e.preventDefault();
+        setSpacePan(true);
+      }
+    }
+    function onKeyUp(e: KeyboardEvent) {
+      if (e.code === "Space") setSpacePan(false);
+    }
+    function onBlur() {
+      setSpacePan(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, []);
+  const getVersionMedia = (
+    screenId: string,
+    version: number,
+  ): VersionPreviewData | null => {
+    const screen = projectRef.current?.screens.find((s) => s.id === screenId);
+    const latestPrev =
+      projectRef.current?.previews?.[screenId] ??
+      (projectRef.current?.id === screenId
+        ? projectRef.current.preview
+        : undefined);
+    if (screen && version === screen.version && latestPrev) {
+      return {
+        version,
+        png: latestPrev.png,
+        svg: latestPrev.svg,
+        sha256: screen.sha256,
+      };
+    }
+    return versionCacheRef.current[`${screenId}:${version}`] ?? null;
+  };
+  const ensureVersionsLoaded = (screenId: string, versionNumbers: number[]) => {
+    const proj = projectRef.current;
+    if (!proj) return;
+    const screen = proj.screens.find((s) => s.id === screenId);
+    if (!screen) return;
+    const missing = versionNumbers.filter((v) => {
+      if (v < 1 || v > screen.version) return false;
+      if (v === screen.version && (proj.previews?.[screenId] || proj.id === screenId))
+        return false;
+      return !versionCacheRef.current[`${screenId}:${v}`];
+    });
+    if (missing.length === 0) return;
+    const targetRev = proj.revision;
+    const targetProjId = proj.id;
+    setLoadingVersions((prev) => {
+      const next = new Set(prev);
+      for (const v of missing) next.add(`${screenId}:${v}`);
+      return next;
+    });
+    for (const v of missing) {
+      const key = `${screenId}:${v}`;
+      versionFetchQueueRef.current = versionFetchQueueRef.current.then(
+        async () => {
+          if (versionCacheRef.current[key]) {
+            setLoadingVersions((prev) => {
+              if (!prev.has(key)) return prev;
+              const next = new Set(prev);
+              next.delete(key);
+              return next;
+            });
+            return;
+          }
+          // Wait briefly if another request is holding the serial host lock.
+          let waited = 0;
+          while (active.current && waited < 4000) {
+            await new Promise((r) => window.setTimeout(r, 120));
+            waited += 120;
+          }
+          const latestProj = projectRef.current;
+          if (
+            !latestProj ||
+            latestProj.revision !== targetRev ||
+            latestProj.id !== targetProjId
+          ) {
+            setLoadingVersions((prev) => {
+              if (!prev.has(key)) return prev;
+              const next = new Set(prev);
+              next.delete(key);
+              return next;
+            });
+            return;
+          }
+          active.current = true;
+          try {
+            const res = await request<VersionPreviewData>("versionPreview", {
+              id: screenId,
+              revision: targetRev,
+              version: v,
+            });
+            setVersionCache((prev) => ({ ...prev, [key]: res }));
+          } catch (e) {
+            setError(String(e));
+          } finally {
+            active.current = false;
+            setLoadingVersions((prev) => {
+              if (!prev.has(key)) return prev;
+              const next = new Set(prev);
+              next.delete(key);
+              return next;
+            });
+          }
+        },
+      );
+    }
+  };
+  const startSliderCompare = (screenId: string) => {
+    const screen = project?.screens.find((s) => s.id === screenId);
+    if (!screen || screen.version < 2) return;
+    setVersionPopoverScreenId(null);
+    const left = screen.version - 1;
+    const right = screen.version;
+    triggerLayoutAnimation();
+    setCompareByScreen((prev) => ({
+      ...prev,
+      [screenId]: {
+        mode: "slider",
+        leftVersion: left,
+        rightVersion: right,
+        sliderPos: 50,
+      },
+    }));
+    ensureVersionsLoaded(screenId, [left, right]);
+    focusScreen(screenId, true);
+  };
+  const startSideBySideCompare = (screenId: string) => {
+    const screen = project?.screens.find((s) => s.id === screenId);
+    if (!screen || screen.version < 2) return;
+    setVersionPopoverScreenId(null);
+    const existing = compareByScreen[screenId];
+    const versions =
+      existing?.mode === "slider"
+        ? Array.from(new Set([existing.leftVersion, existing.rightVersion])).sort(
+            (a, b) => a - b,
+          )
+        : [screen.version - 1, screen.version];
+    const finalVersions =
+      versions.length >= 2 ? versions : [screen.version - 1, screen.version];
+    triggerLayoutAnimation();
+    setCompareByScreen((prev) => ({
+      ...prev,
+      [screenId]: {
+        mode: "side-by-side",
+        versions: finalVersions,
+      },
+    }));
+    ensureVersionsLoaded(screenId, finalVersions);
+    // Center on the screen's midpoint after expansion.
+    const nextLayout = computeCanvasSlots(
+      project?.screens ?? [],
+      screenPreviews,
+      {
+        ...compareByScreen,
+        [screenId]: { mode: "side-by-side", versions: finalVersions },
+      },
+      liveStream,
+    );
+    const nextSlot = nextLayout.byId.get(screenId);
+    if (nextSlot) {
+      glideCameraTo({ x: nextSlot.centerX, y: nextSlot.centerY }, true);
+    }
+  };
+  const closeCompare = (screenId: string) => {
+    triggerLayoutAnimation();
+    setCompareByScreen((prev) => {
+      if (!prev[screenId]) return prev;
+      const next = { ...prev };
+      delete next[screenId];
+      return next;
+    });
+  };
+  const openVersionAction = (
+    kind: "approve" | "restore",
+    screenId: string,
+    version: number,
+  ) => {
+    setVersionPopoverScreenId(null);
+    const media = getVersionMedia(screenId, version);
+    if (media) {
+      setVersionActionTarget({ screenId, version, sha256: media.sha256 });
+      if (kind === "approve") approval.current?.showModal();
+      else restoreDialog.current?.showModal();
+      return;
+    }
+    const proj = projectRef.current;
+    if (!proj || active.current) return;
+    active.current = true;
+    setBusy("Version wird geladen …");
+    void request<VersionPreviewData>("versionPreview", {
+      id: screenId,
+      revision: proj.revision,
+      version,
+    })
+      .then((res) => {
+        setVersionCache((prev) => ({
+          ...prev,
+          [`${screenId}:${version}`]: res,
+        }));
+        setVersionActionTarget({ screenId, version, sha256: res.sha256 });
+        if (kind === "approve") approval.current?.showModal();
+        else restoreDialog.current?.showModal();
+      })
+      .catch((e) => setError(String(e)))
+      .finally(() => {
+        active.current = false;
+        setBusy("");
+      });
+  };
   async function travel(action: "undo" | "redo") {
     if (active.current || !view || !project || !current?.[action]) return;
     active.current = true;
     setBusy("Version wird geladen …");
     setError("");
     setMenu(null);
+    setVersionPopoverScreenId(null);
     try {
       const next = await request<Project>(action, {
         id: project.id,
         revision: project.revision,
         version: view.version,
       });
-      setOverview(undefined);
       setProject(next);
       setSelection(next.preview?.boxes.find((box) => box.id === selection?.id));
       syncReferences(next);
@@ -318,20 +1068,53 @@ function App() {
   }
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
-      if (
-        !(e.ctrlKey || e.metaKey) ||
-        e.altKey ||
-        e.isComposing ||
-        e.defaultPrevented ||
-        document.querySelector("dialog[open]") ||
-        (e.target instanceof Element &&
-          e.target.closest("input,textarea,select,[contenteditable]"))
-      )
-        return;
+      if (e.isComposing || e.defaultPrevented) return;
+      const inEditable =
+        e.target instanceof Element &&
+        Boolean(e.target.closest("input,textarea,select,[contenteditable]"));
+      const hasDialog = Boolean(document.querySelector("dialog[open]"));
+      const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
-      if (key !== "z" && key !== "y") return;
-      e.preventDefault();
-      void travel(key === "y" || e.shiftKey ? "redo" : "undo");
+
+      if (mod && !e.altKey && e.key === ",") {
+        e.preventDefault();
+        openSettings("providers");
+        return;
+      }
+      if (hasDialog || inEditable) return;
+
+      if (mod && !e.altKey && (key === "z" || key === "y")) {
+        e.preventDefault();
+        void travel(key === "y" || e.shiftKey ? "redo" : "undo");
+        return;
+      }
+      if (mod && !e.altKey && key === "b" && project) {
+        e.preventDefault();
+        toggleSidebarCollapsed();
+        return;
+      }
+      if (mod && !e.altKey && e.key === "0" && project) {
+        e.preventDefault();
+        fitAllScreens();
+        return;
+      }
+      if (mod && !e.altKey && (e.key === "=" || e.key === "+") && project) {
+        e.preventDefault();
+        setZoom((z) => Math.min(12, z * 1.2));
+        return;
+      }
+      if (mod && !e.altKey && e.key === "-" && project) {
+        e.preventDefault();
+        setZoom((z) => Math.max(0.05, z / 1.2));
+        return;
+      }
+      if (!mod && !e.altKey && !e.shiftKey && project) {
+        if (key === "v") {
+          setPan(false);
+        } else if (key === "h") {
+          setPan(true);
+        }
+      }
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
@@ -362,21 +1145,21 @@ function App() {
     }
   }
   async function approveVersion() {
-    if (!project || !snapshot || snapshot.otherId || active.current) return;
+    if (!project || !versionActionTarget || active.current) return;
     active.current = true;
     setApproving(true);
     try {
       const updated = await request<Project>("approve", {
-        id: project.id,
+        id: versionActionTarget.screenId,
         revision: project.revision,
-        version: snapshot.version,
-        sha256: snapshot.sha256,
+        version: versionActionTarget.version,
+        sha256: versionActionTarget.sha256,
         confirmed: true,
       });
       setProject(updated);
       setError("");
     } catch (error) {
-      setVersionError(String(error));
+      setError(String(error));
     } finally {
       active.current = false;
       setApproving(false);
@@ -386,10 +1169,9 @@ function App() {
   async function restoreVersion() {
     if (
       !project ||
-      !snapshot ||
-      snapshot.otherId ||
-      !view ||
-      snapshot.version >= view.version ||
+      !versionActionTarget ||
+      !actionScreen ||
+      versionActionTarget.version >= actionScreen.version ||
       active.current
     )
       return;
@@ -397,110 +1179,426 @@ function App() {
     setRestoring(true);
     try {
       const restored = await request<Project>("restore", {
-        id: project.id,
+        id: versionActionTarget.screenId,
         revision: project.revision,
-        version: snapshot.version,
+        version: versionActionTarget.version,
       });
-      setOverview(undefined);
       setProject(restored);
       setSelection(undefined);
-      setOffset({ x: 0, y: 0 });
-      setZoom(1);
+      clearContext();
+      setCompareByScreen((prev) => {
+        if (!prev[versionActionTarget.screenId]) return prev;
+        const next = { ...prev };
+        delete next[versionActionTarget.screenId];
+        return next;
+      });
+      setInspectedVersionByScreen((prev) => {
+        if (!(versionActionTarget.screenId in prev)) return prev;
+        const next = { ...prev };
+        delete next[versionActionTarget.screenId];
+        return next;
+      });
       setError("");
       restoreDialog.current?.close();
-      versions.current?.close();
     } catch (e) {
       restoreDialog.current?.close();
-      setVersionError(String(e));
+      setError(String(e));
     } finally {
       active.current = false;
       setRestoring(false);
     }
   }
-  async function showVersion(version: number, otherId?: string) {
-    if (!project || !view || active.current) return;
-    setMenu(null);
-    setVersionError("");
-    if (!versions.current?.open) {
-      setCompare(false);
-      versions.current?.showModal();
-    }
-    if (!otherId && version === view.version) {
-      setCompare(false);
-      setSnapshot({ version, png: view.png, sha256: current!.sha256 });
-      return;
-    }
-    active.current = true;
-    setLoadingVersion(true);
-    try {
-      const result = await request<{
-        version: number;
-        png: string;
-        sha256: string;
-      }>("versionPreview", {
-        id: otherId ?? project.id,
-        revision: project.revision,
-        version,
-      });
-      if (versions.current?.open) {
-        setSnapshot({ ...result, otherId });
-        if (otherId) setCompare(true);
-      }
-    } catch (error) {
-      if (versions.current?.open) setVersionError(String(error));
-    } finally {
-      active.current = false;
-      setLoadingVersion(false);
-    }
-  }
   function toggle(name: Menu) {
     setMenu(menu === name ? null : name);
   }
-  function choose(m: Model) {
-    if (provider !== "Codex" && m.id !== model?.id) {
-      consented.current = false;
-      setIncludeHistory(false);
-    }
-    setModel(m);
-    setEffort(m.efforts.includes(m.standard) ? m.standard : m.efforts[0]);
+  function selectModel(
+    nextProvider: Provider,
+    nextModel: Model,
+    nextEffort?: string,
+  ) {
+    const resolvedEffort =
+      nextEffort && nextModel.efforts.includes(nextEffort)
+        ? nextEffort
+        : nextModel.efforts.includes(nextModel.standard)
+          ? nextModel.standard
+          : nextModel.efforts[0] || "";
+    setProvider(nextProvider);
+    setModel(nextModel);
+    modelRef.current = nextModel;
+    setEffort(resolvedEffort);
+    setMenu(null);
+    saveSelectedModel({
+      provider: nextProvider,
+      modelId: nextModel.id,
+      effort: resolvedEffort,
+    });
   }
-  async function connect(next: Provider = provider, setupAgent = false) {
-    if (active.current) return;
-    active.current = true;
-    setBusy(next + " wird geprüft …");
-    setError("");
+
+  function autoSelectFromProvider(target: Provider, list: Model[]) {
+    if (modelRef.current || !list.length) return;
+    const saved = loadSavedModel();
+    const savedMatch =
+      saved && saved.provider === target
+        ? list.find((m) => m.id === saved.modelId)
+        : undefined;
+    const chosen =
+      savedMatch ||
+      list.find((m) => m.preferred) ||
+      list.find((m) => m.id === "gpt-5.4") ||
+      list[0];
+    const resolvedEffort =
+      savedMatch && chosen.efforts.includes(saved!.effort)
+        ? saved!.effort
+        : chosen.efforts.includes(chosen.standard)
+          ? chosen.standard
+          : chosen.efforts[0] || "";
+    setProvider(target);
+    setModel(chosen);
+    modelRef.current = chosen;
+    setEffort(resolvedEffort);
+  }
+
+  async function checkProvider(
+    target: Provider,
+    opts?: { silent?: boolean },
+  ) {
+    if (!isTauri()) {
+      if (opts?.silent) return;
+      setProviderStates((prev) => ({
+        ...prev,
+        [target]: {
+          ...prev[target],
+          status: "error",
+          models: [],
+          error: "Bitte Duka als Desktop-App starten.",
+        },
+      }));
+      return;
+    }
+    setProviderStates((prev) => ({
+      ...prev,
+      [target]: {
+        ...prev[target],
+        status: "checking",
+        error: undefined,
+      },
+    }));
     try {
       const list = await request<Model[]>(
-        setupAgent ? "setupCodex" : "models",
-        { provider: next, confirmed: setupAgent, install: installAgent },
+        "models",
+        { provider: target, confirmed: false, install: false },
+        opts?.silent ? () => {} : setBusy,
+      );
+      if (!list.length) throw Error("Keine Modelle gefunden.");
+      setProviderStates((prev) => ({
+        ...prev,
+        [target]: {
+          ...prev[target],
+          status: "connected",
+          models: list,
+          error: undefined,
+          needsInstall: false,
+        },
+      }));
+      autoSelectFromProvider(target, list);
+    } catch (e) {
+      const message = String(e);
+      if (target === "Codex" && /Codex CLI fehlt|codex login/.test(message)) {
+        setProviderStates((prev) => ({
+          ...prev,
+          [target]: {
+            ...prev[target],
+            status: "needs-login",
+            models: [],
+            needsInstall: message.includes("CLI fehlt"),
+            error: undefined,
+          },
+        }));
+      } else if (
+        target === "Claude Code" &&
+        /claude auth login/.test(message)
+      ) {
+        setProviderStates((prev) => ({
+          ...prev,
+          [target]: {
+            ...prev[target],
+            status: "needs-login",
+            models: [],
+            needsInstall: false,
+            error: undefined,
+          },
+        }));
+      } else if (target === "Google" && /agy acp --login/.test(message)) {
+        setProviderStates((prev) => ({
+          ...prev,
+          [target]: {
+            ...prev[target],
+            status: "needs-login",
+            models: [],
+            needsInstall: false,
+            error: undefined,
+          },
+        }));
+      } else {
+        setProviderStates((prev) => ({
+          ...prev,
+          [target]: {
+            ...prev[target],
+            status: "error",
+            models: [],
+            error: message,
+            needsInstall: false,
+          },
+        }));
+      }
+    }
+  }
+
+  async function loginProviderAction(target: Provider, install = false) {
+    if (active.current) return;
+    active.current = true;
+    setBusy(target + " wird angemeldet …");
+    setError("");
+    setProviderStates((prev) => ({
+      ...prev,
+      [target]: {
+        ...prev[target],
+        enabled: true,
+        status: "checking",
+        error: undefined,
+      },
+    }));
+    try {
+      const list = await request<Model[]>(
+        target === "Codex" ? "setupCodex" : "loginProvider",
+        { provider: target, confirmed: true, install },
         setBusy,
       );
       if (!list.length) throw Error("Keine Modelle gefunden.");
-      if (provider !== next) {
-        consented.current = false;
-        setIncludeHistory(false);
+      setProviderStates((prev) => {
+        const next = {
+          ...prev,
+          [target]: {
+            enabled: true,
+            status: "connected" as const,
+            models: list,
+            error: undefined,
+            needsInstall: false,
+          },
+        };
+        saveEnabledProviders(providers.filter((p) => next[p].enabled));
+        return next;
+      });
+      if (!modelRef.current) {
+        autoSelectFromProvider(target, list);
       }
-      setProvider(next);
-      setModels(list);
-      choose(
-        list.find((m) => m.preferred) ||
-          list.find((m) => m.id === "gpt-5.4") ||
-          list[0],
-      );
     } catch (e) {
-      if (
-        !setupAgent &&
-        next === "Codex" &&
-        /Codex CLI fehlt|codex login/.test(String(e))
-      ) {
-        setInstallAgent(String(e).includes("CLI fehlt"));
-        setup.current?.showModal();
-      } else setError(String(e));
+      const message = String(e);
+      setProviderStates((prev) => ({
+        ...prev,
+        [target]: {
+          ...prev[target],
+          status: "error",
+          models: [],
+          error: message,
+        },
+      }));
+      setError(message);
     } finally {
       active.current = false;
       setBusy("");
     }
   }
+
+  function openLoginDialog(target: Provider) {
+    setLoginTarget(target);
+    setInstallAgent(
+      target === "Codex" && Boolean(providerStatesRef.current[target].needsInstall),
+    );
+    setup.current?.showModal();
+  }
+
+  function toggleProvider(target: Provider, enabled: boolean) {
+    const currentStates = providerStatesRef.current;
+    const nextStates: Record<Provider, ProviderState> = {
+      ...currentStates,
+      [target]: enabled
+        ? { ...currentStates[target], enabled: true }
+        : {
+            enabled: false,
+            status: "idle",
+            models: [],
+            error: undefined,
+            needsInstall: false,
+          },
+    };
+    setProviderStates(nextStates);
+    saveEnabledProviders(providers.filter((p) => nextStates[p].enabled));
+
+    if (enabled) {
+      if (!active.current) {
+        void (async () => {
+          active.current = true;
+          try {
+            await checkProvider(target, { silent: true });
+          } finally {
+            active.current = false;
+          }
+        })();
+      } else {
+        void checkProvider(target, { silent: true });
+      }
+    } else if (provider === target) {
+      const fallback = providers.find(
+        (p) =>
+          p !== target &&
+          nextStates[p].enabled &&
+          nextStates[p].status === "connected" &&
+          nextStates[p].models.length > 0,
+      );
+      if (fallback) {
+        const list = nextStates[fallback].models;
+        const chosen =
+          list.find((m) => m.preferred) ||
+          list.find((m) => m.id === "gpt-5.4") ||
+          list[0];
+        selectModel(fallback, chosen);
+      } else {
+        setModel(undefined);
+        modelRef.current = undefined;
+        setEffort("");
+        saveSelectedModel(null);
+      }
+    }
+  }
+
+  async function refreshSingleProvider(target: Provider) {
+    if (active.current) return;
+    active.current = true;
+    try {
+      await checkProvider(target, { silent: true });
+    } finally {
+      active.current = false;
+    }
+  }
+
+  async function refreshEnabledProviders() {
+    if (active.current || refreshingProviders) return;
+    const enabledList = providers.filter(
+      (p) => providerStatesRef.current[p].enabled,
+    );
+    if (!enabledList.length) return;
+    active.current = true;
+    setRefreshingProviders(true);
+    try {
+      for (const p of enabledList) {
+        await checkProvider(p, { silent: true });
+      }
+    } finally {
+      setRefreshingProviders(false);
+      active.current = false;
+    }
+  }
+
+  async function refreshSystemStatus() {
+    if (!isTauri() || active.current) return;
+    active.current = true;
+    setSystemLoading(true);
+    setSystemError("");
+    try {
+      const status = await request<SystemStatus>("systemStatus");
+      setSystemStatus(status);
+    } catch (e) {
+      setSystemError(String(e));
+    } finally {
+      setSystemLoading(false);
+      active.current = false;
+    }
+  }
+
+  async function installSystemComponents(installGlobalSkill: boolean) {
+    if (!isTauri() || active.current) return false;
+    active.current = true;
+    setInstallingSystem(true);
+    setSystemError("");
+    try {
+      const status = await request<SystemStatus>("installSystem", {
+        installGlobalSkill,
+      });
+      setSystemStatus(status);
+      if (status.warning) showToast("info", status.warning);
+      else
+        showToast(
+          "success",
+          installGlobalSkill
+            ? "Engine, CLI und globaler Skill sind bereit."
+            : "Engine und CLI wurden eingerichtet.",
+        );
+      return true;
+    } catch (e) {
+      const msg = String(e);
+      setSystemError(msg);
+      showToast("error", msg);
+      return false;
+    } finally {
+      setInstallingSystem(false);
+      active.current = false;
+    }
+  }
+
+  function completeWizard(action?: "new" | "open" | "home") {
+    saveSetupDone(true);
+    setWizardOpen(false);
+    if (action === "new") void load("create");
+    else if (action === "open") void load("open");
+  }
+
+  function dismissWizard() {
+    saveSetupDone(true);
+    setWizardOpen(false);
+  }
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    const enabledList = loadEnabledProviders();
+    let cancelled = false;
+    void (async () => {
+      if (active.current) return;
+      active.current = true;
+      setSystemLoading(true);
+      try {
+        const status = await request<SystemStatus>("systemStatus");
+        if (!cancelled) setSystemStatus(status);
+      } catch (e) {
+        if (!cancelled) setSystemError(String(e));
+      } finally {
+        if (!cancelled) setSystemLoading(false);
+      }
+      if (enabledList.length && !cancelled) {
+        setRefreshingProviders(true);
+        try {
+          for (const p of enabledList) {
+            if (cancelled) break;
+            await checkProvider(p, { silent: true });
+          }
+        } finally {
+          if (!cancelled) setRefreshingProviders(false);
+        }
+      }
+      active.current = false;
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const connectedProviders = providers.filter(
+    (p) =>
+      providerStates[p].enabled &&
+      providerStates[p].status === "connected" &&
+      providerStates[p].models.length > 0,
+  );
+  const hasConnectedProvider = connectedProviders.length > 0;
   async function load(
     action: string,
     id = project?.id,
@@ -522,6 +1620,219 @@ function App() {
       setError("");
     }
     setWorking(action === "generate");
+    const isGenerate = action === "generate";
+    if (isGenerate) {
+      clearLiveStream();
+      const effectiveNew =
+        newScreen || intent === "new" || intent === "variant";
+      const fallback =
+        view && !effectiveNew
+          ? {
+              width: view.width,
+              height: view.height,
+              png: view.png,
+              version: view.version,
+              screenId: project?.id ?? "",
+            }
+          : null;
+      liveMetaRef.current = {
+        round: 1,
+        screenId: id ?? "",
+        screenName: current?.name ?? "",
+        intent: newScreen ? "new" : intent,
+        opCount: 0,
+        committedFallback: fallback,
+        renderTick: 0,
+        pulseKey: 0,
+      };
+      setLiveStream({
+        active: true,
+        round: 1,
+        screenId: id ?? "",
+        screenName: current?.name ?? "",
+        intent: newScreen ? "new" : intent,
+        opCount: 0,
+        doc: null,
+        frameId: null,
+        frameWidth: fallback?.width ?? 0,
+        frameHeight: fallback?.height ?? 0,
+        frameOffsetX: 0,
+        frameOffsetY: 0,
+        layout: null,
+        committedFallback: fallback,
+        cursor: null,
+        highlights: [],
+        renderTick: 0,
+      });
+      if (effectiveNew) {
+        const lastSlot = canvasLayout.slots[canvasLayout.slots.length - 1];
+        if (lastSlot) {
+          glideCameraTo(
+            {
+              x: lastSlot.x + lastSlot.width + 80 + 210,
+              y: lastSlot.centerY,
+            },
+            true,
+          );
+        }
+      }
+    }
+    const handleProgress = (raw: string) => {
+      if (!isGenerate) {
+        setBusy(raw);
+        return;
+      }
+      if (raw.startsWith("\u001e")) {
+        try {
+          const ev = JSON.parse(raw.slice(1));
+          if (ev?.type === "phase" && ev.phase) {
+            setLiveTurn((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    phase: ev.phase as AgentPhase,
+                    statusLabel:
+                      typeof ev.label === "string"
+                        ? ev.label
+                        : prev.statusLabel,
+                  }
+                : prev,
+            );
+            if (typeof ev.label === "string") setBusy(ev.label);
+          } else if (ev?.type === "thought" && typeof ev.text === "string") {
+            const nextThought = (
+              liveSnapshot.current.thinking + ev.text
+            ).slice(0, 40000);
+            liveSnapshot.current.thinking = nextThought;
+            setLiveTurn((prev) =>
+              prev ? { ...prev, thinking: nextThought } : prev,
+            );
+          } else if (
+            ev?.type === "ops" &&
+            Number.isFinite(ev.count) &&
+            ev.count > liveSnapshot.current.opsCount
+          ) {
+            liveSnapshot.current.opsCount = ev.count;
+            setLiveTurn((prev) =>
+              prev ? { ...prev, opsCount: ev.count } : prev,
+            );
+          } else if (ev?.type === "round" && Number.isFinite(ev.version)) {
+            setLiveTurn((prev) =>
+              prev ? { ...prev, version: ev.version } : prev,
+            );
+          } else if (ev?.type === "stream_init") {
+            if (rafIdRef.current !== null) {
+              window.cancelAnimationFrame(rafIdRef.current);
+              rafIdRef.current = null;
+            }
+            opQueueRef.current = [];
+            liveTokensRef.current = ev.tokens ?? null;
+            const roundNum = Number.isFinite(ev.round) ? ev.round : 1;
+            const nextDoc = createLiveBaseDoc(
+              typeof ev.screenId === "string" ? ev.screenId : id ?? "screen",
+              ev.tokens ?? null,
+              ev.document ?? null,
+            );
+            liveDocRef.current = nextDoc;
+            const frame = ev.document ? computeFrameLayout(nextDoc) : null;
+            const keepFallback =
+              roundNum >= 2
+                ? liveMetaRef.current.committedFallback
+                : ev.document
+                  ? liveMetaRef.current.committedFallback
+                  : null;
+            liveMetaRef.current = {
+              ...liveMetaRef.current,
+              round: roundNum,
+              screenId:
+                typeof ev.screenId === "string"
+                  ? ev.screenId
+                  : liveMetaRef.current.screenId,
+              screenName: frame?.name ?? liveMetaRef.current.screenName,
+              intent:
+                typeof ev.requestedIntent === "string"
+                  ? ev.requestedIntent
+                  : liveMetaRef.current.intent,
+              committedFallback: keepFallback,
+              renderTick: liveMetaRef.current.renderTick + 1,
+            };
+            const meta = liveMetaRef.current;
+            setLiveStream((prev) => ({
+              active: true,
+              round: meta.round,
+              screenId: meta.screenId,
+              screenName: frame?.name ?? meta.screenName,
+              intent: meta.intent,
+              opCount: meta.opCount,
+              doc: ev.document ? nextDoc : null,
+              frameId: frame?.frameId ?? null,
+              frameWidth: frame?.width ?? (meta.committedFallback?.width ?? 0),
+              frameHeight: frame?.height ?? (meta.committedFallback?.height ?? 0),
+              frameOffsetX: frame?.frameBox.x ?? 0,
+              frameOffsetY: frame?.frameBox.y ?? 0,
+              layout: frame?.layout ?? null,
+              committedFallback: meta.committedFallback,
+              cursor: prev?.cursor ?? null,
+              highlights: activeHighlightsRef.current,
+              renderTick: meta.renderTick,
+            }));
+          } else if (
+            ev?.type === "stream_intent" &&
+            typeof ev.intent === "string"
+          ) {
+            liveMetaRef.current.intent = ev.intent;
+            if (
+              (ev.intent === "new" || ev.intent === "variant") &&
+              liveMetaRef.current.opCount === 0
+            ) {
+              liveDocRef.current = createLiveBaseDoc(
+                liveMetaRef.current.screenId || "screen",
+                liveTokensRef.current,
+                null,
+              );
+              liveMetaRef.current.committedFallback = null;
+              setLiveStream((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      intent: ev.intent,
+                      doc: null,
+                      frameId: null,
+                      frameWidth: 0,
+                      frameHeight: 0,
+                      layout: null,
+                      committedFallback: null,
+                    }
+                  : prev,
+              );
+            }
+          } else if (ev?.type === "stream_op" && ev.op) {
+            opQueueRef.current.push(ev.op as DukaOperation);
+            scheduleDrain();
+          } else if (
+            ev?.type === "round_commit" &&
+            typeof ev.png === "string" &&
+            Number.isFinite(ev.width) &&
+            Number.isFinite(ev.height)
+          ) {
+            const committed: CommittedRoundPreview = {
+              width: ev.width,
+              height: ev.height,
+              png: ev.png,
+              version: ev.version,
+              screenId: ev.screenId,
+            };
+            liveMetaRef.current.committedFallback = committed;
+            if (opQueueRef.current.length > 0) {
+              void flushQueuedOps();
+            }
+          }
+        } catch {}
+        return;
+      }
+      setBusy(raw);
+      setLiveTurn((prev) => (prev ? { ...prev, statusLabel: raw } : prev));
+    };
     try {
       const next = await request<Project | { clarify: true } | null>(
         action,
@@ -542,17 +1853,23 @@ function App() {
           revision: project?.revision,
           prompt,
           images,
-          includeHistory,
+          includeHistory: true,
           intent: newScreen ? "new" : intent,
           provider,
           sharePreview: true,
+          maxRounds: 4,
           model: model?.id,
           effort,
         },
-        setBusy,
+        handleProgress,
       );
-      if (!next) return;
+      if (!next) {
+        if (isGenerate) clearLiveStream();
+        return;
+      }
       if ("clarify" in next) {
+        clearLiveStream();
+        setLiveTurn(null);
         clarify.current?.showModal();
         return;
       }
@@ -575,16 +1892,41 @@ function App() {
           setRecent(next.recent);
         }
         if (next.recentError) setError(next.recentError);
-        consented.current = false;
-        setIncludeHistory(false);
-
+        setTurnDetails(new Map());
+        setFailedTurn(null);
+        setLiveTurn(null);
+        pendingSubmission.current = null;
         stamp.current = "";
+        setCompareByScreen({});
+        setInspectedVersionByScreen({});
+        setVersionPopoverScreenId(null);
+        setVersionCache({});
+        cameraInitializedRef.current = false;
       }
-      if (!background || next.revision !== project?.revision)
-        setOverview(undefined);
-      if (reset || action === "generate") {
+      if (isGenerate) {
+        if (opQueueRef.current.length > 0) {
+          await flushQueuedOps();
+        }
+        clearLiveStream();
+        const snap = liveSnapshot.current;
+        const durationMs = Math.max(0, Date.now() - snap.startedAt);
+        setTurnDetails((prev) => {
+          const copy = new Map(prev);
+          copy.set(next.revision, {
+            thinking: snap.thinking,
+            durationMs,
+            opsCount: snap.opsCount,
+            modelName: snap.modelName,
+          });
+          return copy;
+        });
+        setLiveTurn(null);
+        setFailedTurn(null);
+        pendingSubmission.current = null;
+      }
+      if (reset || isGenerate) {
         setNewScreen(false);
-        editor.current?.replaceChildren();
+        clearContext();
       }
       if (
         !reset &&
@@ -596,8 +1938,7 @@ function App() {
         setSelection(undefined);
       if (next.componentWarning && !background) setError(next.componentWarning);
       if (next.historyError && !background) setError(next.historyError);
-      if (reset || !view || (overview && !background)) {
-        setOffset({ x: 0, y: 0 });
+      if (changed || !view) {
         setZoom(1);
       }
       setProject(next);
@@ -605,7 +1946,16 @@ function App() {
       return true;
     } catch (e) {
       if (action === "recover") setRescueError(String(e));
-      else setError(String(e));
+      else if (isGenerate) {
+        clearLiveStream();
+        setLiveTurn(null);
+        setFailedTurn({
+          prompt,
+          images,
+          error: String(e),
+          provider,
+        });
+      } else setError(String(e));
     } finally {
       setWorking(false);
       active.current = false;
@@ -613,19 +1963,14 @@ function App() {
     }
   }
   useEffect(() => {
-    function resize() {
-      setSize([innerWidth, innerHeight]);
-    }
     function close(e: KeyboardEvent) {
       if (e.key === "Escape") {
         setMenu(null);
-        setOverview(undefined);
+        setVersionPopoverScreenId(null);
       }
     }
-    window.addEventListener("resize", resize);
     window.addEventListener("keydown", close);
-    return () => {
-      window.removeEventListener("resize", resize);
+  return () => {
       window.removeEventListener("keydown", close);
     };
   }, []);
@@ -638,31 +1983,65 @@ function App() {
         active.current ||
         rescueDialog.current?.open ||
         clarify.current?.open ||
-        versions.current?.open ||
         document.hidden
       )
         return;
       try {
         const s = await invoke<string | null>("stamp");
-        if (
-          s &&
-          alive &&
-          !active.current &&
-          !versions.current?.open &&
-          s !== stamp.current
-        ) {
+        if (s && alive && !active.current && s !== stamp.current) {
           if (await load("refresh", project.id, "", true)) stamp.current = s;
         }
       } catch {}
     };
     const timer = setInterval(tick, 2300);
-    return () => {
+  return () => {
       alive = false;
       clearInterval(timer);
     };
   }, [project]);
+  useEffect(() => {
+    if (pan || spacePan || liveStream?.active || !view) {
+      setHoveredBox(null);
+      setDraftRegion(null);
+      regionDragRef.current = null;
+    }
+  }, [pan, spacePan, liveStream?.active, view?.version, project?.id]);
+  function clearContext() {
+    editor.current?.replaceChildren();
+    setContextItems([]);
+  }
+  function removeContextItem(tokenId: string) {
+    const el = editor.current;
+    if (el) {
+      if (!el.isContentEditable) return;
+      el.querySelector(`.token[data-token-id="${CSS.escape(tokenId)}"]`)?.remove();
+    }
+    setContextItems((prev) => prev.filter((item) => item.tokenId !== tokenId));
+    if (tokenId.startsWith("el:")) {
+      const boxId = tokenId.slice(3);
+      setSelection((old) => (old?.id === boxId ? undefined : old));
+    }
+  }
+  function syncContextFromEditor() {
+    const present = new Set(
+      Array.from(
+        editor.current?.querySelectorAll<HTMLElement>(".token[data-token-id]") ??
+          [],
+      ).map((el) => el.dataset.tokenId!),
+    );
+    setContextItems((prev) => {
+      const next = prev.filter((item) => present.has(item.tokenId));
+      return next.length === prev.length ? prev : next;
+    });
+    if (selection && !present.has("el:" + selection.id)) {
+      setSelection(undefined);
+    }
+  }
   function syncReferences(next: Project) {
-    const boxes = new Map(next.preview?.boxes.map((box) => [box.id, box]));
+    const boxesList = next.preview?.boxes ?? [];
+    const boxes = new Map(boxesList.map((box) => [box.id, box]));
+    const nextW = next.preview?.width ?? 0;
+    const nextH = next.preview?.height ?? 0;
     editor.current
       ?.querySelectorAll<HTMLElement>(".token[data-id]")
       .forEach((token) => {
@@ -671,6 +2050,47 @@ function App() {
         else if (token.textContent !== match.name)
           token.textContent = match.name;
       });
+    setContextItems((prev) => {
+      const updated: CanvasContextItem[] = [];
+      for (const item of prev) {
+        if (item.kind === "element") {
+          const match = boxes.get(item.boxId);
+          if (!match) continue;
+          updated.push(
+            match.name === item.label ? item : { ...item, label: match.name },
+          );
+        } else {
+          if (nextW <= 0 || nextH <= 0) {
+            editor.current
+              ?.querySelector(
+                `.token[data-token-id="${CSS.escape(item.tokenId)}"]`,
+              )
+              ?.remove();
+            continue;
+          }
+          const x = Math.max(0, Math.min(item.x, nextW - 1));
+          const y = Math.max(0, Math.min(item.y, nextH - 1));
+          const width = Math.min(item.width, nextW - x);
+          const height = Math.min(item.height, nextH - y);
+          if (width < 4 || height < 4) {
+            editor.current
+              ?.querySelector(
+                `.token[data-token-id="${CSS.escape(item.tokenId)}"]`,
+              )
+              ?.remove();
+            continue;
+          }
+          const overlappingIds = findOverlappingBoxes(boxesList, {
+            x,
+            y,
+            width,
+            height,
+          }).map((b) => b.id);
+          updated.push({ ...item, x, y, width, height, overlappingIds });
+        }
+      }
+      return updated;
+    });
   }
   function hasContext(id: string) {
     return Array.from(
@@ -683,6 +2103,84 @@ function App() {
     setSelection(b);
     setInspecting(true);
     if (!hasContext(b.id)) insertContext(b.name, b.id);
+  }
+  function insertTokenNode(token: HTMLSpanElement) {
+    const el = editor.current;
+    if (!el) return;
+    const sel = window.getSelection();
+    const range =
+      sel?.rangeCount && el.contains(sel.anchorNode)
+        ? sel.getRangeAt(0)
+        : document.createRange();
+    if (!el.contains(range.startContainer)) {
+      range.selectNodeContents(el);
+      range.collapse(false);
+    }
+    range.deleteContents();
+    const space = document.createTextNode("\u00a0");
+    range.insertNode(space);
+    range.insertNode(token);
+    range.setStartAfter(space);
+    range.collapse(true);
+    el.focus();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+  }
+  async function addRegionToContext(region: ArtRegion) {
+    if (!project || !view || busy) return;
+    const targetProjectId = project.id;
+    const targetVersion = view.version;
+    const overlappingIds = findOverlappingBoxes(view.boxes, region).map(
+      (b) => b.id,
+    );
+    const thumbnailUrl = await captureRegionCrop(
+      artImgRef.current,
+      view.png,
+      view.width,
+      view.height,
+      region,
+    );
+    const curProject = projectRef.current;
+    if (
+      !curProject ||
+      curProject.id !== targetProjectId ||
+      curProject.preview?.version !== targetVersion
+    ) {
+      return;
+    }
+    const number = nextRegionNumber(contextItemsRef.current);
+    const tokenId = `reg:${++regionSeqRef.current}`;
+    const label = `Bereich ${number}`;
+    const item: RegionContextItem = {
+      kind: "region",
+      tokenId,
+      number,
+      label,
+      x: Math.round(region.x * 100) / 100,
+      y: Math.round(region.y * 100) / 100,
+      width: Math.round(region.width * 100) / 100,
+      height: Math.round(region.height * 100) / 100,
+      thumbnailUrl,
+      overlappingIds,
+    };
+    setContextItems((prev) => [...prev, item]);
+    const token = document.createElement("span");
+    token.className = "token region";
+    token.contentEditable = "false";
+    token.dataset.tokenId = tokenId;
+    if (thumbnailUrl) {
+      const thumb = new Image();
+      thumb.src = thumbnailUrl;
+      thumb.alt = "";
+      thumb.draggable = false;
+      token.append(thumb);
+    }
+    const text = document.createElement("span");
+    text.textContent = label;
+    token.append(text);
+    token.title = `${label} (${Math.round(region.width)} × ${Math.round(region.height)} px) – Kontext entfernen`;
+    token.onclick = () => removeContextItem(tokenId);
+    insertTokenNode(token);
   }
   async function attach(files: File[]) {
     if (!files.length || active.current || !editor.current) return;
@@ -746,65 +2244,50 @@ function App() {
       const label = document.createElement("span");
       label.textContent = name;
       token.append(thumb, label);
+      token.onclick = () => {
+        if (!el.isContentEditable) return;
+        token.remove();
+      };
     } else if (id) {
+      const tokenId = "el:" + id;
       token.textContent = name;
       token.dataset.id = id;
+      token.dataset.tokenId = tokenId;
+      token.onclick = () => removeContextItem(tokenId);
+      setContextItems((prev) =>
+        prev.some((item) => item.tokenId === tokenId)
+          ? prev
+          : [...prev, { kind: "element", tokenId, boxId: id, label: name }],
+      );
     }
     token.title = "Kontext entfernen";
-    token.onclick = () => {
-      if (!el.isContentEditable) return;
-      token.remove();
-      if (id) setSelection((old) => (old?.id === id ? undefined : old));
-    };
-    const sel = window.getSelection();
-    const range =
-      sel?.rangeCount && el.contains(sel.anchorNode)
-        ? sel.getRangeAt(0)
-        : document.createRange();
-    if (!el.contains(range.startContainer)) {
-      range.selectNodeContents(el);
-      range.collapse(false);
-    }
-    range.deleteContents();
-    const space = document.createTextNode("\u00a0");
-    range.insertNode(space);
-    range.insertNode(token);
-    range.setStartAfter(space);
-    range.collapse(true);
-    el.focus();
-    sel?.removeAllRanges();
-    sel?.addRange(range);
+    insertTokenNode(token);
   }
-  function submit(intent: Intent = "auto") {
-    if (!model) {
-      setMenu("models");
-      return;
-    }
-    const copy = editor.current?.cloneNode(true) as HTMLDivElement;
-    const images: string[] = [];
-    for (const t of copy.querySelectorAll<HTMLElement>(".token")) {
-      const image = t.querySelector("img");
-      if (image) {
-        images.push(image.src);
-        t.replaceWith("[Referenzbild " + images.length + "]");
-        continue;
-      }
-      if (!view?.boxes.some((b) => b.id === t.dataset.id)) {
-        setError("Die Auswahl ist veraltet. Bitte erneut auswählen.");
-        return;
-      }
-      t.replaceWith("[" + t.textContent + " #" + t.dataset.id + "]");
-    }
-    copy.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
-    const prompt = copy.textContent?.trim();
-    if (!prompt) {
-      editor.current?.focus();
-      return;
-    }
-    if (!consented.current) {
-      consent.current?.showModal();
-      return;
-    }
+  function dispatchGeneration(
+    prompt: string,
+    images: string[],
+    intent: Intent = "auto",
+  ) {
+    const startedAt = Date.now();
+    liveSnapshot.current = {
+      startedAt,
+      thinking: "",
+      opsCount: 0,
+      modelName: model?.name,
+    };
+    pendingSubmission.current = { prompt, images };
+    setFailedTurn(null);
+    setLiveTurn({
+      prompt,
+      images,
+      provider,
+      modelName: model?.name,
+      startedAt,
+      phase: "preparing",
+      statusLabel: provider + " startet …",
+      thinking: "",
+      opsCount: 0,
+    });
     void load(
       "generate",
       project?.id,
@@ -814,6 +2297,65 @@ function App() {
       undefined,
       intent,
     );
+  }
+  function submit(intent: Intent = "auto", replay?: { prompt: string; images: string[] }) {
+    if (!model) {
+      if (!hasConnectedProvider) settingsDialog.current?.showModal();
+      else setMenu("models");
+      return;
+    }
+    let prompt = replay?.prompt;
+    let images = replay?.images ?? [];
+    if (!prompt) {
+      const copy = editor.current?.cloneNode(true) as HTMLDivElement;
+      const extractedImages: string[] = [];
+      const refTotal = copy.querySelectorAll(".token.reference").length;
+      let regionImageSlots = Math.max(0, 4 - refTotal);
+      for (const t of copy.querySelectorAll<HTMLElement>(".token")) {
+        if (t.classList.contains("region")) {
+          const tokenId = t.dataset.tokenId;
+          const reg = contextItemsRef.current.find(
+            (item): item is RegionContextItem =>
+              item.kind === "region" && item.tokenId === tokenId,
+          );
+          if (!reg) {
+            t.remove();
+            continue;
+          }
+          let imageNumber: number | undefined;
+          if (reg.thumbnailUrl && regionImageSlots > 0) {
+            extractedImages.push(reg.thumbnailUrl);
+            imageNumber = extractedImages.length;
+            regionImageSlots -= 1;
+          }
+          t.replaceWith(formatRegionPromptToken(reg, imageNumber));
+          continue;
+        }
+        const image = t.querySelector("img");
+        if (image) {
+          extractedImages.push(image.src);
+          t.replaceWith("[Referenzbild " + extractedImages.length + "]");
+          continue;
+        }
+        if (!view?.boxes.some((b) => b.id === t.dataset.id)) {
+          setError("Die Auswahl ist veraltet. Bitte erneut auswählen.");
+          return;
+        }
+        t.replaceWith("[" + t.textContent + " #" + t.dataset.id + "]");
+      }
+      copy.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+      prompt = copy.textContent?.trim();
+      images = extractedImages;
+    }
+    if (!prompt) {
+      editor.current?.focus();
+      return;
+    }
+    if (!replay) {
+      clearContext();
+      setNewScreen(false);
+    }
+    dispatchGeneration(prompt, images, intent);
   }
   const newScreenAction = view && !newScreen && (
     <button
@@ -848,7 +2390,7 @@ function App() {
         version,
         approved,
       });
-      if (name) setError("Gespeichert als " + name);
+      if (name) showToast("success", "Gespeichert als " + name);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -873,13 +2415,13 @@ function App() {
       .filter((path) => path !== openedPath.current)
       .slice(0, limit);
     if (!rows.length) return null;
-    return (
+  return (
       <section className="recents" aria-label="Zuletzt geöffnet">
         <h3>Zuletzt geöffnet</h3>
         {rows.map((path) => {
           const parts = path.split(/[\\/]/);
           const name = parts.pop() || path;
-          return (
+  return (
             <div key={path}>
               <button
                 title={path}
@@ -917,6 +2459,171 @@ function App() {
       {b.name}
     </button>
   ));
+  const composerElement = project && (
+    <div className="composer">
+      {newScreen && (
+        <button
+          className="new-screen"
+          title="Abbrechen und aktuellen Screen bearbeiten"
+          disabled={!!busy}
+          onClick={() => {
+            setNewScreen(false);
+            editor.current?.focus();
+          }}
+        >
+          <Monitor />
+          <span>Neuer Screen · Vorlage „{current?.name}“</span>
+          <X />
+        </button>
+      )}
+      <div
+        role="textbox"
+        spellCheck={false}
+        aria-label="Designwunsch"
+        ref={editor}
+        contentEditable={!busy}
+        className="editor"
+        data-placeholder={
+          newScreen
+            ? "Beschreibe den neuen Screen …"
+            : "Beschreibe deinen Entwurf …"
+        }
+        onPaste={(e) => {
+          e.preventDefault();
+          if (e.clipboardData.files.length) {
+            void attach(Array.from(e.clipboardData.files));
+            return;
+          }
+          document.execCommand(
+            "insertText",
+            false,
+            e.clipboardData.getData("text/plain"),
+          );
+        }}
+        onInput={syncContextFromEditor}
+        onDrop={(e) => e.preventDefault()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            submit();
+          }
+        }}
+      />
+      <footer>
+        <button
+          className="trigger"
+          title="Kontext hinzufügen"
+          aria-label="Kontext hinzufügen"
+          onClick={() => toggle("context")}
+        >
+          <Plus />
+        </button>
+        <button
+          title="Referenzbild hinzufügen"
+          aria-label="Referenzbild hinzufügen"
+          disabled={!!busy}
+          onClick={() => picker.current?.click()}
+        >
+          <ImagePlus />
+        </button>
+        <i />
+      <button
+        type="button"
+        className="trigger model"
+        onClick={() => {
+          if (!model && !hasConnectedProvider) {
+            openSettings("providers");
+          } else {
+            toggle("models");
+          }
+        }}
+      >
+          {model ? (
+            <>
+              <ModelIcon
+                provider={provider}
+                modelId={model.id}
+                modelName={model.name}
+              />
+              <b title={model.name}>
+                {model.name.replace(/^OpenCode \/ /, "")}
+              </b>
+              {effort && <span>{effortLabel(effort)}</span>}
+              {menu === "models" ? (
+                <ChevronUp className="chevron" />
+              ) : (
+                <ChevronDown className="chevron" />
+              )}
+            </>
+          ) : (
+            <>
+              <Settings className="chevron" />
+              <span>Anbieter einrichten</span>
+            </>
+          )}
+        </button>
+        <div className="spacer" />
+        <button
+          className="send"
+          disabled={!!busy && !working}
+          aria-label={working ? "Abbrechen" : "Senden"}
+          onClick={() => (working ? invoke("cancel") : submit())}
+        >
+          {working ? <Square /> : <ArrowUp />}
+        </button>
+      </footer>
+      {menu === "context" && (
+        <section className="popup context">
+          {newScreenAction}
+          <button disabled={!!busy} onClick={() => picker.current?.click()}>
+            <ImagePlus />
+            Referenzbild hinzufügen
+          </button>
+          <b>
+            <Focus /> Element einfügen
+          </b>
+          {layers || <p>Noch keine Elemente.</p>}
+        </section>
+      )}
+      {menu === "models" && (
+        <ModelPicker
+          providerStates={providerStates}
+          activeProvider={provider}
+          activeModel={model}
+          activeEffort={effort}
+          effortLabel={effortLabel}
+          busy={!!busy}
+          refreshing={refreshingProviders}
+          onSelect={(p, m, e) => selectModel(p, m, e)}
+          onRefresh={() => void refreshEnabledProviders()}
+          onOpenSettings={() => {
+            openSettings("providers");
+          }}
+        />
+      )}
+    </div>
+  );
+  const isWizardPage = !project && wizardOpen && wizardMode === "page";
+  const exportVersion =
+    exportTarget === "approved" && current?.approved
+      ? current.approved
+      : (view?.version ?? 1);
+  const exportIsApproved = Boolean(
+    current?.approved && exportVersion === current.approved,
+  );
+  const goHome = () => {
+    setMenu(null);
+    setProject(undefined);
+    setSelection(undefined);
+    setInspecting(false);
+    setVersionPopoverScreenId(null);
+    setCompareByScreen({});
+    setInspectedVersionByScreen({});
+    setNewScreen(false);
+    clearContext();
+    clearLiveStream();
+  };
+
   return (
     <main
       onDragOver={(e) => {
@@ -934,400 +2641,1388 @@ function App() {
         if (project && !busy) void attach(Array.from(e.dataTransfer.files));
       }}
       onPointerDown={(e) => {
-        if (!(e.target as Element).closest(".popup,.trigger")) setMenu(null);
+        if (!(e.target as Element).closest(".popup,.trigger")) {
+          setMenu(null);
+          setVersionPopoverScreenId(null);
+        }
       }}
     >
-      <header>
-        <img src={mark} width="28" alt="" /> <strong>duka</strong>
-        <span className="slash">/</span>
-        <button className="trigger" onClick={() => toggle("project")}>
-          {project?.name || "Projekte"}
-          <ChevronDown />
+      {!isWizardPage && (
+      <header className="studio-header">
+        <button
+          type="button"
+          className="brand-btn"
+          title={project ? "Zur Startseite" : "Duka"}
+          onClick={() => {
+            if (project && !busy) goHome();
+          }}
+        >
+          <img src={mark} width="24" height="24" alt="" />
+          <strong>duka</strong>
         </button>
-        {menu === "project" && (
-          <section className="popup projects">
-            {projects}
-            <button
-              disabled={!!busy}
-              onClick={() => {
-                setMenu(null);
-                setBackup(undefined);
-                setRescueError("");
-                setError("");
-                rescueDialog.current?.showModal();
-              }}
-            >
-              <History />
-              Screen retten …
-            </button>
-            {project && (
-              <button onClick={() => load("refresh")}>
-                <RefreshCw />
-                Neu laden
-              </button>
-            )}
-            {view && (
-              <label className="export-width" title="Automatische Layouts passen sich an. Feste Entwürfe werden proportional verkleinert.">
-                <input type="checkbox" checked={adaptive} onChange={(e) => setAdaptive(e.target.checked)} />
-                HTML &amp; JSX an Breite anpassen
-              </label>
-            )}
-            {view &&
-              [
-                view.version,
-                ...(current?.approved && current.approved !== view.version
-                  ? [current.approved]
-                  : []),
-              ].map((version) => {
-                const approved = current?.approved === version;
-                return (
-                  <div key={version} className="export-options">
-                    <small>
-                      <Download />
-                      {approved ? "Freigabe" : "Aktueller Screen"} · Version{" "}
-                      {version}
-                    </small>
-                    <div>
-                      {["png", "svg", "html", "jsx"].map((format) => (
-                        <button
-                          key={format}
-                          disabled={!!busy}
-                          onClick={() =>
-                            exportScreen(format, version, approved)
-                          }
-                        >
-                          {format.toUpperCase()}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            {recentList(6)}
-          </section>
-        )}
-        <div className="spacer" />
-        {project && (
-          <>
-            <button
-              title="Rückgängig"
-              disabled={!!busy || !current?.undo}
-              onClick={() => travel("undo")}
-            >
-              <Undo2 />
-            </button>
-            <button
-              title="Wiederholen"
-              disabled={!!busy || !current?.redo}
-              onClick={() => travel("redo")}
-            >
-              <Redo2 />
-            </button>
-            <button className="trigger" onClick={() => toggle("history")}>
-              <History />
-              Verlauf
-            </button>
-            <i />
-            <button
-              aria-label="Verkleinern"
-              onClick={() => setZoom(Math.max(0.1, zoom / 1.2))}
-            >
-              <Minus />
-            </button>
-            <button onClick={() => setZoom(1)}>
-              {Math.round(zoom * (overview ? 1 : fit) * 100)} %
-            </button>
-            <button
-              aria-label="Vergrößern"
-              onClick={() => setZoom(Math.min(12, zoom * 1.2))}
-            >
-              <Plus />
-            </button>
-            <button
-              aria-label="Einpassen"
-              onClick={() => {
-                setOffset({ x: 0, y: 0 });
-                setZoom(1);
-              }}
-            >
-              <Scan />
-            </button>
-          </>
-        )}
-      </header>
-      {menu === "history" && (
-        <section className="popup history">
-          {view && (
-            <button
-              className="version-link"
-              disabled={!!busy || loadingVersion}
-              onClick={() => showVersion(view.version)}
-            >
-              <History />
-              Versionen ansehen · {view.version}
-            </button>
-          )}
-          <b>Projektverlauf</b>
-          {historyChoice}
-          {project?.historyError && <p>{project.historyError}</p>}
-          {project?.history?.length
-            ? project.history.map((h) => (
-                <article key={h.revision}>
-                  <small>
-                    {project.screens.find((s) => s.id === h.screen)?.name ||
-                      h.screen}{" "}
-                    · Revision {h.revision}
-                  </small>
-                  <p>
-                    <b>Du</b>
-                    <br />
-                    {h.prompt}
-                  </p>
-                  <p>
-                    <b>{h.provider ?? "Codex"}</b>
-                    <br />
-                    {h.note}
-                  </p>
-                </article>
-              ))
-            : !project?.historyError && <p>Noch keine Nachrichten.</p>}
-          {(!!project?.history?.length || project?.historyError) && (
-            <button
-              disabled={!!busy}
-              onClick={() => clearDialog.current?.showModal()}
-            >
-              Verlauf löschen …
-            </button>
-          )}
-        </section>
-      )}
-      {!project ? (
-        <div className="welcome">
-          <img src={mark} width="52" alt="" />
-          <h1>Dein nächster Entwurf</h1>
-          <div>{projects}</div>
-          <section className="providers">
-            {providers.map((p) => (
-              <button key={p} disabled={!!busy} onClick={() => connect(p)}>
-                {model && provider === p ? (
-                  <>
-                    <Check />
-                    {p} verbunden
-                  </>
-                ) : (
-                  p + " verbinden"
-                )}
-              </button>
-            ))}
-          </section>
-          {recentList(3)}
-        </div>
-      ) : (
-        <>
-          <div
-            className="stage"
-            onPointerDown={(e) => {
-              if (pan || e.button === 1) {
-                dragging.current = {
-                  x: e.clientX - offset.x,
-                  y: e.clientY - offset.y,
-                };
-                e.currentTarget.setPointerCapture(e.pointerId);
-              }
-            }}
-            onPointerMove={(e) => {
-              const d = dragging.current;
-              if (d) setOffset({ x: e.clientX - d.x, y: e.clientY - d.y });
-            }}
-            onPointerUp={() => (dragging.current = null)}
-            onPointerCancel={() => (dragging.current = null)}
-            onWheel={(e) =>
-              setZoom((z) =>
-                Math.max(0.1, Math.min(12, z * Math.exp(-e.deltaY * 0.001))),
-              )
-            }
-            style={{ cursor: pan ? "grab" : "default" }}
+        <span className="slash" aria-hidden="true">/</span>
+        <div className="header-menu-anchor">
+          <button
+            type="button"
+            className="trigger header-pill"
+            aria-expanded={menu === "project"}
+            onClick={() => toggle("project")}
           >
-            {overview ? (
-              <section
-                className="board"
-                style={{
-                  transform:
-                    "translate(" +
-                    offset.x +
-                    "px," +
-                    offset.y +
-                    "px) scale(" +
-                    zoom +
-                    ")",
+            <FolderOpen className="header-pill-icon" />
+            <span>{project?.name || "Projekte"}</span>
+            <ChevronDown />
+          </button>
+          {menu === "project" && (
+            <section className="popup projects" aria-label="Projektmenü">
+              {projects}
+              {project && (
+                <button type="button" onClick={() => load("refresh")}>
+                  <RefreshCw />
+                  Neu laden
+                </button>
+              )}
+              <hr className="menu-divider" />
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => {
+                  setMenu(null);
+                  setBackup(undefined);
+                  setRescueError("");
+                  clearToast();
+                  rescueDialog.current?.showModal();
                 }}
               >
-                <div className="board-controls">
-                  <b>Alle Screens</b>
-                  <div className="spacer" />
-                  {project.screens.length > 6 && (
-                    <>
+                <ArchiveRestore />
+                Screen retten …
+              </button>
+              {recentList(6)}
+            </section>
+          )}
+        </div>
+
+        {project && project.screens.length > 0 && (
+          <>
+            <span className="slash" aria-hidden="true">/</span>
+            <div className="header-menu-anchor">
+              <button
+                type="button"
+                className="trigger header-pill screen-pill"
+                aria-expanded={menu === "screens"}
+                onClick={() => toggle("screens")}
+              >
+                <Monitor className="header-pill-icon" />
+                <span className="header-screen-name">
+                  {current?.name ?? "Screen"}
+                </span>
+                {current && (
+                  <small className="header-ver-tag">V{current.version}</small>
+                )}
+                <ChevronDown />
+              </button>
+              {menu === "screens" && (
+                <section
+                  className="popup header-screens-menu"
+                  aria-label="Screens wechseln"
+                >
+                  <h3>Screens ({project.screens.length})</h3>
+                  {project.screens.map((s) => {
+                    const isActive = s.id === project.id;
+                    return (
                       <button
-                        disabled={overview.page === 0 || !!busy}
-                        onClick={() => showScreens(overview.page - 1)}
+                        key={s.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          setMenu(null);
+                          focusScreen(s.id, true);
+                          if (!isActive) void load("refresh", s.id);
+                        }}
                       >
-                        Zurück
+                        <Monitor />
+                        <span className="menu-row-label">{s.name}</span>
+                        <small className="header-ver-tag">V{s.version}</small>
+                        {s.approved !== null && (
+                          <CheckCircle2 className="menu-approved-icon" />
+                        )}
                       </button>
-                      <span>
-                        {overview.page + 1} /{" "}
-                        {Math.ceil(project.screens.length / 6)}
-                      </span>
-                      <button
-                        disabled={
-                          (overview.page + 1) * 6 >= project.screens.length ||
-                          !!busy
-                        }
-                        onClick={() => showScreens(overview.page + 1)}
-                      >
-                        Weiter
-                      </button>
-                    </>
-                  )}
-                  <button
-                    title="Übersicht schließen"
-                    onClick={() => setOverview(undefined)}
-                  >
-                    <X />
-                  </button>
+                    );
+                  })}
+                </section>
+              )}
+            </div>
+          </>
+        )}
+
+        <div className="spacer" />
+
+        {view && (
+          <div className="header-menu-anchor">
+            <button
+              type="button"
+              className="trigger header-export-btn"
+              aria-expanded={menu === "export"}
+              disabled={!!busy}
+              onClick={() => {
+                if (!current?.approved) setExportTarget("current");
+                toggle("export");
+              }}
+            >
+              <Download />
+              <span>Exportieren</span>
+            </button>
+            {menu === "export" && (
+              <section
+                className="popup export-popover"
+                aria-label="Screen exportieren"
+              >
+                <div className="export-popover-head">
+                  <b>Exportieren</b>
+                  <span>
+                    {current?.name} · V{exportVersion}
+                  </span>
                 </div>
-                <div className="board-items">
-                  {overview.items.map((item) => (
+                {current?.approved && current.approved !== view.version && (
+                  <div
+                    className="export-target-tabs"
+                    role="tablist"
+                    aria-label="Exportversion"
+                  >
                     <button
-                      key={item.id}
-                      disabled={!!busy || pan}
-                      aria-pressed={item.id === project.id}
-                      onClick={() => load("refresh", item.id)}
+                      type="button"
+                      role="tab"
+                      aria-selected={exportTarget === "current"}
+                      className={exportTarget === "current" ? "is-active" : ""}
+                      onClick={() => setExportTarget("current")}
                     >
-                      <img
-                        draggable={false}
-                        src={"data:image/png;base64," + item.png}
-                        alt=""
-                      />
-                      <b>
-                        {project.screens.find((s) => s.id === item.id)?.name}
-                      </b>
-                      <small>Version {item.version}</small>
+                      Aktuell (V{view.version})
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={exportTarget === "approved"}
+                      className={exportTarget === "approved" ? "is-active" : ""}
+                      onClick={() => setExportTarget("approved")}
+                    >
+                      Freigabe (V{current.approved})
+                    </button>
+                  </div>
+                )}
+                <div className="export-format-grid">
+                  {(
+                    [
+                      ["png", "PNG", "Rasterbild"],
+                      ["svg", "SVG", "Vektorgrafik"],
+                      ["html", "HTML", "Web-Vorschau"],
+                      ["jsx", "JSX", "React-Komponente"],
+                    ] as const
+                  ).map(([format, label, desc]) => (
+                    <button
+                      key={format}
+                      type="button"
+                      className="export-format-card"
+                      disabled={!!busy}
+                      onClick={() =>
+                        exportScreen(format, exportVersion, exportIsApproved)
+                      }
+                    >
+                      <b>{label}</b>
+                      <span>{desc}</span>
                     </button>
                   ))}
                 </div>
+                <label
+                  className="export-width"
+                  title="Automatische Layouts passen sich an. Feste Entwürfe werden proportional verkleinert."
+                >
+                  <input
+                    type="checkbox"
+                    checked={adaptive}
+                    onChange={(e) => setAdaptive(e.target.checked)}
+                  />
+                  <span>HTML &amp; JSX an Breite anpassen</span>
+                </label>
               </section>
-            ) : view ? (
-              <div
-                className="art"
-                style={{
-                  width: view.width,
-                  height: view.height,
-                  transform:
-                    "translate(" +
-                    offset.x +
-                    "px," +
-                    offset.y +
-                    "px) scale(" +
-                    fit * zoom +
-                    ")",
-                }}
-              >
-                <div className="caption">
-                  <button className="trigger" onClick={() => toggle("screens")}>
-                    <Monitor />
-                    {current?.name}
-                  </button>
-                  <button
-                    className="version-trigger"
-                    disabled={!!busy || loadingVersion}
-                    onClick={() => showVersion(view.version)}
-                  >
-                    <span>Version {view.version}</span>
-                    <ChevronDown />
-                  </button>
-                  <span>
-                    {view.width} × {view.height}
-                  </span>
-                </div>
-                {menu === "screens" && (
-                  <section className="popup screens">
-                    {newScreenAction}
-                    {project.screens.map((s) => (
-                      <button
-                        key={s.id}
-                        aria-pressed={s.id === project.id}
-                        onClick={() => load("refresh", s.id)}
-                      >
-                        {s.name}
-                        {project.screens.some(
-                          (other) => other.id !== s.id && other.name === s.name,
-                        ) && " · " + s.id}
-                      </button>
-                    ))}
-                  </section>
-                )}
-                <img
-                  draggable={false}
-                  src={"data:image/png;base64," + view.png}
-                  alt={current?.name}
-                  onClick={(e) => {
-                    if (pan) return;
-                    const rect = e.currentTarget.getBoundingClientRect(),
-                      x = ((e.clientX - rect.x) * view.width) / rect.width,
-                      y = ((e.clientY - rect.y) * view.height) / rect.height;
-                    const b = view.boxes.findLast((box) =>
-                      containsPoint(box, x, y),
-                    );
-                    if (b) select(b);
-                  }}
-                />
-                {selection?.polygon ? (
-                  <svg
-                    className="outline"
-                    aria-hidden="true"
-                    width={view.width}
-                    height={view.height}
-                  >
-                    {selection.hit ? (
-                      <path
-                        d={selection.hit.d}
-                        fillRule={selection.hit.rule}
-                        vectorEffect="non-scaling-stroke"
-                      />
-                    ) : (
-                      <polygon
-                        points={selection.polygon
-                          .map((p) => p.join(","))
-                          .join(" ")}
-                        vectorEffect="non-scaling-stroke"
-                      />
-                    )}
-                  </svg>
-                ) : (
-                  selection && (
-                    <div
-                      className="selected"
-                      style={{
-                        left: selection.x,
-                        top: selection.y,
-                        width: selection.width,
-                        height: selection.height,
-                      }}
-                    />
-                  )
-                )}
-              </div>
-            ) : (
-              <div className="blank">
-                <h2>Was möchtest du gestalten?</h2>Beschreibe deinen ersten
-                Screen im Chat.
-              </div>
             )}
           </div>
-          {view && (
-            <nav>
+        )}
+
+        <button
+          type="button"
+          className={`header-status-pill${
+            systemStatus && !systemStatus.allCoreReady
+              ? " is-warn"
+              : hasConnectedProvider
+                ? " is-ok"
+                : ""
+          }`}
+          title="System- und Anbieterstatus"
+          onClick={() =>
+            openSettings(
+              systemStatus && !systemStatus.allCoreReady ? "system" : "providers",
+            )
+          }
+        >
+          {systemStatus && !systemStatus.allCoreReady ? (
+            <>
+              <AlertTriangle />
+              <span>Einrichtung offen</span>
+            </>
+          ) : hasConnectedProvider ? (
+            <>
+              <span className="status-pill-icons">
+                {connectedProviders.slice(0, 3).map((p) => (
+                  <ModelIcon key={p} provider={p} />
+                ))}
+              </span>
+              <span>
+                {connectedProviders.length} aktiv
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="status-dot-idle" aria-hidden="true" />
+              <span>Anbieter einrichten</span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          className="header-icon-btn"
+          title="Einstellungen (Strg+,)"
+          aria-label="Einstellungen"
+          onClick={() => openSettings("providers")}
+        >
+          <Settings />
+        </button>
+      </header>
+      )}
+      {isWizardPage ? (
+        <SetupWizard
+          open={wizardOpen}
+          mode="page"
+          systemStatus={systemStatus}
+          systemLoading={systemLoading}
+          installingSystem={installingSystem}
+          systemError={systemError}
+          providerStates={providerStates}
+          activeProvider={provider}
+          activeModel={model}
+          busy={!!busy}
+          isDesktop={isTauri()}
+          onRefreshSystem={refreshSystemStatus}
+          onInstallSystem={installSystemComponents}
+          onToggleProvider={toggleProvider}
+          onLoginProvider={openLoginDialog}
+          onRefreshProvider={(p) => void refreshSingleProvider(p)}
+          onComplete={completeWizard}
+          onDismiss={dismissWizard}
+        />
+      ) : !project ? (
+        <div className="welcome">
+          <div className="welcome-hero">
+            <img src={mark} width="48" height="48" alt="" />
+            <h1>Dein Design-Studio</h1>
+            <p className="welcome-subtitle">
+              Entwerfe, bearbeite und exportiere UI-Screens lokal mit deinen
+              bevorzugten KI-Modellen.
+            </p>
+          </div>
+
+          <div className="welcome-actions-grid">
+            <button
+              type="button"
+              className="welcome-action-card is-primary"
+              disabled={!!busy}
+              onClick={() => load("create")}
+            >
+              <span className="welcome-action-icon">
+                <Plus />
+              </span>
+              <span className="welcome-action-text">
+                <b>Neues Projekt</b>
+                <small>Leeren Ordner als Duka-Projekt anlegen</small>
+              </span>
+            </button>
+            <button
+              type="button"
+              className="welcome-action-card"
+              disabled={!!busy}
+              onClick={() => load("open")}
+            >
+              <span className="welcome-action-icon">
+                <FolderOpen />
+              </span>
+              <span className="welcome-action-text">
+                <b>Projekt öffnen</b>
+                <small>Bestehenden Ordner mit .duka öffnen</small>
+              </span>
+            </button>
+          </div>
+
+          <div className="welcome-status-strip">
+            <button
+              type="button"
+              className="welcome-strip-btn"
+              disabled={!!busy}
+              onClick={() => openSettings("system")}
+            >
+              {systemStatus?.allCoreReady ? (
+                <CheckCircle2 className="strip-icon is-ok" />
+              ) : (
+                <AlertTriangle className="strip-icon is-warn" />
+              )}
+              <span>
+                {systemStatus?.allCoreReady
+                  ? "Engine & CLI bereit"
+                  : isTauri()
+                    ? "Systemprüfung offen"
+                    : "Browser-Vorschau"}
+              </span>
+            </button>
+            <span className="strip-divider" aria-hidden="true" />
+            <button
+              type="button"
+              className="welcome-strip-btn"
+              disabled={!!busy}
+              onClick={() => openSettings("providers")}
+            >
+              {hasConnectedProvider ? (
+                <>
+                  <span className="welcome-provider-icons">
+                    {connectedProviders.map((p) => (
+                      <ModelIcon key={p} provider={p} />
+                    ))}
+                  </span>
+                  <span>{connectedProviders.length} Anbieter aktiv</span>
+                </>
+              ) : (
+                <>
+                  <Settings className="strip-icon" />
+                  <span>Anbieter einrichten</span>
+                </>
+              )}
+            </button>
+            <span className="strip-divider" aria-hidden="true" />
+            <button
+              type="button"
+              className="welcome-strip-btn"
+              disabled={!!busy}
+              onClick={launchWizard}
+            >
+              <Wand2 className="strip-icon" />
+              <span>Setup-Assistent</span>
+            </button>
+          </div>
+
+          {recentList(6)}
+
+          <button
+            type="button"
+            className="welcome-rescue-link"
+            disabled={!!busy}
+            onClick={() => {
+              setBackup(undefined);
+              setRescueError("");
+              clearToast();
+              rescueDialog.current?.showModal();
+            }}
+          >
+            <ArchiveRestore />
+            <span>Screen aus Sicherung retten …</span>
+          </button>
+        </div>
+      ) : (
+        <div className="workspace">
+          {!sidebarCollapsed && (
+          <ChatPanel
+            activeTab={panelTab}
+            onTabChange={setPanelTab}
+            history={project.history || []}
+            historyError={project.historyError}
+            screens={project.screens}
+            screenPreviews={screenPreviews}
+            currentScreenId={project.id}
+            selectedBoxId={selection?.id}
+            contextBoxIds={
+              new Set(
+                contextItems
+                  .filter(
+                    (i): i is Extract<CanvasContextItem, { kind: "element" }> =>
+                      i.kind === "element",
+                  )
+                  .map((i) => i.boxId),
+              )
+            }
+            liveTurn={liveTurn}
+            failedTurn={failedTurn}
+            turnDetails={turnDetails}
+            busy={!!busy}
+            onClearHistory={() => clearDialog.current?.showModal()}
+            onSelectScreen={(screenId) => {
+              focusScreen(screenId, true);
+              void load("refresh", screenId);
+            }}
+            onFocusScreen={(screenId) => {
+              focusScreen(screenId, true);
+              if (screenId !== project.id) void load("refresh", screenId);
+            }}
+            onSelectLayer={(screenId, box) => {
+              focusScreen(screenId, true);
+              if (screenId !== project.id) {
+                void load("refresh", screenId);
+              } else {
+                select(box);
+              }
+            }}
+            onOpenVersions={(screenId) => {
+              focusScreen(screenId, true);
+              setVersionPopoverScreenId(screenId);
+            }}
+            onRetry={() => {
+              if (failedTurn)
+                submit("auto", {
+                  prompt: failedTurn.prompt,
+                  images: failedTurn.images,
+                });
+            }}
+            onDismissError={() => setFailedTurn(null)}
+            onCollapse={toggleSidebarCollapsed}
+            onUseStarterPrompt={(prompt) => {
+              const el = editor.current;
+              if (!el) return;
+              el.textContent = prompt;
+              el.focus();
+              const sel = window.getSelection();
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              range.collapse(false);
+              sel?.removeAllRanges();
+              sel?.addRange(range);
+            }}
+          >
+            {composerElement}
+          </ChatPanel>
+          )}
+          <div className="canvas-area" ref={canvasAreaRef}>
+            {sidebarCollapsed && (
+              <button
+                type="button"
+                className="sidebar-restore-btn"
+                title="Seitenleiste einblenden (Strg+B)"
+                aria-label="Seitenleiste einblenden"
+                onClick={toggleSidebarCollapsed}
+              >
+                <PanelLeftOpen />
+                <span>Chat &amp; Ebenen</span>
+              </button>
+            )}
+            <div
+              className="stage"
+              onPointerDown={(e) => {
+                if (pan || spacePan || e.button === 1) {
+                  dragging.current = {
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    origCamX: camera.x,
+                    origCamY: camera.y,
+                    scale: Math.max(viewScale, 0.05),
+                  };
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }
+              }}
+              onPointerMove={(e) => {
+                const d = dragging.current;
+                if (d) {
+                  setCamera({
+                    x: d.origCamX - (e.clientX - d.startX) / d.scale,
+                    y: d.origCamY - (e.clientY - d.startY) / d.scale,
+                  });
+                }
+              }}
+              onPointerUp={() => (dragging.current = null)}
+              onPointerCancel={() => (dragging.current = null)}
+              onWheel={(e) => {
+                if ((e.target as Element).closest(".popup")) return;
+                setZoom((z) =>
+                  Math.max(0.05, Math.min(12, z * Math.exp(-e.deltaY * 0.001))),
+                );
+              }}
+              style={{ cursor: pan || spacePan ? "grab" : "default" }}
+            >
+              {canvasLayout.slots.length === 0 ? (
+                <div className="blank">
+                  <h2>Was möchtest du gestalten?</h2>Beschreibe deinen ersten
+                  Screen im Chat.
+                </div>
+              ) : (
+                <div
+                  className={
+                    "canvas-world" +
+                    (isLayoutAnimating ? " is-layout-animating" : "") +
+                    (isCameraGliding ? " is-camera-gliding" : "")
+                  }
+                >
+                  {canvasLayout.slots.map((slot) => {
+                    const tx = Math.round((slot.x - camera.x) * viewScale);
+                    const ty = Math.round((slot.y - camera.y) * viewScale);
+                    const slotStyle = {
+                      transform: `translate3d(${tx}px, ${ty}px, 0)`,
+                    };
+
+                    if (slot.isVirtualLive && liveStream) {
+                      return (
+                        <div
+                          key={slot.id}
+                          className="screen-slot is-virtual-live"
+                          style={slotStyle}
+                        >
+                          {liveStream.frameId || liveStream.committedFallback ? (
+                            <LiveCanvas
+                              state={liveStream}
+                              scale={viewScale}
+                              embedded
+                              provider={provider}
+                              modelName={model?.name}
+                              phase={liveTurn?.phase ?? "generating"}
+                              statusLabel={liveTurn?.statusLabel ?? ""}
+                            />
+                          ) : (
+                            <StreamDraftPlaceholder
+                              statusLabel={liveTurn?.statusLabel ?? busy}
+                            />
+                          )}
+                        </div>
+                      );
+                    }
+
+                    const screen = project.screens.find(
+                      (s) => s.id === slot.id,
+                    );
+                    if (!screen) return null;
+
+                    const isEditingThisLive = Boolean(
+                      liveStream?.active &&
+                        liveStream.screenId === screen.id &&
+                        liveStream.intent !== "new" &&
+                        liveStream.intent !== "variant",
+                    );
+                    if (isEditingThisLive && liveStream) {
+                      return (
+                        <div
+                          key={slot.id}
+                          className="screen-slot is-live"
+                          style={slotStyle}
+                        >
+                          {liveStream.frameId || liveStream.committedFallback ? (
+                            <LiveCanvas
+                              state={liveStream}
+                              scale={viewScale}
+                              embedded
+                              provider={provider}
+                              modelName={model?.name}
+                              phase={liveTurn?.phase ?? "generating"}
+                              statusLabel={liveTurn?.statusLabel ?? ""}
+                            />
+                          ) : (
+                            <StreamDraftPlaceholder
+                              statusLabel={liveTurn?.statusLabel ?? busy}
+                            />
+                          )}
+                        </div>
+                      );
+                    }
+
+                    const cmp = compareByScreen[screen.id];
+                    const MAX_RASTER_DIM = 12000;
+                    const rawW = slot.baseWidth * viewScale;
+                    const rawH = slot.baseHeight * viewScale;
+                    const overflowScale = Math.max(
+                      1,
+                      rawW / MAX_RASTER_DIM,
+                      rawH / MAX_RASTER_DIM,
+                    );
+                    const layoutW = Math.max(
+                      1,
+                      Math.round(rawW / overflowScale),
+                    );
+                    const layoutH = Math.max(
+                      1,
+                      Math.round(rawH / overflowScale),
+                    );
+
+                    if (cmp?.mode === "slider") {
+                      const leftMedia = getVersionMedia(
+                        screen.id,
+                        cmp.leftVersion,
+                      );
+                      const rightMedia = getVersionMedia(
+                        screen.id,
+                        cmp.rightVersion,
+                      );
+                      const isCmpLoading =
+                        loadingVersions.has(
+                          `${screen.id}:${cmp.leftVersion}`,
+                        ) ||
+                        loadingVersions.has(
+                          `${screen.id}:${cmp.rightVersion}`,
+                        );
+                      return (
+                        <div
+                          key={slot.id}
+                          className="screen-slot is-comparing"
+                          style={slotStyle}
+                        >
+                          <SliderCompareArt
+                            screen={screen}
+                            compare={cmp}
+                            layoutW={layoutW}
+                            layoutH={layoutH}
+                            leftMedia={leftMedia}
+                            rightMedia={rightMedia}
+                            loading={isCmpLoading}
+                            onChangeSliderPos={(pos) =>
+                              setCompareByScreen((prev) => ({
+                                ...prev,
+                                [screen.id]: {
+                                  mode: "slider",
+                                  leftVersion: cmp.leftVersion,
+                                  rightVersion: cmp.rightVersion,
+                                  sliderPos: pos,
+                                },
+                              }))
+                            }
+                            onChangeVersions={(left, right) => {
+                              setCompareByScreen((prev) => ({
+                                ...prev,
+                                [screen.id]: {
+                                  mode: "slider",
+                                  leftVersion: left,
+                                  rightVersion: right,
+                                  sliderPos: cmp.sliderPos,
+                                },
+                              }));
+                              ensureVersionsLoaded(screen.id, [left, right]);
+                            }}
+                            onSwitchToSideBySide={() =>
+                              startSideBySideCompare(screen.id)
+                            }
+                            onClose={() => closeCompare(screen.id)}
+                          />
+                        </div>
+                      );
+                    }
+
+                    if (cmp?.mode === "side-by-side") {
+                      const gapPx = Math.max(
+                        8,
+                        Math.round(COMPARE_CARD_GAP * viewScale),
+                      );
+                      return (
+                        <div
+                          key={slot.id}
+                          className="screen-slot is-comparing is-sbs"
+                          style={slotStyle}
+                        >
+                          <SideBySideCompareArt
+                            screen={screen}
+                            compare={cmp}
+                            cardW={layoutW}
+                            cardH={layoutH}
+                            gapPx={gapPx}
+                            getMedia={(v) => getVersionMedia(screen.id, v)}
+                            loadingVersions={loadingVersions}
+                            onToggleVersion={(v) => {
+                              const currentList = cmp.versions;
+                              const nextList = currentList.includes(v)
+                                ? currentList.length > 2
+                                  ? currentList.filter((item) => item !== v)
+                                  : currentList
+                                : [...currentList, v].sort((a, b) => a - b);
+                              if (nextList.length === currentList.length)
+                                return;
+                              triggerLayoutAnimation();
+                              setCompareByScreen((prev) => ({
+                                ...prev,
+                                [screen.id]: {
+                                  mode: "side-by-side",
+                                  versions: nextList,
+                                },
+                              }));
+                              ensureVersionsLoaded(screen.id, nextList);
+                            }}
+                            onSwitchToSlider={() => {
+                              const sorted = [...cmp.versions].sort(
+                                (a, b) => a - b,
+                              );
+                              const left = sorted[0] ?? screen.version - 1;
+                              const right =
+                                sorted[sorted.length - 1] ?? screen.version;
+                              triggerLayoutAnimation();
+                              setCompareByScreen((prev) => ({
+                                ...prev,
+                                [screen.id]: {
+                                  mode: "slider",
+                                  leftVersion: left,
+                                  rightVersion: right,
+                                  sliderPos: 50,
+                                },
+                              }));
+                              ensureVersionsLoaded(screen.id, [left, right]);
+                            }}
+                            onClose={() => closeCompare(screen.id)}
+                            onRequestApprove={(v) =>
+                              openVersionAction("approve", screen.id, v)
+                            }
+                            onRequestRestore={(v) =>
+                              openVersionAction("restore", screen.id, v)
+                            }
+                          />
+                        </div>
+                      );
+                    }
+
+                    const screenPreview = screenPreviews[screen.id];
+                    if (!screenPreview) return null;
+
+                    const isActive = screen.id === project.id;
+                    const inspectedVer = inspectedVersionByScreen[screen.id];
+                    const isViewingOld =
+                      inspectedVer !== undefined &&
+                      inspectedVer !== screen.version;
+                    const displayedVersion = isViewingOld
+                      ? inspectedVer
+                      : screen.version;
+                    const oldMedia = isViewingOld
+                      ? getVersionMedia(screen.id, inspectedVer)
+                      : null;
+                    const isOldLoading =
+                      isViewingOld &&
+                      loadingVersions.has(`${screen.id}:${inspectedVer}`);
+                    const imgSrc = isViewingOld
+                      ? oldMedia
+                        ? oldMedia.svg
+                          ? "data:image/svg+xml;base64," + oldMedia.svg
+                          : "data:image/png;base64," + oldMedia.png
+                        : ""
+                      : screenPreview.svg
+                        ? "data:image/svg+xml;base64," + screenPreview.svg
+                        : "data:image/png;base64," + screenPreview.png;
+
+                    const captionBar = (
+                      <div
+                        className="caption"
+                        onPointerDown={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          className="caption-screen-btn"
+                          onClick={() => {
+                            if (!isActive) void load("refresh", screen.id);
+                            else focusScreen(screen.id, true);
+                          }}
+                          title={
+                            isActive
+                              ? `${screen.name} zentrieren`
+                              : `„${screen.name}“ auswählen`
+                          }
+                        >
+                          <Monitor />
+                          {screen.name}
+                        </button>
+                        <button
+                          type="button"
+                          className="version-trigger trigger"
+                          disabled={!!busy}
+                          onClick={() =>
+                            setVersionPopoverScreenId((prev) =>
+                              prev === screen.id ? null : screen.id,
+                            )
+                          }
+                        >
+                          <span>Version {displayedVersion}</span>
+                          {displayedVersion === screen.approved && (
+                            <Check className="caption-approved-icon" />
+                          )}
+                          <ChevronDown />
+                        </button>
+                        {isViewingOld && (
+                          <div className="caption-old-actions">
+                            <button
+                              type="button"
+                              className="caption-pill-btn"
+                              onClick={() =>
+                                setInspectedVersionByScreen((prev) => {
+                                  const next = { ...prev };
+                                  delete next[screen.id];
+                                  return next;
+                                })
+                              }
+                            >
+                              Zurück zu V{screen.version}
+                            </button>
+                            <button
+                              type="button"
+                              className="caption-icon-btn"
+                              title={`Version ${inspectedVer} wiederherstellen`}
+                              aria-label={`Version ${inspectedVer} wiederherstellen`}
+                              onClick={() =>
+                                openVersionAction(
+                                  "restore",
+                                  screen.id,
+                                  inspectedVer,
+                                )
+                              }
+                            >
+                              <RotateCcw />
+                            </button>
+                          </div>
+                        )}
+                        {screen.version >= 2 && (
+                          <div className="caption-compare-actions">
+                            <button
+                              type="button"
+                              className="caption-icon-btn"
+                              title="Slider-Vergleich öffnen"
+                              aria-label={`Slider-Vergleich für ${screen.name}`}
+                              onClick={() => startSliderCompare(screen.id)}
+                            >
+                              <SlidersHorizontal />
+                            </button>
+                            <button
+                              type="button"
+                              className="caption-icon-btn"
+                              title="Versionen nebeneinander vergleichen"
+                              aria-label={`Versionen von ${screen.name} nebeneinander vergleichen`}
+                              onClick={() => startSideBySideCompare(screen.id)}
+                            >
+                              <Columns2 />
+                            </button>
+                          </div>
+                        )}
+                        <span className="caption-dims">
+                          {screenPreview.width} × {screenPreview.height}
+                        </span>
+                        {versionPopoverScreenId === screen.id && (
+                          <VersionPopover
+                            screen={screen}
+                            displayedVersion={displayedVersion}
+                            onStartSlider={startSliderCompare}
+                            onStartSideBySide={startSideBySideCompare}
+                            onInspectVersion={(sid, ver) => {
+                              setVersionPopoverScreenId(null);
+                              if (ver === null) {
+                                setInspectedVersionByScreen((prev) => {
+                                  if (!(sid in prev)) return prev;
+                                  const next = { ...prev };
+                                  delete next[sid];
+                                  return next;
+                                });
+                              } else {
+                                setInspectedVersionByScreen((prev) => ({
+                                  ...prev,
+                                  [sid]: ver,
+                                }));
+                                ensureVersionsLoaded(sid, [ver]);
+                              }
+                            }}
+                            onRequestApprove={(sid, ver) =>
+                              openVersionAction("approve", sid, ver)
+                            }
+                            onRequestRestore={(sid, ver) =>
+                              openVersionAction("restore", sid, ver)
+                            }
+                          />
+                        )}
+                      </div>
+                    );
+
+                    const artTransform =
+                      overflowScale > 1
+                        ? `scale(${overflowScale})`
+                        : undefined;
+
+                    if (!isActive || isViewingOld) {
+                      return (
+                        <div
+                          key={slot.id}
+                          className="screen-slot"
+                          style={slotStyle}
+                        >
+                          <div
+                            className={
+                              "art vector-art" +
+                              (isActive
+                                ? " is-active-screen"
+                                : " is-inactive-screen")
+                            }
+                            style={{
+                              width: layoutW,
+                              height: layoutH,
+                              transform: artTransform,
+                              transformOrigin: "0 0",
+                            }}
+                            onClick={() => {
+                              if (!isActive && !pan && !spacePan && !busy) {
+                                void load("refresh", screen.id);
+                              }
+                            }}
+                          >
+                            {captionBar}
+                            {imgSrc ? (
+                              <img
+                                className="art-surface"
+                                draggable={false}
+                                width={layoutW}
+                                height={layoutH}
+                                src={imgSrc}
+                                alt={`${screen.name} · Version ${displayedVersion}`}
+                              />
+                            ) : isOldLoading ? (
+                              <div className="compare-loading-overlay">
+                                <Loader2 className="spin" />
+                                <span>Version wird geladen …</span>
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    // Active screen with full interactive element hover, select & region drag
+                    const coordScale = layoutW / screenPreview.width;
+                    const boxById = new Map(
+                      screenPreview.boxes.map((b) => [b.id, b]),
+                    );
+                    const elementContexts = contextItems
+                      .filter(
+                        (
+                          item,
+                        ): item is Extract<
+                          CanvasContextItem,
+                          { kind: "element" }
+                        > => item.kind === "element" && boxById.has(item.boxId),
+                      )
+                      .map((item) => ({
+                        item,
+                        box: boxById.get(item.boxId)!,
+                      }));
+                    const regionContexts = contextItems.filter(
+                      (item): item is RegionContextItem =>
+                        item.kind === "region",
+                    );
+                    const contextBoxIds = new Set(
+                      elementContexts.map((entry) => entry.box.id),
+                    );
+                    const badgePositions = layoutBadgePositions(
+                      [
+                        ...elementContexts.map(({ item, box }) => ({
+                          key: item.tokenId,
+                          x: box.x,
+                          y: box.y,
+                          width: box.width,
+                          height: box.height,
+                        })),
+                        ...regionContexts.map((r) => ({
+                          key: r.tokenId,
+                          x: r.x,
+                          y: r.y,
+                          width: r.width,
+                          height: r.height,
+                        })),
+                      ],
+                      coordScale,
+                    );
+
+                    const toArtPoint = (clientX: number, clientY: number) => {
+                      const el = artRef.current;
+                      if (!el) return null;
+                      const rect = el.getBoundingClientRect();
+                      if (rect.width <= 0 || rect.height <= 0) return null;
+                      return {
+                        x:
+                          ((clientX - rect.left) * screenPreview.width) /
+                          rect.width,
+                        y:
+                          ((clientY - rect.top) * screenPreview.height) /
+                          rect.height,
+                      };
+                    };
+                    const clampArtPoint = (pt: { x: number; y: number }) => ({
+                      x: Math.max(0, Math.min(screenPreview.width, pt.x)),
+                      y: Math.max(0, Math.min(screenPreview.height, pt.y)),
+                    });
+
+                    const renderBoxShape = (
+                      box: Box,
+                      className: string,
+                      key: string,
+                    ) => {
+                      if (box.hit) {
+                        return (
+                          <path
+                            key={key}
+                            className={className}
+                            d={box.hit.d}
+                            fillRule={box.hit.rule}
+                            vectorEffect="non-scaling-stroke"
+                          />
+                        );
+                      }
+                      if (box.polygon) {
+                        return (
+                          <polygon
+                            key={key}
+                            className={className}
+                            points={box.polygon
+                              .map((p) => p.join(","))
+                              .join(" ")}
+                            vectorEffect="non-scaling-stroke"
+                          />
+                        );
+                      }
+                      return (
+                        <rect
+                          key={key}
+                          className={className}
+                          x={box.x}
+                          y={box.y}
+                          width={box.width}
+                          height={box.height}
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      );
+                    };
+
+                    const showHover =
+                      !pan &&
+                      !spacePan &&
+                      !draftRegion &&
+                      !busy &&
+                      hoveredBox !== null;
+                    const hoverInContext =
+                      showHover &&
+                      hoveredBox !== null &&
+                      contextBoxIds.has(hoveredBox.id);
+                    const hoverTopRaw = hoveredBox
+                      ? hoveredBox.y * coordScale - 24
+                      : 0;
+                    const hoverBadgeStyle = hoveredBox
+                      ? {
+                          left: Math.max(
+                            0,
+                            hoverTopRaw < 4
+                              ? hoveredBox.x * coordScale + 6
+                              : hoveredBox.x * coordScale,
+                          ),
+                          top:
+                            hoverTopRaw < 4
+                              ? hoveredBox.y * coordScale + 6
+                              : hoverTopRaw,
+                        }
+                      : undefined;
+
+                    return (
+                      <div
+                        key={slot.id}
+                        className="screen-slot is-active"
+                        style={slotStyle}
+                      >
+                        <div
+                          ref={artRef}
+                          className={
+                            "art vector-art is-active-screen" +
+                            (draftRegion ? " is-dragging-region" : "")
+                          }
+                          style={{
+                            width: layoutW,
+                            height: layoutH,
+                            transform: artTransform,
+                            transformOrigin: "0 0",
+                          }}
+                          onPointerDown={(e) => {
+                            if (pan || spacePan || busy || e.button !== 0)
+                              return;
+                            if (
+                              (e.target as Element).closest(
+                                ".caption,.popup,.context-badge",
+                              )
+                            ) {
+                              return;
+                            }
+                            const pt = toArtPoint(e.clientX, e.clientY);
+                            if (!pt) return;
+                            e.stopPropagation();
+                            const clamped = clampArtPoint(pt);
+                            regionDragRef.current = {
+                              pointerId: e.pointerId,
+                              startClientX: e.clientX,
+                              startClientY: e.clientY,
+                              startX: clamped.x,
+                              startY: clamped.y,
+                              active: false,
+                            };
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                          }}
+                          onPointerMove={(e) => {
+                            const drag = regionDragRef.current;
+                            if (drag && drag.pointerId === e.pointerId) {
+                              const dist = Math.hypot(
+                                e.clientX - drag.startClientX,
+                                e.clientY - drag.startClientY,
+                              );
+                              if (!drag.active && dist >= 5) {
+                                drag.active = true;
+                                setHoveredBox(null);
+                              }
+                              if (drag.active) {
+                                const pt = toArtPoint(e.clientX, e.clientY);
+                                if (pt) {
+                                  const cur = clampArtPoint(pt);
+                                  setDraftRegion({
+                                    x: Math.min(drag.startX, cur.x),
+                                    y: Math.min(drag.startY, cur.y),
+                                    width: Math.abs(cur.x - drag.startX),
+                                    height: Math.abs(cur.y - drag.startY),
+                                  });
+                                }
+                              }
+                              return;
+                            }
+                            if (pan || spacePan || busy) return;
+                            if (
+                              (e.target as Element).closest(
+                                ".caption,.popup,.context-badge",
+                              )
+                            ) {
+                              if (hoveredBox) setHoveredBox(null);
+                              return;
+                            }
+                            const pt = toArtPoint(e.clientX, e.clientY);
+                            if (
+                              !pt ||
+                              pt.x < 0 ||
+                              pt.y < 0 ||
+                              pt.x > screenPreview.width ||
+                              pt.y > screenPreview.height
+                            ) {
+                              if (hoveredBox) setHoveredBox(null);
+                              return;
+                            }
+                            const hit =
+                              screenPreview.boxes.findLast((box) =>
+                                containsPoint(box, pt.x, pt.y),
+                              ) ?? null;
+                            if (hit?.id !== hoveredBox?.id) {
+                              setHoveredBox(hit);
+                            }
+                          }}
+                          onPointerUp={(e) => {
+                            const drag = regionDragRef.current;
+                            if (!drag || drag.pointerId !== e.pointerId) return;
+                            regionDragRef.current = null;
+                            setDraftRegion(null);
+                            const pt = toArtPoint(e.clientX, e.clientY);
+                            if (!pt) return;
+                            if (drag.active) {
+                              const cur = clampArtPoint(pt);
+                              const region: ArtRegion = {
+                                x: Math.min(drag.startX, cur.x),
+                                y: Math.min(drag.startY, cur.y),
+                                width: Math.abs(cur.x - drag.startX),
+                                height: Math.abs(cur.y - drag.startY),
+                              };
+                              if (region.width >= 8 && region.height >= 8) {
+                                void addRegionToContext(region);
+                              }
+                            } else {
+                              const hit = screenPreview.boxes.findLast((box) =>
+                                containsPoint(box, pt.x, pt.y),
+                              );
+                              if (hit) select(hit);
+                            }
+                          }}
+                          onPointerCancel={(e) => {
+                            if (
+                              regionDragRef.current?.pointerId === e.pointerId
+                            ) {
+                              regionDragRef.current = null;
+                              setDraftRegion(null);
+                            }
+                          }}
+                          onPointerLeave={() => {
+                            if (!regionDragRef.current) setHoveredBox(null);
+                          }}
+                        >
+                          {captionBar}
+                          <img
+                            ref={artImgRef}
+                            className="art-surface"
+                            draggable={false}
+                            width={layoutW}
+                            height={layoutH}
+                            src={imgSrc}
+                            alt={screen.name}
+                          />
+                          <svg
+                            className="canvas-shapes"
+                            viewBox={`0 0 ${screenPreview.width} ${screenPreview.height}`}
+                            preserveAspectRatio="none"
+                            aria-hidden="true"
+                          >
+                            {elementContexts.map(({ item, box }) =>
+                              renderBoxShape(
+                                box,
+                                "shape-context-element" +
+                                  (selection?.id === box.id
+                                    ? " is-selected"
+                                    : ""),
+                                item.tokenId,
+                              ),
+                            )}
+                            {selection &&
+                              !contextBoxIds.has(selection.id) &&
+                              renderBoxShape(
+                                selection,
+                                "shape-selected",
+                                "sel:" + selection.id,
+                              )}
+                            {showHover &&
+                              hoveredBox &&
+                              renderBoxShape(
+                                hoveredBox,
+                                "shape-hover" +
+                                  (hoverInContext ? " is-in-context" : ""),
+                                "hover:" + hoveredBox.id,
+                              )}
+                          </svg>
+                          <div className="canvas-overlays">
+                            {showHover && hoveredBox && !hoverInContext && (
+                              <div
+                                className="hover-badge"
+                                style={hoverBadgeStyle}
+                              >
+                                {hoveredBox.name}
+                              </div>
+                            )}
+                            {elementContexts.map(({ item, box }) => {
+                              const pos = badgePositions.get(item.tokenId);
+                              if (!pos) return null;
+                              return (
+                                <div
+                                  key={item.tokenId}
+                                  className={
+                                    "context-badge element" +
+                                    (selection?.id === box.id
+                                      ? " is-selected"
+                                      : "")
+                                  }
+                                  style={{ left: pos.left, top: pos.top }}
+                                  onPointerDown={(e) => e.stopPropagation()}
+                                >
+                                  <button
+                                    type="button"
+                                    className="context-badge-label"
+                                    title={`Eigenschaften von ${box.name}`}
+                                    onClick={() => {
+                                      setSelection(box);
+                                      setInspecting(true);
+                                    }}
+                                  >
+                                    {item.label}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="context-badge-remove"
+                                    aria-label={`${item.label} aus Kontext entfernen`}
+                                    title="Kontext entfernen"
+                                    onClick={() =>
+                                      removeContextItem(item.tokenId)
+                                    }
+                                  >
+                                    <X />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                            {regionContexts.map((r) => {
+                              const pos = badgePositions.get(r.tokenId);
+                              return (
+                                <div key={r.tokenId}>
+                                  <div
+                                    className="context-region-box"
+                                    style={{
+                                      left: r.x * coordScale,
+                                      top: r.y * coordScale,
+                                      width: Math.max(1, r.width * coordScale),
+                                      height: Math.max(
+                                        1,
+                                        r.height * coordScale,
+                                      ),
+                                    }}
+                                  />
+                                  {pos && (
+                                    <div
+                                      className="context-badge region"
+                                      style={{ left: pos.left, top: pos.top }}
+                                      onPointerDown={(e) => e.stopPropagation()}
+                                    >
+                                      <span className="context-badge-label">
+                                        <Crop />
+                                        {r.label}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        className="context-badge-remove"
+                                        aria-label={`${r.label} aus Kontext entfernen`}
+                                        title="Kontext entfernen"
+                                        onClick={() =>
+                                          removeContextItem(r.tokenId)
+                                        }
+                                      >
+                                        <X />
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                            {draftRegion && (
+                              <div
+                                className="draft-region-box"
+                                style={{
+                                  left: draftRegion.x * coordScale,
+                                  top: draftRegion.y * coordScale,
+                                  width: Math.max(
+                                    1,
+                                    draftRegion.width * coordScale,
+                                  ),
+                                  height: Math.max(
+                                    1,
+                                    draftRegion.height * coordScale,
+                                  ),
+                                }}
+                              >
+                                <span className="draft-region-size">
+                                  {Math.round(draftRegion.width)} ×{" "}
+                                  {Math.round(draftRegion.height)} px
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          {(project.screens.length > 0 || liveStream?.active) && (
+            <nav aria-label="Canvas-Werkzeuge">
               <button
                 title="Auswählen"
+                aria-label="Auswählen"
                 aria-pressed={!pan}
                 onClick={() => setPan(false)}
               >
@@ -1335,6 +4030,7 @@ function App() {
               </button>
               <button
                 title="Verschieben"
+                aria-label="Verschieben"
                 aria-pressed={pan}
                 onClick={() => setPan(true)}
               >
@@ -1342,34 +4038,53 @@ function App() {
               </button>
               <hr />
               <button
-                className="trigger"
-                title="Alle Screens"
-                aria-pressed={!!overview}
-                disabled={!!busy}
-                onClick={() =>
-                  overview ? setOverview(undefined) : showScreens(0)
-                }
+                title="Rückgängig"
+                aria-label="Rückgängig"
+                disabled={!!busy || !current?.undo}
+                onClick={() => travel("undo")}
               >
-                <LayoutGrid />
+                <Undo2 />
               </button>
               <button
-                className="trigger"
-                disabled={!!overview}
-                title="Ebenen"
-                onClick={() => toggle("layers")}
+                title="Wiederholen"
+                aria-label="Wiederholen"
+                disabled={!!busy || !current?.redo}
+                onClick={() => travel("redo")}
               >
-                <Layers />
+                <Redo2 />
+              </button>
+              <hr />
+              <button
+                title="Verkleinern"
+                aria-label="Verkleinern"
+                onClick={() => setZoom(Math.max(0.05, zoom / 1.2))}
+              >
+                <Minus />
               </button>
               <button
-                title="Referenzbild hinzufügen"
-                disabled={!!busy}
-                onClick={() => picker.current?.click()}
+                className="dock-zoom"
+                title="Auf 100 % setzen"
+                onClick={() => setZoom(1 / Math.max(fit, 0.01))}
               >
-                <ImagePlus />
+                {Math.round(viewScale * 100)} %
+              </button>
+              <button
+                title="Vergrößern"
+                aria-label="Vergrößern"
+                onClick={() => setZoom(Math.min(12, zoom * 1.2))}
+              >
+                <Plus />
+              </button>
+              <button
+                title="Alle Screens einpassen"
+                aria-label="Alle Screens einpassen"
+                onClick={fitAllScreens}
+              >
+                <Maximize2 />
               </button>
             </nav>
           )}
-          {selection && view && inspecting && !menu && !overview && (
+          {selection && view && inspecting && !menu && (
             <Inspector
               key={JSON.stringify([selection.id, view.version])}
               save={changeStyle}
@@ -1377,19 +4092,10 @@ function App() {
               box={selection}
               close={() => setInspecting(false)}
               left={
-                (selection.x + selection.width / 2 - view.width / 2) *
-                  zoom *
-                  fit +
-                  offset.x >
-                size[0] / 2 - 278
+                (selection.x + selection.width / 2 - camera.x) * viewScale >
+                canvasW / 2 - 278
               }
             />
-          )}
-          {menu === "layers" && (
-            <section className="popup layers">
-              <b>Ebenen</b>
-              {layers}
-            </section>
           )}
           <input
             ref={picker}
@@ -1408,165 +4114,22 @@ function App() {
               Als Referenz im Chat hinzufügen
             </div>
           )}
-          {view && (
-            <dialog
-              className="versions"
-              ref={versions}
-              aria-label="Versionsverlauf"
-              onClose={() => setSnapshot(undefined)}
-            >
-              <div className="version-head">
-                <b>{current?.name}</b>
-                <span>Versionsverlauf</span>
-                <div className="spacer" />
-                {snapshot &&
-                  (snapshot.otherId || snapshot.version !== view.version) && (
-                    <button
-                      disabled={loadingVersion}
-                      aria-pressed={compare}
-                      onClick={() => setCompare(!compare)}
-                    >
-                      {compare ? "Einzelansicht" : "Mit aktuell vergleichen"}
-                    </button>
-                  )}
-                {snapshot &&
-                  !snapshot.otherId &&
-                  !versionError &&
-                  !loadingVersion &&
-                  snapshot.version < view.version && (
-                    <button
-                      className="restore"
-                      onClick={() => restoreDialog.current?.showModal()}
-                    >
-                      Wiederherstellen
-                    </button>
-                  )}
-                <button
-                  aria-label="Vorschau schließen"
-                  onClick={() => versions.current?.close()}
-                >
-                  <X />
-                </button>
-              </div>
-              <div className="version-body">
-                <section aria-label="Gespeicherte Versionen">
-                  {Array.from(
-                    { length: view.version },
-                    (_, i) => view.version - i,
-                  ).map((v) => (
-                    <button
-                      key={v}
-                      disabled={loadingVersion}
-                      aria-pressed={
-                        !snapshot?.otherId && snapshot?.version === v
-                      }
-                      onClick={() => showVersion(v)}
-                    >
-                      Version {v}
-                      {current?.approved === v ? (
-                        <Check aria-label="Freigegeben" />
-                      ) : (
-                        v === view.version && <small>Aktuell</small>
-                      )}
-                    </button>
-                  ))}
-                  {project.screens.length > 1 && (
-                    <>
-                      <h4>Andere Screens</h4>
-                      {project.screens
-                        .filter((screen) => screen.id !== project.id)
-                        .map((screen) => (
-                          <button
-                            key={screen.id}
-                            title={screen.name + " · " + screen.id}
-                            disabled={loadingVersion}
-                            aria-pressed={snapshot?.otherId === screen.id}
-                            onClick={() =>
-                              showVersion(screen.version, screen.id)
-                            }
-                          >
-                            <span>{screen.name}</span>
-                            <small>V{screen.version}</small>
-                          </button>
-                        ))}
-                    </>
-                  )}
-                </section>
-                <div className="version-images" aria-live="polite">
-                  {loadingVersion ? (
-                    <p>Version wird geladen …</p>
-                  ) : versionError ? (
-                    <p>{versionError}</p>
-                  ) : (
-                    snapshot &&
-                    [snapshot, ...(compare ? [view] : [])].map((item, i) => (
-                      <figure key={i}>
-                        <figcaption>
-                          {otherScreen &&
-                            (i === 0 ? otherScreen.name : current?.name) +
-                              " · "}
-                          Version {item.version}
-                          {(i === 0 && otherScreen) ||
-                          item.version === view.version
-                            ? " · Aktuell"
-                            : ""}
-                          {item.version ===
-                          (i === 0 && otherScreen ? otherScreen : current)
-                            ?.approved
-                            ? " · Freigegeben"
-                            : ""}
-                        </figcaption>
-                        <img
-                          alt={
-                            ((i === 0 && otherScreen ? otherScreen : current)
-                              ?.name ?? "") +
-                            " · Version " +
-                            item.version
-                          }
-                          src={"data:image/png;base64," + item.png}
-                        />
-                      </figure>
-                    ))
-                  )}
-                </div>
-              </div>
-              {snapshot &&
-                !snapshot.otherId &&
-                !loadingVersion &&
-                !versionError && (
-                  <div className="approval-bar">
-                    {current?.approved ? (
-                      <span>Version {current.approved} ist freigegeben</span>
-                    ) : (
-                      <span>Keine Freigabe</span>
-                    )}
-                    {current?.approved !== snapshot.version && (
-                      <button
-                        className="restore"
-                        onClick={() => approval.current?.showModal()}
-                      >
-                        Version {snapshot.version} freigeben
-                      </button>
-                    )}
-                  </div>
-                )}
-            </dialog>
-          )}
           <dialog
             ref={approval}
-            aria-label="Design freigeben"
+            aria-labelledby="approval-dialog-title"
             onCancel={(e) => {
               if (approving) e.preventDefault();
             }}
           >
-            <b>
-              Version {snapshot?.version} von „{current?.name}“ freigeben?
-            </b>
+            <h2 id="approval-dialog-title" className="dialog-title">
+              Version {versionActionTarget?.version} von „{actionScreen?.name}“
+              freigeben?
+            </h2>
             <p>
               Die Freigabe gilt nur für diese Version.{" "}
-              {current?.approved
+              {actionScreen?.approved
                 ? "Sie ersetzt die Freigabe von Version " +
-                  current.approved +
+                  actionScreen.approved +
                   ". "
                 : ""}
               Du kannst sie im Projektmenü separat exportieren. Es wird nichts
@@ -1586,15 +4149,18 @@ function App() {
           </dialog>
           <dialog
             ref={restoreDialog}
-            aria-label="Version wiederherstellen"
+            aria-labelledby="restore-dialog-title"
             onCancel={(e) => {
               if (restoring) e.preventDefault();
             }}
           >
-            <b>Version {snapshot?.version} wiederherstellen?</b>
+            <h2 id="restore-dialog-title" className="dialog-title">
+              Version {versionActionTarget?.version} wiederherstellen?
+            </h2>
             <p>
-              Duka speichert diesen Stand als Version {(view?.version ?? 0) + 1}
-              . Alle bisherigen Versionen bleiben erhalten.
+              Duka speichert diesen Stand als Version{" "}
+              {(actionScreen?.version ?? 0) + 1}. Alle bisherigen Versionen
+              bleiben erhalten.
             </p>
             <p>
               Spätere Änderungen an gemeinsamen Komponenten und Design-Tokens
@@ -1615,9 +4181,11 @@ function App() {
           <dialog
             className="intent-dialog"
             ref={clarify}
-            aria-label="Ziel auswählen"
+            aria-labelledby="clarify-dialog-title"
           >
-            <b>Was möchtest du gestalten?</b>
+            <h2 id="clarify-dialog-title" className="dialog-title">
+              Was möchtest du gestalten?
+            </h2>
             <p>
               Dein Entwurf ist unverändert. Mit deiner Auswahl geht der Auftrag
               erneut an {provider}.
@@ -1633,7 +4201,7 @@ function App() {
                 key={intent}
                 onClick={() => {
                   clarify.current?.close();
-                  submit(intent);
+                  submit(intent, pendingSubmission.current ?? undefined);
                 }}
               >
                 {intent === "edit" ? (
@@ -1657,8 +4225,10 @@ function App() {
               </button>
             </footer>
           </dialog>
-          <dialog ref={clearDialog} aria-label="Projektverlauf löschen">
-            <b>Lokalen Verlauf löschen?</b>
+          <dialog ref={clearDialog} aria-labelledby="clear-dialog-title">
+            <h2 id="clear-dialog-title" className="dialog-title">
+              Lokalen Verlauf löschen?
+            </h2>
             <p>
               Alle gespeicherten Nachrichten für „{project.name}“ werden auf
               diesem Gerät endgültig gelöscht. Deine Entwürfe und Versionen
@@ -1671,211 +4241,18 @@ function App() {
               <button onClick={clearHistory}>Verlauf löschen</button>
             </footer>
           </dialog>
-          <dialog ref={consent} aria-label={"Projektzugriff für " + provider}>
-            <b>Mit {provider} gestalten?</b>
-            <p>
-              Bei jedem Auftrag erhält{" "}
-              {provider === "Codex"
-                ? "OpenAI"
-                : provider === "Claude Code"
-                  ? "Anthropic über die kostenpflichtige API (" +
-                    model?.name +
-                    ")"
-                  : provider === "Google"
-                    ? "Google über die Gemini API (" + model?.name + ")"
-                    : "der über OpenCode gewählte Dienst (" +
-                      model?.name +
-                      ")"}{" "}
-              deine Nachricht, den aktuellen Screen einschließlich Vorschau und
-              eingebetteter Bilder, angehängte Referenzbilder, das Designsystem
-              und die Duka-Anleitung. Duka speichert die letzten 100
-              erfolgreichen Aufträge und Antworten lokal als Text. Du kannst sie
-              im Verlauf löschen. Je nach Anbieter können Kosten entstehen.
-            </p>
-            {historyChoice}
-            <footer>
-              <button onClick={() => consent.current?.close()}>
-                Abbrechen
-              </button>
-              <button
-                onClick={() => {
-                  consent.current?.close();
-                  consented.current = true;
-                  submit();
-                }}
-              >
-                Für dieses Projekt senden
-              </button>
-            </footer>
-          </dialog>
-          <div className="composer">
-            {newScreen && (
-              <button
-                className="new-screen"
-                title="Abbrechen und aktuellen Screen bearbeiten"
-                disabled={!!busy}
-                onClick={() => {
-                  setNewScreen(false);
-                  editor.current?.focus();
-                }}
-              >
-                <Monitor />
-                <span>Neuer Screen · Vorlage „{current?.name}“</span>
-                <X />
-              </button>
-            )}
-            <div
-              role="textbox"
-              spellCheck={false}
-              aria-label="Designwunsch"
-              ref={editor}
-              contentEditable={!busy}
-              className="editor"
-              data-placeholder={
-                newScreen
-                  ? "Beschreibe den neuen Screen …"
-                  : "Beschreibe deinen Entwurf …"
-              }
-              onPaste={(e) => {
-                e.preventDefault();
-                if (e.clipboardData.files.length) {
-                  void attach(Array.from(e.clipboardData.files));
-                  return;
-                }
-                document.execCommand(
-                  "insertText",
-                  false,
-                  e.clipboardData.getData("text/plain"),
-                );
-              }}
-              onInput={() => {
-                if (selection && !hasContext(selection.id))
-                  setSelection(undefined);
-              }}
-              onDrop={(e) => e.preventDefault()}
-              onKeyDown={(e) => {
-                if (
-                  e.key === "Enter" &&
-                  !e.shiftKey &&
-                  !e.nativeEvent.isComposing
-                ) {
-                  e.preventDefault();
-                  submit();
-                }
-              }}
-            />
-            <footer>
-              <button
-                className="trigger"
-                title="Kontext hinzufügen"
-                onClick={() => toggle("context")}
-              >
-                <Plus />
-              </button>
-              <i />
-              <button
-                className="trigger model"
-                onClick={() => toggle("models")}
-              >
-                {model ? (
-                  <>
-                    <b title={model.name}>
-                      {model.name.replace(/^OpenCode \/ /, "")}
-                    </b>
-                    <span>{effortLabel(effort)}</span>
-                    {menu === "models" ? <ChevronUp /> : <ChevronDown />}
-                  </>
-                ) : (
-                  "Agent verbinden"
-                )}
-              </button>
-              <div className="spacer" />
-              <button
-                className="send"
-                disabled={!!busy && !working}
-                aria-label={working ? "Abbrechen" : "Senden"}
-                onClick={() => (working ? invoke("cancel") : submit())}
-              >
-                {working ? <Square /> : <ArrowUp />}
-              </button>
-            </footer>
-            {menu === "context" && (
-              <section className="popup context">
-                {newScreenAction}
-                <button
-                  disabled={!!busy}
-                  onClick={() => picker.current?.click()}
-                >
-                  <ImagePlus />
-                  Referenzbild hinzufügen
-                </button>
-                <b>
-                  <Focus /> Element einfügen
-                </b>
-                {layers || <p>Noch keine Elemente.</p>}
-              </section>
-            )}
-            {menu === "models" && (
-              <section className="popup picker">
-                <div>
-                  <h3>Anbieter</h3>
-                  {providers.map((p) => (
-                    <button
-                      key={p}
-                      disabled={!!busy}
-                      aria-pressed={!!model && provider === p}
-                      onClick={() => connect(p)}
-                    >
-                      {p}
-                      {model && provider === p && <Check />}
-                    </button>
-                  ))}
-                </div>
-                <div>
-                  <h3>Modell</h3>
-                  {models.map((m) => (
-                    <button
-                      disabled={!!busy}
-                      key={m.id}
-                      aria-pressed={model?.id === m.id}
-                      onClick={() => choose(m)}
-                    >
-                      {m.name}
-                      {model?.id === m.id && <Check />}
-                    </button>
-                  ))}
-                </div>
-                <div>
-                  <h3>Denkaufwand</h3>
-                  {model?.efforts.map((e) => (
-                    <button
-                      disabled={!!busy}
-                      key={e}
-                      aria-pressed={effort === e}
-                      onClick={() => {
-                        setEffort(e);
-                        setMenu(null);
-                      }}
-                    >
-                      {effortLabel(e)}
-                      {effort === e && <Check />}
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
           </div>
-        </>
+        </div>
       )}
       <dialog
         ref={rescueDialog}
         className="rescue"
-        aria-label="Screen retten"
+        aria-labelledby="rescue-dialog-title"
         onCancel={(e) => {
           if (busy) e.preventDefault();
         }}
       >
-        <b>Screen retten</b>
+        <h2 id="rescue-dialog-title" className="dialog-title">Screen retten</h2>
         <p>
           Schließe alle laufenden Schreibvorgänge ab. Wähle eine ruhende Kopie
           des Projektordners mit dem Unterordner .duka. Die Kopie bleibt
@@ -1952,37 +4329,123 @@ function App() {
           )}
         </footer>
       </dialog>
-      <dialog ref={setup} aria-label="Codex einrichten">
-        <b>{installAgent ? "Codex installieren?" : "Bei Codex anmelden?"}</b>
+      <SettingsDialog
+        dialogRef={settingsDialog}
+        activeTab={settingsTab}
+        onTabChange={setSettingsTab}
+        providerStates={providerStates}
+        systemStatus={systemStatus}
+        systemLoading={systemLoading}
+        installingSystem={installingSystem}
+        adaptiveExportDefault={adaptive}
+        onAdaptiveExportDefaultChange={updateAdaptiveDefault}
+        busy={!!busy}
+        isDesktop={isTauri()}
+        onToggleProvider={toggleProvider}
+        onLoginProvider={openLoginDialog}
+        onRefreshProvider={(p) => void refreshSingleProvider(p)}
+        onRefreshSystem={() => void refreshSystemStatus()}
+        onInstallSystem={(globalSkill) => void installSystemComponents(globalSkill)}
+        onLaunchWizard={launchWizard}
+      />
+      {wizardMode === "modal" && (
+        <SetupWizard
+          open={wizardOpen}
+          mode="modal"
+          systemStatus={systemStatus}
+          systemLoading={systemLoading}
+          installingSystem={installingSystem}
+          systemError={systemError}
+          providerStates={providerStates}
+          activeProvider={provider}
+          activeModel={model}
+          busy={!!busy}
+          isDesktop={isTauri()}
+          onRefreshSystem={refreshSystemStatus}
+          onInstallSystem={installSystemComponents}
+          onToggleProvider={toggleProvider}
+          onLoginProvider={openLoginDialog}
+          onRefreshProvider={(p) => void refreshSingleProvider(p)}
+          onComplete={completeWizard}
+          onDismiss={dismissWizard}
+        />
+      )}
+      <dialog
+        ref={setup}
+        aria-labelledby="login-dialog-title"
+      >
+        <h2 id="login-dialog-title" className="dialog-title">
+          {loginTarget === "Claude Code"
+            ? "Bei Claude Code anmelden?"
+            : loginTarget === "Google"
+              ? "Bei Google anmelden?"
+              : installAgent
+                ? "Codex installieren?"
+                : "Bei Codex anmelden?"}
+        </h2>
         <p>
-          {installAgent
-            ? "Duka lädt die Codex-CLI von npm, prüft das Paket und installiert sie in deinen lokalen Duka-Daten. "
-            : ""}
-          Für die Anmeldung öffnet Codex bei Bedarf den Browser. Es werden keine
-          Entwürfe gesendet.
+          {loginTarget === "Claude Code"
+            ? "Für die Anmeldung öffnet Claude Code den Browser (claude auth login). Du nutzt dein bestehendes Claude-Abo. Es werden keine Entwürfe gesendet."
+            : loginTarget === "Google"
+              ? "Für die Anmeldung öffnet Antigravity den Browser (agy acp --login). Du nutzt dein bestehendes Google-Konto. Es werden keine Entwürfe gesendet."
+              : (installAgent
+                  ? "Duka lädt die Codex-CLI von npm, prüft das Paket und installiert sie in deinen lokalen Duka-Daten. "
+                  : "") +
+                "Für die Anmeldung öffnet Codex bei Bedarf den Browser. Es werden keine Entwürfe gesendet."}
         </p>
         <footer>
           <button onClick={() => setup.current?.close()}>Abbrechen</button>
           <button
             onClick={() => {
+              const target = loginTarget ?? "Codex";
               setup.current?.close();
-              void connect("Codex", true);
+              void loginProviderAction(target, installAgent);
             }}
           >
-            {installAgent ? "Installieren und verbinden" : "Anmelden"}
+            {loginTarget === "Codex" && installAgent
+              ? "Installieren und verbinden"
+              : "Anmelden"}
           </button>
         </footer>
       </dialog>
-      {(busy || error) && (
-        <aside role="status">
-          {busy || error}
-          {!busy && (
-            <button aria-label="Schließen" onClick={() => setError("")}>
-              <X />
-            </button>
+      <div className="toast-region">
+        <div role="status" aria-live="polite">
+          {busy && !working && (
+            <aside className="toast is-info">
+              <Loader2 className="spin" />
+              <span>{busy}</span>
+            </aside>
           )}
-        </aside>
-      )}
+          {!busy && toast && toast.kind !== "error" && (
+            <aside className={`toast is-${toast.kind}`}>
+              {toast.kind === "success" ? <CheckCircle2 /> : <Info />}
+              <span>{toast.message}</span>
+              <button
+                type="button"
+                aria-label="Hinweis schließen"
+                onClick={clearToast}
+              >
+                <X />
+              </button>
+            </aside>
+          )}
+        </div>
+        <div role="alert" aria-live="assertive">
+          {!busy && toast && toast.kind === "error" && (
+            <aside className="toast is-error">
+              <AlertTriangle />
+              <span>{toast.message}</span>
+              <button
+                type="button"
+                aria-label="Fehlermeldung schließen"
+                onClick={clearToast}
+              >
+                <X />
+              </button>
+            </aside>
+          )}
+        </div>
+      </div>
     </main>
   );
 }

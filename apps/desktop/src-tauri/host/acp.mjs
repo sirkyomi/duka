@@ -1,48 +1,87 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, isAbsolute } from "node:path";
 import { createInterface } from "node:readline";
 import { prepareImages } from "./codex.mjs";
+import { findOnPath, killProcessTree, profileEnv, spawnSpec } from "./cli.mjs";
+import { createOperationStreamParser } from "./stream-parser.mjs";
 
 // A single ACP process owns one disposable session. It never receives a project path.
+const emitEvent = (progress, event) => progress("\u001e" + JSON.stringify(event));
 export async function session(adapter, input, progress, signal) {
   const { name, binary } = adapter;
   adapter.check?.();
   if (binary && !isAbsolute(binary))
     throw Error("Absoluten " + name + "-Pfad angeben.");
   signal.throwIfAborted();
-  const cwd = mkdtempSync(join(tmpdir(), "duka-acp-"));
-  const env = {
-    HOME: cwd,
-    USERPROFILE: cwd,
-    XDG_CONFIG_HOME: join(cwd, "config"),
-    XDG_DATA_HOME: join(cwd, "data"),
-    XDG_CACHE_HOME: join(cwd, "cache"),
-    ...adapter.environment(cwd),
-  };
-  for (const k of ["PATH", "SystemRoot", "TEMP", "TMP", "LANG"])
-    if (!env[k] && process.env[k]) env[k] = process.env[k];
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), "duka-acp-")));
+  const isolated =
+    typeof adapter.isolateProfile === "function"
+      ? adapter.isolateProfile()
+      : adapter.isolateProfile !== false;
+  const extra = adapter.environment(cwd);
+  let env;
+  if (isolated) {
+    env = {
+      HOME: cwd,
+      USERPROFILE: cwd,
+      XDG_CONFIG_HOME: join(cwd, "config"),
+      XDG_DATA_HOME: join(cwd, "data"),
+      XDG_CACHE_HOME: join(cwd, "cache"),
+      ...extra,
+    };
+    for (const k of ["PATH", "SystemRoot", "TEMP", "TMP", "LANG", "ComSpec"])
+      if (!env[k] && process.env[k]) env[k] = process.env[k];
+  } else {
+    env = profileEnv(extra);
+  }
+  const exe =
+    binary ||
+    findOnPath(adapter.commands ?? [adapter.command]) ||
+    adapter.command;
+  const args = typeof adapter.args === "function" ? adapter.args() : adapter.args;
+  const spec = spawnSpec(exe, args);
   let child,
     timer,
     waiting,
     serial = 0,
     sessionId,
     text = "",
+    thoughtChars = 0,
+    opsCount = 0,
     failure,
     stopped;
+  const parser = input
+    ? createOperationStreamParser({
+        onIntent: (intent) =>
+          emitEvent(progress, { type: "stream_intent", intent }),
+        onNote: (note) => emitEvent(progress, { type: "stream_note", note }),
+        onOperation: (op, count) => {
+          opsCount = Math.max(opsCount, count);
+          emitEvent(progress, { type: "stream_op", op, count });
+          emitEvent(progress, {
+            type: "ops",
+            count: opsCount,
+            chars: text.length,
+          });
+        },
+      })
+    : null;
   const stop = (error) => {
     failure ??= error;
     waiting?.reject(failure);
-    child?.kill();
+    child?.stdin?.end();
+    killProcessTree(child);
   };
   const cancel = () => stop(Error("Abgebrochen."));
   try {
-    child = spawn(binary || adapter.command, adapter.args, {
+    child = spawn(spec.command, spec.args, {
       cwd,
       env,
       windowsHide: true,
       stdio: ["pipe", "pipe", "ignore"],
+      ...spec.options,
     });
     stopped = new Promise((resolve) =>
       child.once("close", () => {
@@ -53,7 +92,8 @@ export async function session(adapter, input, progress, signal) {
     child.once("error", () =>
       stop(
         Error(
-          adapter.command + " CLI fehlt oder konnte nicht gestartet werden.",
+          (adapter.commandLabel || adapter.command) +
+            " CLI fehlt oder konnte nicht gestartet werden.",
         ),
       ),
     );
@@ -105,6 +145,18 @@ export async function session(adapter, input, progress, signal) {
         if (["tool_call", "tool_call_update"].includes(u?.sessionUpdate))
           return stop(Error("Werkzeugzugriff blockiert."));
         if (
+          u?.sessionUpdate === "agent_thought_chunk" &&
+          u.content?.type === "text" &&
+          typeof u.content.text === "string" &&
+          thoughtChars < 40000
+        ) {
+          const chunk = u.content.text.slice(0, 40000 - thoughtChars);
+          if (chunk) {
+            thoughtChars += chunk.length;
+            emitEvent(progress, { type: "thought", text: chunk });
+          }
+        }
+        if (
           u?.sessionUpdate === "agent_message_chunk" &&
           u.content?.type === "text"
         ) {
@@ -115,11 +167,15 @@ export async function session(adapter, input, progress, signal) {
             return stop(Error("Ungültige Antwortgröße."));
           const before = text.length;
           text += u.content.text;
-          if (
-            !before ||
-            Math.floor(before / 512) !== Math.floor(text.length / 512)
-          )
-            progress(name + " · " + text.length + " Zeichen");
+          if (!before) {
+            progress(name + " erstellt den Entwurf …");
+            emitEvent(progress, {
+              type: "phase",
+              phase: "generating",
+              label: name + " erstellt den Entwurf …",
+            });
+          }
+          parser?.feed(u.content.text);
         }
       } else if (waiting && msg.id === waiting.id) {
         const job = waiting;
@@ -140,6 +196,13 @@ export async function session(adapter, input, progress, signal) {
                 : name + ": Anfragelimit erreicht.") + time,
             ),
           );
+        } else if (
+          msg.error &&
+          adapter.authError &&
+          (msg.error.code === -32000 ||
+            /auth|login|unauthenticated|sign.?in/i.test(msg.error.message || ""))
+        ) {
+          job.reject(Error(adapter.authError));
         } else if (msg.error)
           job.reject(
             Error(
@@ -174,6 +237,12 @@ export async function session(adapter, input, progress, signal) {
         data: src.split(",")[1],
       })),
     ];
+    progress(name + " denkt nach …");
+    emitEvent(progress, {
+      type: "phase",
+      phase: "thinking",
+      label: name + " denkt nach …",
+    });
     const turn = await rpc("session/prompt", { sessionId, prompt });
     if (failure) throw failure;
     if (turn.stopReason !== "end_turn")
@@ -192,9 +261,10 @@ export async function session(adapter, input, progress, signal) {
     signal.removeEventListener("abort", cancel);
     clearTimeout(timer);
     if (child) {
-      child.kill("SIGKILL");
+      child.stdin?.end();
+      killProcessTree(child);
       await stopped;
     }
-    rmSync(cwd, { recursive: true, force: true, maxRetries: 3 });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
   }
 }

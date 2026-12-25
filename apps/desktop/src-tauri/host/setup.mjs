@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { execFileSync, spawn } from "node:child_process";
 import { join } from "node:path";
+import { resolveCodexBinary } from "./cli.mjs";
 // Native platform packages from the @openai/codex npm lock. Update as a unit.
 const pins = {
   "darwin-arm64":
@@ -31,12 +32,21 @@ const version = "0.179.0";
 const name = process.platform === "win32" ? "codex.exe" : "codex";
 const directory = (shared) =>
   join(shared, "agents", "codex-" + version + "-" + target);
+export function canProvision() {
+  return Object.hasOwn(pins, target);
+}
+export function managedBinaryPath(shared) {
+  if (!shared) return null;
+  const p = join(directory(shared), name);
+  return existsSync(p) ? p : null;
+}
 export function useInstalled(shared) {
   if (!shared || process.env.DUKA_CODEX) return;
   const path = join(directory(shared), name);
   if (!existsSync(path)) return;
+  const { command, prefix } = resolveCodexBinary();
   try {
-    execFileSync("codex", ["--version"], {
+    execFileSync(command, [...prefix, "--version"], {
       timeout: 5000,
       stdio: "ignore",
       windowsHide: true,
@@ -118,7 +128,8 @@ export async function provision(shared, progress, signal) {
 export async function login(progress, signal) {
   signal.throwIfAborted();
   progress("Codex-Anmeldung im Browser abschließen …");
-  const child = spawn(process.env.DUKA_CODEX || "codex", ["login"], {
+  const { command, prefix } = resolveCodexBinary();
+  const child = spawn(command, [...prefix, "login"], {
     stdio: "ignore",
     windowsHide: true,
     signal,

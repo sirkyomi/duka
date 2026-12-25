@@ -37,6 +37,7 @@ try {
     if (!/^opencode\/[a-z0-9.-]+-free$/.test(args[2]))
       throw Error("Expected an explicitly free OpenCode test model");
     delete process.env.OPENCODE_API_KEY;
+    process.env.DUKA_OPENCODE_ISOLATED = "1";
     const skill = join(root, "test-skill");
     mkdirSync(join(skill, "references"), { recursive: true });
     instructions = `For this synthetic login screen use flat absolute positions. Insert operations have this format: {"op":"insert","parentId":"root_main","node":{"id":"screen","type":"frame","name":"Login","width":390,"height":780,"fills":[{"type":"solid","color":"#FAFAFA"}]}}. Add each child via a separate insert with parentId screen. Use type rect or text, unique id, name, x,y,width,height, solid fills. Text uses content, fontSize and fontFamily IBM Plex Sans. Never supply children. For a follow-up label change use intent edit with just {"op":"update","nodeId":"caption","patch":{"content":"Weiter"}}.`;

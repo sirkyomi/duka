@@ -6,15 +6,40 @@ import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { models, generate } from "../src-tauri/host/google.mjs";
 
+function writeFakeAgent(dir, fn) {
+  const script = join(dir, "agent.cjs");
+  if (process.platform === "win32") {
+    writeFileSync(script, "(" + fn.toString() + ")();\n");
+    const cmd = join(dir, "agent.cmd");
+    writeFileSync(
+      cmd,
+      `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`,
+    );
+    return cmd;
+  }
+  writeFileSync(script, "#!/usr/bin/env node\n(" + fn.toString() + ")();\n", {
+    mode: 0o700,
+  });
+  return script;
+}
+
 function fakeAgent() {
   const assert = require("node:assert/strict");
   const lines = require("node:readline").createInterface({
     input: process.stdin,
   });
+  lines.on("close", () => process.exit(0));
+  const apiKeyMode = Boolean(process.env.GEMINI_API_KEY);
   assert.ok(process.argv.includes("--sandbox"));
-  assert.equal(process.env.HOME, process.cwd());
-  assert.equal(process.env.GEMINI_API_KEY, "duka-local-test");
   assert.ok(!process.env.OPENCODE_API_KEY && !process.env.ANTHROPIC_API_KEY);
+  if (apiKeyMode) {
+    assert.equal(process.env.HOME, process.cwd());
+    assert.equal(process.env.GEMINI_API_KEY, "duka-local-test");
+    assert.ok(process.argv.includes("--app-data-dir"));
+    assert.ok(process.argv.includes("duka-google"));
+  } else {
+    assert.ok(!process.argv.includes("duka-google"));
+  }
   const send = (msg) => console.log(JSON.stringify({ jsonrpc: "2.0", ...msg }));
   const configOptions = [
     {
@@ -31,7 +56,7 @@ function fakeAgent() {
     },
     { category: "mode", currentValue: "default" },
   ];
-  let auth = false;
+  let auth = !apiKeyMode;
   const update = (update) =>
     send({ method: "session/update", params: { sessionId: "s", update } });
   lines.on("line", (line) => {
@@ -43,11 +68,15 @@ function fakeAgent() {
       return reply({
         agentInfo: { name: "Antigravity ACP Server" },
         protocolVersion: 1,
-        authMethods: [{ id: "gemini-api-key" }],
+        authMethods: [
+          { id: "oauth-personal" },
+          { id: "gemini-api-key" },
+        ],
         agentCapabilities: { promptCapabilities: { image: true } },
       });
     }
     if (method === "authenticate") {
+      assert.ok(apiKeyMode, "Unexpected authenticate call in subscription mode");
       assert.deepEqual(params, { methodId: "gemini-api-key" });
       auth = true;
       return reply({});
@@ -55,6 +84,11 @@ function fakeAgent() {
     assert.ok(auth);
     if (method === "session/new") {
       assert.deepEqual(params, { cwd: process.cwd(), mcpServers: [] });
+      if (process.env.DUKA_TEST_UNAUTH === "1")
+        return send({
+          id,
+          error: { code: -32000, message: "Authentication required" },
+        });
       return reply({
         sessionId: "s",
         models: {
@@ -121,6 +155,10 @@ function fakeAgent() {
             },
           ],
         };
+    update({
+      sessionUpdate: "agent_thought_chunk",
+      content: { type: "text", text: "Plane das Layout …" },
+    });
     for (const chunk of ["{", JSON.stringify(result).slice(1)])
       update({
         sessionUpdate: "agent_message_chunk",
@@ -130,51 +168,70 @@ function fakeAgent() {
   });
 }
 
-test(
-  "Google isolates ACP credentials, verifies effort and blocks tool access and unsafe mode changes",
-  { skip: process.platform === "win32" },
-  async (t) => {
-    const dir = mkdtempSync(join(tmpdir(), "duka-google-test-"));
-    const original = process.env;
-    process.env = {
-      ...original,
-      DUKA_ANTIGRAVITY: join(dir, "agent.cjs"),
-      ANTHROPIC_API_KEY: "other",
-      OPENCODE_API_KEY: "other",
-    };
-    t.after(() => {
-      process.env = original;
-      rmSync(dir, { recursive: true, force: true });
-    });
-    writeFileSync(
-      process.env.DUKA_ANTIGRAVITY,
-      "#!/usr/bin/env node\n(" + fakeAgent.toString() + ")()",
-      { mode: 0o700 },
+test("Google supports local subscription mode and isolated API-key mode, blocks tools and unsafe mode changes", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "duka-google-test-"));
+  const original = process.env;
+  process.env = {
+    ...original,
+    DUKA_ANTIGRAVITY: writeFakeAgent(dir, fakeAgent),
+    ANTHROPIC_API_KEY: "other",
+    OPENCODE_API_KEY: "other",
+  };
+  t.after(() => {
+    process.env = original;
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  });
+  delete process.env.GEMINI_API_KEY;
+  const controller = new AbortController();
+
+  // 1. Subscription mode (no GEMINI_API_KEY)
+  const subList = await models(controller.signal);
+  assert.deepEqual(subList[0].efforts, ["low", "high"]);
+  const run = (prompt, effort = "high") =>
+    generate(
+      { model: "gemini-test", prompt, effort },
+      () => {},
+      controller.signal,
     );
-    delete process.env.GEMINI_API_KEY;
-    const controller = new AbortController();
-    await assert.rejects(models(controller.signal), /GEMINI_API_KEY/);
-    process.env.GEMINI_API_KEY = "duka-local-test";
-    const list = await models(controller.signal);
-    assert.deepEqual(list[0].efforts, ["low", "high"]);
-    const run = (prompt, effort = "high") =>
-      generate(
-        { model: "gemini-test", prompt, effort },
-        () => {},
-        controller.signal,
-      );
-    await assert.rejects(run("invalid", "medium"), /Denkaufwand/);
-    await assert.rejects(run("tool"), /blockiert/);
-    await assert.rejects(run("unsafe"), /Standardmodus/);
-    const waiting = run("wait");
-    setTimeout(() => controller.abort(), 150);
-    await assert.rejects(waiting, /Abgebrochen/);
-    // The executable path is pinned to this test's local fake ACP server.
-    const out = execFileSync(
-      process.execPath,
-      ["tests/online-flow.mjs", "--online", "Google", "gemini-test", "high"],
-      { timeout: 90000, encoding: "utf8" },
-    );
-    assert.match(out, /original preserved, reopened/);
-  },
-);
+  await assert.rejects(run("invalid", "medium"), /Denkaufwand/);
+  await assert.rejects(run("tool"), /blockiert/);
+  await assert.rejects(run("unsafe"), /Standardmodus/);
+  const waiting = run("wait");
+  setTimeout(() => controller.abort(), 150);
+  await assert.rejects(waiting, /Abgebrochen/);
+  // Run two-turn online-flow against the fake ACP server in subscription mode
+  const out = execFileSync(
+    process.execPath,
+    ["tests/online-flow.mjs", "--online", "Google", "gemini-test", "high"],
+    { timeout: 90000, encoding: "utf8" },
+  );
+  assert.match(out, /original preserved, reopened/);
+
+  // 2. API-key mode (GEMINI_API_KEY set)
+  const apiController = new AbortController();
+  process.env.GEMINI_API_KEY = "duka-local-test";
+  const apiList = await models(apiController.signal);
+  assert.deepEqual(apiList[0].efforts, ["low", "high"]);
+  const events = [];
+  const apiResult = await generate(
+    { model: "gemini-test", prompt: "create", effort: "high" },
+    (msg) => events.push(msg),
+    apiController.signal,
+  );
+  assert.equal(apiResult.intent, "new");
+  assert.ok(
+    events.some((m) => m.startsWith("Google") && !m.includes("Zeichen")),
+    "expected provider-prefixed plain status without Zeichen count",
+  );
+  assert.ok(
+    !events.some((m) => m.includes("Zeichen")),
+    "unexpected raw Zeichen progress message",
+  );
+  const parsed = events
+    .filter((m) => m.startsWith("\u001e"))
+    .map((m) => JSON.parse(m.slice(1)));
+  assert.ok(parsed.some((e) => e.type === "phase" && e.phase === "thinking"));
+  assert.ok(parsed.some((e) => e.type === "thought" && e.text.includes("Plane")));
+  assert.ok(parsed.some((e) => e.type === "phase" && e.phase === "generating"));
+  assert.ok(parsed.some((e) => e.type === "ops" && e.count === 2));
+});

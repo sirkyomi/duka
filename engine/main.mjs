@@ -20,7 +20,7 @@ import {
 } from "./document.mjs";
 import { readLocalImageAsDataUrl } from "./images.mjs";
 import { overview } from "./overview.mjs";
-import { render, sheet, overviewView, previewGeometry, thumbnail } from "./render.mjs";
+import { render, renderPreviewSvg, sheet, overviewView, previewGeometry, thumbnail } from "./render.mjs";
 import { recover } from "./recovery.mjs";
 import { bytes, read, exists, json, publish, locked } from "./store.mjs";
 
@@ -153,7 +153,17 @@ function preview({ id, version, document }, input, revision) {
   const dir = folder(id, version);
   if (input.inspect === true)
     inspectBoxes(document, geometry.boxes, read(dir + "/source.json"), input.editor === true);
-  return { id, version, ...geometry, png: bytes(dir + "/preview.png").toString("base64") };
+  const svgPath = dir + "/preview.svg";
+  const svgBytes = exists(svgPath)
+    ? bytes(svgPath)
+    : Buffer.from(renderPreviewSvg(document).svg, "utf8");
+  return {
+    id,
+    version,
+    ...geometry,
+    png: bytes(dir + "/preview.png").toString("base64"),
+    svg: svgBytes.toString("base64"),
+  };
 }
 
 async function run(input) {
@@ -173,12 +183,34 @@ async function run(input) {
   });
   if (command === "list" && typeof input.previewId === "string") {
     const key = Object.hasOwn(screens, input.previewId) ? input.previewId : Object.keys(screens)[0];
-    if (key === undefined) return { ...list(), preview: null };
+    if (key === undefined) {
+      return {
+        ...list(),
+        preview: null,
+        ...(input.allPreviews === true ? { previews: {} } : {}),
+      };
+    }
     const row = screens[key];
     const current = snapshot(key, row.latest);
     if (current.sha256 !== row.versions[row.latest - 1]?.sha256)
       throw Error("Revision content changed");
-    return { ...list(), preview: preview(current, input, row.versions[row.latest - 1]) };
+    const activePreview = preview(current, input, row.versions[row.latest - 1]);
+    if (input.allPreviews !== true) {
+      return { ...list(), preview: activePreview };
+    }
+    const previews = { [key]: activePreview };
+    for (const [otherKey, otherRow] of Object.entries(screens)) {
+      if (otherKey === key) continue;
+      const snap = snapshot(otherKey, otherRow.latest);
+      if (snap.sha256 !== otherRow.versions[otherRow.latest - 1]?.sha256)
+        throw Error("Revision content changed");
+      previews[otherKey] = preview(
+        snap,
+        { inspect: false, editor: false },
+        otherRow.versions[otherRow.latest - 1],
+      );
+    }
+    return { ...list(), preview: activePreview, previews };
   }
   if (["init", "list"].includes(command)) return list();
   if (command === "thumbnails") {
@@ -288,6 +320,7 @@ async function run(input) {
         );
     await verifyDocumentImages(resolved);
     const { png, svg, audit, opaqueImages } = render(resolved, true);
+    const previewSvg = renderPreviewSvg(resolved).svg;
     // A new edit starts a new branch. Shared changes are history boundaries.
     if (!["undo", "redo"].includes(command)) {
       const undo = row.timeline?.undo ?? [];
@@ -316,6 +349,7 @@ async function run(input) {
     });
     files.set(dir + "/design.duka", content);
     files.set(dir + "/preview.png", png);
+    files.set(dir + "/preview.svg", previewSvg);
     files.set(dir + "/design.svg", svg);
     put(dir + "/source.json", state);
     put(dir + "/audit.json", audit);

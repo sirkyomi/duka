@@ -480,7 +480,7 @@ function layoutBoxes(doc, rootId, layout, opaqueImages) {
 
 // Reuse the PNG drawing commands, including text wrapping, clipping and
 // clamped quadratic corners. Outlines avoid font substitution in SVG images.
-export function overviewView(doc) {
+export function renderPreviewSvg(doc) {
   const { canvas, id, layout, effects } = drawFrame(
     doc,
     SvgExportFlag.ConvertTextToPaths,
@@ -493,6 +493,11 @@ export function overviewView(doc) {
       .toString()
       .replace("<svg ", `<svg viewBox="0 0 ${width} ${height}" `),
   );
+  return { id, layout, width, height, svg };
+}
+
+export function overviewView(doc) {
+  const { id, layout, width, height, svg } = renderPreviewSvg(doc);
   return {
     name: doc.nodes[id].name,
     width,

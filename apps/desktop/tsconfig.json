@@ -5,8 +5,12 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "strict": true,
+    "skipLibCheck": true,
     "jsx": "react-jsx",
     "types": ["vite/client"],
+    "paths": {
+      "@duka/schema": ["../../engine/schema/src/index.ts"]
+    },
     "noEmit": true
   },
   "include": ["src"]

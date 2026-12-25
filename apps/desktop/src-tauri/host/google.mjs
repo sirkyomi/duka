@@ -1,4 +1,9 @@
+import { spawn } from "node:child_process";
+import { isAbsolute } from "node:path";
+import { findOnPath, profileEnv, spawnSpec } from "./cli.mjs";
 import { session } from "./acp.mjs";
+
+const hasApiKey = () => Boolean(process.env.GEMINI_API_KEY?.trim());
 
 function safeMode(options) {
   if (options?.find((o) => o.category === "mode")?.currentValue !== "default")
@@ -9,30 +14,30 @@ const adapter = {
   name: "Google",
   validateMode: safeMode,
   identity: "Antigravity ACP Server",
-  command: "antigravity",
-  args: [
-    "acp",
-    "--disable-telemetry",
-    "--sandbox",
-    "--app-data-dir",
-    "duka-google",
-  ],
+  command: "agy",
+  commands: ["agy", "antigravity"],
+  commandLabel: "Antigravity (agy / antigravity)",
+  isolateProfile: () => hasApiKey(),
+  args: () =>
+    hasApiKey()
+      ? ["acp", "--disable-telemetry", "--sandbox", "--app-data-dir", "duka-google"]
+      : ["acp", "--disable-telemetry", "--sandbox"],
   get binary() {
     return process.env.DUKA_ANTIGRAVITY;
   },
-  check() {
-    if (!process.env.GEMINI_API_KEY?.trim())
-      throw Error(
-        "Google benötigt Antigravity CLI und GEMINI_API_KEY für die Gemini API.",
-      );
-  },
-  environment: (cwd) => ({
-    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
-    TMP: cwd,
-    TEMP: cwd,
-    TMPDIR: cwd,
-  }),
+  authError:
+    "Bitte zuerst bei Google anmelden (agy acp --login) oder GEMINI_API_KEY setzen.",
+  environment: (cwd) =>
+    hasApiKey()
+      ? {
+          GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+          TMP: cwd,
+          TEMP: cwd,
+          TMPDIR: cwd,
+        }
+      : { TMP: cwd, TEMP: cwd, TMPDIR: cwd },
   async authenticate(info, rpc) {
+    if (!hasApiKey()) return;
     if (!info.authMethods?.some((m) => m.id === "gemini-api-key"))
       throw Error("Antigravity unterstützt keinen Gemini-API-Schlüssel.");
     await rpc("authenticate", { methodId: "gemini-api-key" });
@@ -94,3 +99,31 @@ const adapter = {
 export const models = (signal) => session(adapter, null, () => {}, signal);
 export const generate = (input, progress, signal) =>
   session(adapter, input, progress, signal);
+
+export async function login(progress, signal) {
+  signal.throwIfAborted();
+  const custom = process.env.DUKA_ANTIGRAVITY;
+  if (custom && !isAbsolute(custom))
+    throw Error("Absoluten Google-Pfad angeben.");
+  const exe = custom || findOnPath(["agy", "antigravity"]) || "agy";
+  const spec = spawnSpec(exe, ["acp", "--login"]);
+  progress("Google-Anmeldung im Browser abschließen …");
+  const child = spawn(spec.command, spec.args, {
+    env: profileEnv(),
+    stdio: "ignore",
+    windowsHide: true,
+    signal,
+    timeout: 180000,
+    ...spec.options,
+  });
+  await new Promise((resolve, reject) => {
+    child.once("error", () =>
+      reject(Error("Google-Anmeldung nicht verfügbar.")),
+    );
+    child.once("close", (code) =>
+      code === 0
+        ? resolve()
+        : reject(Error("Google-Anmeldung wurde nicht abgeschlossen.")),
+    );
+  });
+}

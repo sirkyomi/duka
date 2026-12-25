@@ -149,8 +149,14 @@ export function canvasTextFont(size: number, family: string, weight: number | st
   const available = bundled.weights.reduce((nearest, option) =>
     Math.abs(option - requested) < Math.abs(nearest - requested) ? option : nearest,
   );
-  // Each static face has its own alias. Registering them under one alias can
-  // make the canvas use the last registered face for all four CSS weights.
+  // Each static face has its own alias in @napi-rs/canvas. Registering them under
+  // one alias can make the canvas use the last registered face for all four CSS
+  // weights. In the browser, @fontsource CSS registers real font weights.
+  const isBrowser =
+    typeof window !== "undefined" && typeof document !== "undefined";
+  if (isBrowser) {
+    return `${available} ${size}px "${bundled.family}", Inter, sans-serif`;
+  }
   return `400 ${size}px "${bundledFontName(bundled.family, available)}", Inter, sans-serif`;
 }
 

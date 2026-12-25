@@ -1,4 +1,5 @@
-// Disposable CLI session with a dummy credential. No user login, tools or prompts.
+// Disposable CLI session check. No prompts are sent.
+// Checks both local Google subscription mode and API-key mode (dummy key).
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join, isAbsolute } from "node:path";
@@ -6,37 +7,40 @@ import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { once } from "node:events";
 import assert from "node:assert/strict";
-const command = process.env.ANTIGRAVITY_BIN;
+import { findOnPath, spawnSpec } from "../src-tauri/host/cli.mjs";
+
+const command =
+  process.env.ANTIGRAVITY_BIN || findOnPath(["agy", "antigravity"]);
 assert.ok(
   command && isAbsolute(command),
-  "Set ANTIGRAVITY_BIN to an absolute executable",
+  "Set ANTIGRAVITY_BIN to an absolute executable or install agy/antigravity on PATH",
 );
+
 const cwd = mkdtempSync(join(tmpdir(), "duka-google-"));
 try {
-  const child = spawn(
-    command,
-    [
-      "acp",
-      "--disable-telemetry",
-      "--sandbox",
-      "--app-data-dir",
-      "duka-google",
-    ],
-    {
-      cwd,
-      env: {
-        HOME: cwd,
-        USERPROFILE: cwd,
-        PATH: process.env.PATH,
-        TMPDIR: cwd,
-        TEMP: cwd,
-        TMP: cwd,
-        SystemRoot: process.env.SystemRoot,
-      },
-      stdio: ["pipe", "pipe", "ignore"],
-      windowsHide: true,
+  const spec = spawnSpec(command, [
+    "acp",
+    "--disable-telemetry",
+    "--sandbox",
+    "--app-data-dir",
+    "duka-google",
+  ]);
+  const child = spawn(spec.command, spec.args, {
+    cwd,
+    env: {
+      HOME: cwd,
+      USERPROFILE: cwd,
+      PATH: process.env.PATH,
+      TMPDIR: cwd,
+      TEMP: cwd,
+      TMP: cwd,
+      SystemRoot: process.env.SystemRoot,
+      ComSpec: process.env.ComSpec,
     },
-  );
+    stdio: ["pipe", "pipe", "ignore"],
+    windowsHide: true,
+    ...spec.options,
+  });
   const closed = once(child, "close").catch(() => {});
   const timer = setTimeout(() => child.kill("SIGKILL"), 15000);
   child.stdin.on("error", () => child.kill());
@@ -83,31 +87,43 @@ try {
   rmSync(cwd, { recursive: true, force: true });
 }
 
-process.env.GEMINI_API_KEY = "duka-local-test";
 process.env.DUKA_ANTIGRAVITY = command;
 const google = await import("../src-tauri/host/google.mjs");
-const models = await google.models(AbortSignal.timeout(15000));
-assert.ok(models.length && models.every((m) => m.efforts.includes(m.standard)));
-console.log(models.length, "Gemini models advertised, no generation requested");
-// Confirm model and effort changes with the actual CLI. Stop at local image
-// validation, before any session/prompt request can be sent.
-const selected = models.find((m) => !m.preferred) ?? models[0];
-const stop = new AbortController();
-const boundary = new Error("Reached local validation");
-await assert.rejects(
-  google.generate(
-    {
-      model: selected.id,
-      effort: selected.efforts.at(-1),
-      images: ["data:image/png;base64,AA=="],
-      validateImage() {
-        stop.abort();
-        throw boundary;
+
+for (const mode of ["subscription", "api-key"]) {
+  if (mode === "subscription") delete process.env.GEMINI_API_KEY;
+  else process.env.GEMINI_API_KEY = "duka-local-test";
+  const models = await google.models(AbortSignal.timeout(15000));
+  assert.ok(
+    models.length && models.every((m) => m.efforts.includes(m.standard)),
+  );
+  console.log(
+    mode + ":",
+    models.length,
+    "Gemini models advertised, no generation requested",
+  );
+  // Confirm model and effort changes with the actual CLI. Stop at local image
+  // validation, before any session/prompt request can be sent.
+  const selected = models.find((m) => !m.preferred) ?? models[0];
+  const stop = new AbortController();
+  const boundary = new Error("Reached local validation");
+  await assert.rejects(
+    google.generate(
+      {
+        model: selected.id,
+        effort: selected.efforts.at(-1),
+        images: ["data:image/png;base64,AA=="],
+        validateImage() {
+          stop.abort();
+          throw boundary;
+        },
       },
-    },
-    () => {},
-    stop.signal,
-  ),
-  (e) => e === boundary,
-);
-console.log("Native model and effort acknowledged before image validation");
+      () => {},
+      stop.signal,
+    ),
+    (e) => e === boundary,
+  );
+  console.log(
+    mode + ": native model and effort acknowledged before image validation",
+  );
+}

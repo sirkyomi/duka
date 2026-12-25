@@ -1,17 +1,28 @@
 import { spawn, execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { join, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { prepareImages } from "./codex.mjs";
+import { findOnPath, killProcessTree, profileEnv, spawnSpec } from "./cli.mjs";
+import { createOperationStreamParser } from "./stream-parser.mjs";
+
+const hasApiKey = () => Boolean(process.env.ANTHROPIC_API_KEY?.trim());
 
 function binary() {
   const path = process.env.DUKA_CLAUDE;
   if (path && !isAbsolute(path))
     throw Error("Absoluten Claude-Code-Pfad angeben.");
-  return path || "claude";
+  return path || findOnPath(["claude"]) || "claude";
 }
-function environment(cwd) {
+
+function environment(cwd, apiKeyMode) {
+  if (!apiKeyMode) {
+    return profileEnv({
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+      DISABLE_AUTOUPDATER: "1",
+    });
+  }
   const env = {
     HOME: cwd,
     USERPROFILE: cwd,
@@ -20,7 +31,7 @@ function environment(cwd) {
     DISABLE_AUTOUPDATER: "1",
     ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY,
   };
-  for (const k of ["PATH", "SystemRoot", "LANG", "TEMP", "TMP"])
+  for (const k of ["PATH", "SystemRoot", "LANG", "TEMP", "TMP", "ComSpec"])
     if (process.env[k]) env[k] = process.env[k];
   // Allow a local test endpoint only with a dummy credential.
   if (
@@ -30,23 +41,39 @@ function environment(cwd) {
     env.ANTHROPIC_BASE_URL = process.env.DUKA_CLAUDE_TEST_URL;
   return env;
 }
-export function models() {
-  if (!process.env.ANTHROPIC_API_KEY)
-    throw Error(
-      "Claude Code benötigt für isolierte Aufträge ANTHROPIC_API_KEY. Ein Claude-Abo allein genügt hier nicht.",
-    );
-  const cwd = mkdtempSync(join(tmpdir(), "duka-claude-check-"));
+
+let inspectCache = null;
+
+function inspect({ fresh = false } = {}) {
+  const apiKeyMode = hasApiKey();
+  const exe = binary();
+  const cacheKey = `${apiKeyMode}:${exe}`;
+  if (!fresh && inspectCache?.key === cacheKey) {
+    return inspectCache.value;
+  }
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), "duka-claude-check-")));
   try {
-    const help = execFileSync(binary(), ["--help"], {
-      cwd,
-      env: environment(cwd),
-      timeout: 10000,
-      windowsHide: true,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    });
+    const env = environment(cwd, apiKeyMode);
+    let help;
+    try {
+      const spec = spawnSpec(exe, ["--help"]);
+      help = execFileSync(spec.command, spec.args, {
+        cwd,
+        env,
+        timeout: 10000,
+        windowsHide: true,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        ...spec.options,
+      });
+    } catch (e) {
+      if (e.code === "ENOENT")
+        throw Error("Claude Code CLI fehlt oder konnte nicht gestartet werden.");
+      throw Error(
+        "Claude Code fehlt oder unterstützt den isolierten Modus nicht.",
+      );
+    }
     for (const flag of [
-      "--bare",
       "--tools",
       "--no-session-persistence",
       "--strict-mcp-config",
@@ -54,31 +81,76 @@ export function models() {
       "--input-format",
       "--include-partial-messages",
     ])
-      if (!help.includes(flag)) throw Error();
-    return ["sonnet", "opus"].map((id) => ({
-      id,
-      name: id === "sonnet" ? "Claude Sonnet" : "Claude Opus",
-      efforts: ["low", "medium", "high"],
-      standard: "medium",
-      preferred: id === "sonnet",
-    }));
-  } catch {
-    throw Error(
-      "Claude Code fehlt oder unterstützt den isolierten Modus nicht.",
-    );
+      if (!help.includes(flag))
+        throw Error(
+          "Claude Code fehlt oder unterstützt den isolierten Modus nicht.",
+        );
+    const hasSafeMode = help.includes("--safe-mode");
+    const hasSettingSources = help.includes("--setting-sources");
+    const hasDisableSlash = help.includes("--disable-slash-commands");
+    if (apiKeyMode) {
+      if (!help.includes("--bare"))
+        throw Error(
+          "Claude Code fehlt oder unterstützt den isolierten Modus nicht.",
+        );
+    } else {
+      if (!hasSafeMode && !hasSettingSources)
+        throw Error(
+          "Claude Code unterstützt den geschützten Abo-Modus nicht. Bitte Claude Code aktualisieren.",
+        );
+      let statusOut = "";
+      try {
+        const spec = spawnSpec(exe, ["auth", "status"]);
+        statusOut = execFileSync(spec.command, spec.args, {
+          cwd,
+          env,
+          timeout: 10000,
+          windowsHide: true,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+          ...spec.options,
+        });
+      } catch (e) {
+        if (typeof e.stdout === "string") statusOut = e.stdout;
+      }
+      let status;
+      try {
+        status = JSON.parse(statusOut);
+      } catch {}
+      if (status?.loggedIn !== true)
+        throw Error(
+          "Bitte zuerst mit claude auth login anmelden (Claude-Abo) oder ANTHROPIC_API_KEY setzen.",
+        );
+    }
+    const result = { apiKeyMode, hasSafeMode, hasDisableSlash };
+    inspectCache = { key: cacheKey, value: result };
+    return result;
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
 }
+
+export function models() {
+  inspect({ fresh: true });
+  return ["sonnet", "opus"].map((id) => ({
+    id,
+    name: id === "sonnet" ? "Claude Sonnet" : "Claude Opus",
+    efforts: ["low", "medium", "high"],
+    standard: "medium",
+    preferred: id === "sonnet",
+  }));
+}
+
 export async function generate(
   { model, effort, prompt, images = [], validateImage },
   progress,
   signal,
 ) {
   signal.throwIfAborted();
-  if (!models().some((m) => m.id === model && m.efforts.includes(effort)))
+  const config = inspect({ fresh: false });
+  if (!["sonnet", "opus"].includes(model) || !["low", "medium", "high"].includes(effort))
     throw Error("Claude-Modell oder Denkaufwand ungültig.");
-  const cwd = mkdtempSync(join(tmpdir(), "duka-claude-"));
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), "duka-claude-")));
   try {
     prepareImages(images, cwd, validateImage);
     const content = [
@@ -92,40 +164,63 @@ export async function generate(
         },
       })),
     ];
-    const child = spawn(
-      binary(),
-      [
-        "--bare",
-        "-p",
-        "--verbose",
-        "--tools",
-        "",
-        "--strict-mcp-config",
-        "--no-session-persistence",
-        "--model",
-        model,
-        "--effort",
-        effort,
-        "--input-format",
-        "stream-json",
-        "--output-format",
-        "stream-json",
-        "--include-partial-messages",
-      ],
-      {
-        cwd,
-        env: environment(cwd),
-        windowsHide: true,
-        stdio: ["pipe", "pipe", "ignore"],
-      },
-    );
+    const args = [
+      ...(config.apiKeyMode
+        ? ["--bare"]
+        : [
+            ...(config.hasSafeMode
+              ? ["--safe-mode"]
+              : ["--setting-sources", ""]),
+            ...(config.hasDisableSlash ? ["--disable-slash-commands"] : []),
+          ]),
+      "-p",
+      "--verbose",
+      "--tools",
+      "",
+      "--strict-mcp-config",
+      "--no-session-persistence",
+      "--model",
+      model,
+      "--effort",
+      effort,
+      "--input-format",
+      "stream-json",
+      "--output-format",
+      "stream-json",
+      "--include-partial-messages",
+    ];
+    const spec = spawnSpec(binary(), args);
+    const child = spawn(spec.command, spec.args, {
+      cwd,
+      env: environment(cwd, config.apiKeyMode),
+      windowsHide: true,
+      stdio: ["pipe", "pipe", "ignore"],
+      ...spec.options,
+    });
     let failure,
       raw,
-      count = 0,
+      streamedText = "",
+      thoughtChars = 0,
+      opsCount = 0,
       size = 0;
+    const emitEvent = (event) => progress("\u001e" + JSON.stringify(event));
+    const parser = createOperationStreamParser({
+      onIntent: (intent) =>
+        emitEvent({ type: "stream_intent", intent }),
+      onNote: (note) => emitEvent({ type: "stream_note", note }),
+      onOperation: (op, count) => {
+        opsCount = Math.max(opsCount, count);
+        emitEvent({ type: "stream_op", op, count });
+        emitEvent({
+          type: "ops",
+          count: opsCount,
+          chars: streamedText.length,
+        });
+      },
+    });
     const stop = (reason) => {
       failure ??= Error(reason);
-      child.kill("SIGKILL");
+      killProcessTree(child);
     };
     const cancel = () => stop("Abgebrochen.");
     const timeout = setTimeout(
@@ -162,17 +257,45 @@ export async function generate(
             m.type === "control_request"
           )
             return stop("Werkzeugzugriff blockiert.");
-          if (m.event?.delta?.type === "text_delta") {
-            const old = count;
-            count += m.event.delta.text.length;
-            if (!old || Math.floor(count / 512) !== Math.floor(old / 512))
-              progress("Claude Code · " + count + " Zeichen");
+          if (
+            m.event?.delta?.type === "thinking_delta" &&
+            typeof m.event.delta.thinking === "string" &&
+            thoughtChars < 40000
+          ) {
+            const chunk = m.event.delta.thinking.slice(0, 40000 - thoughtChars);
+            if (chunk) {
+              thoughtChars += chunk.length;
+              emitEvent({ type: "thought", text: chunk });
+            }
           }
-          if (m.type === "result" && m.subtype === "success" && !m.is_error)
+          if (m.event?.delta?.type === "text_delta") {
+            const before = streamedText.length;
+            streamedText += m.event.delta.text;
+            if (!before) {
+              progress("Claude Code erstellt den Entwurf …");
+              emitEvent({
+                type: "phase",
+                phase: "generating",
+                label: "Claude Code erstellt den Entwurf …",
+              });
+            }
+            parser.feed(m.event.delta.text);
+          }
+          if (m.type === "result" && m.subtype === "success" && !m.is_error) {
             raw = m.result;
+            if (parser.count === 0 && typeof raw === "string") {
+              parser.feed(raw);
+            }
+          }
         } catch {
           stop("Ungültige Claude-Nachricht.");
         }
+      });
+      progress("Claude Code denkt nach …");
+      emitEvent({
+        type: "phase",
+        phase: "thinking",
+        label: "Claude Code denkt nach …",
       });
       child.stdin.end(
         JSON.stringify({ type: "user", message: { role: "user", content } }) +
@@ -182,7 +305,7 @@ export async function generate(
       if (failure) throw failure;
       if (code !== 0 || typeof raw !== "string" || raw.length > 4000000)
         throw Error(
-          "Claude-Auftrag fehlgeschlagen. API-Zugang und Modell prüfen.",
+          "Claude-Auftrag fehlgeschlagen. Anmeldung, Modell und Nutzungslimit prüfen.",
         );
       try {
         return JSON.parse(
@@ -199,6 +322,30 @@ export async function generate(
       signal.removeEventListener("abort", cancel);
     }
   } finally {
-    rmSync(cwd, { recursive: true, force: true, maxRetries: 4 });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
   }
+}
+
+export async function login(progress, signal) {
+  signal.throwIfAborted();
+  const spec = spawnSpec(binary(), ["auth", "login"]);
+  progress("Claude-Code-Anmeldung im Browser abschließen …");
+  const child = spawn(spec.command, spec.args, {
+    env: profileEnv(),
+    stdio: "ignore",
+    windowsHide: true,
+    signal,
+    timeout: 180000,
+    ...spec.options,
+  });
+  await new Promise((resolve, reject) => {
+    child.once("error", () =>
+      reject(Error("Claude-Code-Anmeldung nicht verfügbar.")),
+    );
+    child.once("close", (code) =>
+      code === 0
+        ? resolve()
+        : reject(Error("Claude-Code-Anmeldung wurde nicht abgeschlossen.")),
+    );
+  });
 }

@@ -3,9 +3,14 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
+import { killProcessTree, resolveCodexBinary, spawnSpec } from "./cli.mjs";
+import { createOperationStreamParser } from "./stream-parser.mjs";
 
-const binary = () => process.env.DUKA_CODEX || "codex";
+let modelsCache = null;
+
 export function models() {
+  const { command, prefix } = resolveCodexBinary();
+  const cacheKey = command + "\0" + prefix.join("\0");
   const options = {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
@@ -14,7 +19,11 @@ export function models() {
     windowsHide: true,
   };
   try {
-    execFileSync(binary(), ["login", "status"], options);
+    const loginSpec = spawnSpec(command, [...prefix, "login", "status"]);
+    execFileSync(loginSpec.command, loginSpec.args, {
+      ...options,
+      ...loginSpec.options,
+    });
   } catch (e) {
     throw Error(
       e.code === "ENOENT"
@@ -22,10 +31,19 @@ export function models() {
         : "Bitte zuerst mit codex login anmelden.",
     );
   }
+  const modelsSpec = spawnSpec(command, [
+    ...prefix,
+    "debug",
+    "models",
+    "--bundled",
+  ]);
   const catalog = JSON.parse(
-    execFileSync(binary(), ["debug", "models", "--bundled"], options),
+    execFileSync(modelsSpec.command, modelsSpec.args, {
+      ...options,
+      ...modelsSpec.options,
+    }),
   );
-  return catalog.models
+  const list = catalog.models
     .filter((m) => m.visibility === "list")
     .map((m) => ({
       id: m.slug,
@@ -33,6 +51,8 @@ export function models() {
       efforts: m.supported_reasoning_levels.map((e) => e.effort),
       standard: m.default_reasoning_level,
     }));
+  modelsCache = { key: cacheKey, list };
+  return list;
 }
 
 export function prepareImages(images, dir, validateImage) {
@@ -57,7 +77,11 @@ export async function generate(
   progress,
   signal,
 ) {
-  const selected = models().find((m) => m.id === model);
+  const { command, prefix } = resolveCodexBinary();
+  const cacheKey = command + "\0" + prefix.join("\0");
+  const availableModels =
+    modelsCache?.key === cacheKey ? modelsCache.list : models();
+  const selected = availableModels.find((m) => m.id === model);
   if (!selected || !selected.efforts.includes(effort))
     throw Error("Modell oder Denkaufwand nicht verfügbar.");
   const cwd = mkdtempSync(join(tmpdir(), "duka-agent-"));
@@ -97,12 +121,14 @@ export async function generate(
       output,
       "-",
     ];
-    const child = spawn(binary(), args, {
+    const execSpec = spawnSpec(command, [...prefix, ...args]);
+    const child = spawn(execSpec.command, execSpec.args, {
       cwd,
       windowsHide: true,
       stdio: ["pipe", "pipe", "ignore"],
+      ...execSpec.options,
     });
-    const stop = () => child.kill("SIGKILL");
+    const stop = () => killProcessTree(child);
     signal.addEventListener("abort", stop, { once: true });
     const timeout = setTimeout(stop, 300000);
     try {
@@ -112,6 +138,31 @@ export async function generate(
       });
       child.stdin.on("error", () => {});
       child.stdin.end(prompt);
+      const emitEvent = (event) => progress("\u001e" + JSON.stringify(event));
+      let opsCount = 0;
+      let streamedLen = 0;
+      let generating = false;
+      const parser = createOperationStreamParser({
+        onIntent: (intent) => emitEvent({ type: "stream_intent", intent }),
+        onNote: (note) => emitEvent({ type: "stream_note", note }),
+        onOperation: (op, count) => {
+          opsCount = Math.max(opsCount, count);
+          emitEvent({ type: "stream_op", op, count });
+          emitEvent({ type: "ops", count: opsCount, chars: streamedLen });
+        },
+      });
+      const feedText = (chunk) => {
+        if (!generating) {
+          generating = true;
+          progress("Codex erstellt den Entwurf …");
+          emitEvent({
+            type: "phase",
+            phase: "generating",
+            label: "Codex erstellt den Entwurf …",
+          });
+        }
+        parser.feed(chunk);
+      };
       const lines = createInterface({ input: child.stdout });
       lines.on("line", (line) => {
         let e;
@@ -120,9 +171,47 @@ export async function generate(
         } catch {
           return;
         }
-        if (e.type === "turn.started") progress("Codex erstellt den Entwurf …");
-        if (e.type === "item.completed" && e.item?.type === "agent_message")
-          progress("Antwort wird geprüft …");
+        if (e.type === "turn.started") {
+          progress("Codex denkt nach …");
+          emitEvent({
+            type: "phase",
+            phase: "thinking",
+            label: "Codex denkt nach …",
+          });
+        }
+        if (e.type === "item.completed" && e.item?.type === "reasoning") {
+          const text =
+            typeof e.item.text === "string"
+              ? e.item.text
+              : Array.isArray(e.item.summary)
+                ? e.item.summary.filter((s) => typeof s === "string").join("\n")
+                : "";
+          if (text) emitEvent({ type: "thought", text: text.slice(0, 40000) });
+        }
+        if (
+          (e.type === "response.output_text.delta" || e.type === "item.delta") &&
+          typeof e.delta === "string"
+        ) {
+          streamedLen += e.delta.length;
+          feedText(e.delta);
+        }
+        if (
+          (e.type === "item.updated" || e.type === "item.completed") &&
+          e.item?.type === "agent_message"
+        ) {
+          if (typeof e.item.text === "string" && e.item.text.length > streamedLen) {
+            const slice = e.item.text.slice(streamedLen);
+            streamedLen = e.item.text.length;
+            feedText(slice);
+          } else if (e.type === "item.completed") {
+            progress("Codex-Antwort wird geprüft …");
+            emitEvent({
+              type: "phase",
+              phase: "generating",
+              label: "Codex-Antwort wird geprüft …",
+            });
+          }
+        }
       });
       const code = await finished;
       signal.throwIfAborted();
@@ -135,6 +224,10 @@ export async function generate(
         .replace(/^```(?:json)?\s*/, "")
         .replace(/\s*```$/, "");
       if (raw.length > 4_000_000) throw Error("Antwort zu groß.");
+      if (parser.count === 0) {
+        streamedLen = Math.max(streamedLen, raw.length);
+        parser.feed(raw);
+      }
       try {
         return JSON.parse(raw);
       } catch {
@@ -145,6 +238,6 @@ export async function generate(
       signal.removeEventListener("abort", stop);
     }
   } finally {
-    rmSync(cwd, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
   }
 }

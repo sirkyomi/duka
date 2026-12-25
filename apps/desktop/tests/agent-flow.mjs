@@ -12,13 +12,31 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { once } from "node:events";
+import { resolveCodexBinary } from "../src-tauri/host/cli.mjs";
 
-const codex = realpathSync(process.env.CODEX_BIN);
-const opencode = realpathSync(process.env.OPENCODE_BIN);
+const win = process.platform === "win32";
+const resolvedCodex = process.env.CODEX_BIN
+  ? { command: realpathSync(process.env.CODEX_BIN), prefix: [] }
+  : resolveCodexBinary();
+const hasCodex =
+  resolvedCodex.command !== "codex" || Boolean(process.env.CODEX_BIN);
+const opencode = process.env.OPENCODE_BIN
+  ? realpathSync(process.env.OPENCODE_BIN)
+  : null;
+assert.ok(
+  hasCodex || opencode,
+  "Set CODEX_BIN and/or OPENCODE_BIN (or install Codex locally)",
+);
+const providers = [
+  ...(opencode ? ["OpenCode"] : []),
+  ...(hasCodex ? ["Codex"] : []),
+];
+
 const cwd = resolve("src-tauri");
 const sample = JSON.parse(readFileSync("../../engine/tests/dashboard.json"));
 const base = mkdtempSync(join(tmpdir(), "duka-agents-"));
-const quote = (s) => "'" + s.replaceAll("'", "'\\''") + "'";
+const quoteSh = (s) => "'" + s.replaceAll("'", "'\\''") + "'";
+const quoteCmd = (s) => '"' + s.replaceAll('"', '""') + '"';
 const requests = [];
 let cancel;
 const server = http.createServer(async (req, res) => {
@@ -128,47 +146,111 @@ try {
   const env = {
     PATH: process.env.PATH,
     HOME: home,
+    USERPROFILE: home,
     CODEX_HOME: home,
     TMPDIR: base,
-    DUKA_CODEX: join(base, "codex"),
-    DUKA_OPENCODE: join(base, "opencode"),
+    TEMP: base,
+    TMP: base,
+    ...(win
+      ? { SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec }
+      : {}),
   };
   // Preserve the actual adapter's isolation and permission settings.
   const merge =
     "JSON.stringify({...JSON.parse(process.env.OPENCODE_CONFIG_CONTENT),..." +
     JSON.stringify(config) +
     "})";
-  writeFileSync(
-    env.DUKA_OPENCODE,
-    `#!/bin/sh
-set -eu
-OPENCODE_CONFIG_CONTENT=$(${quote(process.execPath)} -p ${quote(merge)})
-export FIXTURE_KEY=local OPENCODE_CONFIG_CONTENT
-exec ${quote(opencode)} "$@"
+  if (opencode) {
+    env.DUKA_OPENCODE = join(base, win ? "opencode.cmd" : "opencode");
+    if (win) {
+      const wrapperJs = join(base, "opencode-wrapper.cjs");
+      writeFileSync(
+        wrapperJs,
+        `const { spawn } = require("node:child_process");
+const merged = JSON.stringify({ ...JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || "{}"), ...${JSON.stringify(config)} });
+const child = spawn(${JSON.stringify(opencode)}, process.argv.slice(2), {
+  stdio: "inherit",
+  env: { ...process.env, FIXTURE_KEY: "local", OPENCODE_CONFIG_CONTENT: merged },
+  windowsHide: true,
+});
+child.on("exit", (code) => process.exit(code ?? 1));
 `,
-    { mode: 0o700 },
-  );
-  writeFileSync(
-    env.DUKA_CODEX,
-    `#!/bin/sh
+      );
+      writeFileSync(
+        env.DUKA_OPENCODE,
+        `@echo off\r\n${quoteCmd(process.execPath)} ${quoteCmd(wrapperJs)} %*\r\n`,
+      );
+    } else {
+      writeFileSync(
+        env.DUKA_OPENCODE,
+        `#!/bin/sh
+set -eu
+OPENCODE_CONFIG_CONTENT=$(${quoteSh(process.execPath)} -p ${quoteSh(merge)})
+export FIXTURE_KEY=local OPENCODE_CONFIG_CONTENT
+exec ${quoteSh(opencode)} "$@"
+`,
+        { mode: 0o700 },
+      );
+    }
+  }
+  if (hasCodex) {
+    env.DUKA_CODEX = join(base, win ? "codex.cmd" : "codex");
+    if (win) {
+      const wrapperJs = join(base, "codex-wrapper.cjs");
+      writeFileSync(
+        wrapperJs,
+        `const { spawn } = require("node:child_process");
+const args = process.argv.slice(2);
+const command = ${JSON.stringify(resolvedCodex.command)};
+const prefix = ${JSON.stringify(resolvedCodex.prefix)};
+let forward;
+if (args[0] === "login") process.exit(0);
+else if (args[0] === "debug") forward = [...prefix, ...args];
+else if (args[0] === "exec") forward = [
+  ...prefix,
+  "exec",
+  "-c", 'model_provider="fixture"',
+  "-c", 'model_providers.fixture={name="Local",base_url="${url}",wire_api="responses",requires_openai_auth=false}',
+  ...args.slice(1),
+];
+else process.exit(1);
+const child = spawn(command, forward, { stdio: "inherit", windowsHide: true });
+child.on("exit", (code) => process.exit(code ?? 1));
+`,
+      );
+      writeFileSync(
+        env.DUKA_CODEX,
+        `@echo off\r\n${quoteCmd(process.execPath)} ${quoteCmd(wrapperJs)} %*\r\n`,
+      );
+    } else {
+      writeFileSync(
+        env.DUKA_CODEX,
+        `#!/bin/sh
 case "$1" in
  login) exit 0;;
- debug) exec ${quote(codex)} "$@";;
- exec) shift; exec ${quote(codex)} exec -c 'model_provider="fixture"' -c 'model_providers.fixture={name="Local",base_url="${url}",wire_api="responses",requires_openai_auth=false}' "$@";;
+ debug) exec ${quoteSh(resolvedCodex.command)} "$@";;
+ exec) shift; exec ${quoteSh(resolvedCodex.command)} exec -c 'model_provider="fixture"' -c 'model_providers.fixture={name="Local",base_url="${url}",wire_api="responses",requires_openai_auth=false}' "$@";;
  *) exit 1;;
 esac
 `,
-    { mode: 0o700 },
-  );
-  for (const provider of ["OpenCode", "Codex"]) {
+        { mode: 0o700 },
+      );
+    }
+  }
+  for (const provider of providers) {
     const folder = join(base, provider);
     mkdirSync(folder);
     async function ask(action, data = {}) {
-      const child = spawn(join(cwd, "seed/node"), ["host/main.mjs"], {
-        cwd,
-        env,
-        stdio: ["pipe", "pipe", "inherit"],
-      });
+      const child = spawn(
+        join(cwd, win ? "seed/node.exe" : "seed/node"),
+        ["host/main.mjs"],
+        {
+          cwd,
+          env,
+          stdio: ["pipe", "pipe", "inherit"],
+          windowsHide: true,
+        },
+      );
       let timedOut = false;
       const timer = setTimeout(() => {
         timedOut = true;
@@ -245,5 +327,5 @@ esac
 } finally {
   server.closeAllConnections();
   server.close();
-  rmSync(base, { recursive: true, force: true, maxRetries: 5 });
+  rmSync(base, { recursive: true, force: true, maxRetries: 6, retryDelay: 100 });
 }
